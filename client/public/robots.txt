@@ -1,10 +1,11 @@
 # bhs87.com: Balboa High School Class of 1987 reunion site
-# The home page and the "Why join" page are public and may be indexed.
+# The home page, the "Why join" page and the Class of 1987 page are public and may be indexed.
 # Views that show classmates' names, travel dates or portraits are kept out of search.
 
 User-agent: *
 Allow: /
 Allow: /about
+Allow: /class-of-1987
 Disallow: /dashboard
 Disallow: /availability
 Disallow: /entry
