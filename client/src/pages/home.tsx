@@ -15,6 +15,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useReunionData } from "@/lib/use-reunion-data";
 import { useDarkMode } from "@/hooks/use-dark-mode";
 import { readMyIdentity, logVisit, ZELLE_PHONE, type MyIdentity } from "@/lib/reunion";
+import { useOrganizer } from "@/lib/organizer";
+import { OrganizerNotices, OrganizerPanel } from "@/components/organizer-panel";
+import { ShieldCheck } from "lucide-react";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
 
@@ -55,6 +58,9 @@ export default function Home() {
   const [myIdentity, setMyIdentity] = useState<MyIdentity | null>(() => readMyIdentity());
   const [yearbookOpen, setYearbookOpen] = useState(initialYearbookOpenFromUrl);
   const [missingPhotosLink] = useState(missingPhotosLinkFromUrl);
+  const org = useOrganizer({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
+  const [organizerOpen, setOrganizerOpen] = useState(false);
+  const [yearbookReload, setYearbookReload] = useState(0);
 
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
   // indicator only) — never during stubbed/local QA runs.
@@ -114,6 +120,11 @@ export default function Home() {
             </div>
           </div>
           <nav className="flex items-center gap-2">
+            {org.status.is_organizer && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setOrganizerOpen(true)} data-testid="nav-organizers">
+                <ShieldCheck className="h-4 w-4" /> Organizers
+              </Button>
+            )}
             <Button variant={tab === "entry" ? "default" : "ghost"} size="sm" onClick={() => setTab("entry")} data-testid="nav-entry">
               My availability
             </Button>
@@ -335,7 +346,9 @@ export default function Home() {
         <a href="/class-of-1987" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-class">Class of 1987</a>
       </footer>
 
-      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} />
+      <OrganizerNotices org={org} />
+      <OrganizerPanel org={org} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
+      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload} />
     </div>
   );
 }

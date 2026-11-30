@@ -1,0 +1,268 @@
+import { useEffect, useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import {
+  REUNIONS, describeChange, historyToChange,
+  type Attending, type HistoryRow, type OrganizerApi, type OrganizerChange, type OrganizerSearchRow, type PendingName, type ReunionCode,
+} from "@/lib/organizer";
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+
+function ChangeList({ items, testid }: { items: OrganizerChange[]; testid: string }) {
+  if (items.length === 0) return <p className="py-4 text-center text-sm text-muted-foreground">No changes yet.</p>;
+  return (
+    <ul className="max-h-72 divide-y overflow-y-auto text-sm" data-testid={testid}>
+      {items.map((c) => (
+        <li key={c.id} className="py-1.5">
+          <span className="font-medium">{c.by ?? "An organizer"}</span> {describeChange(c)}
+          <span className="block text-xs text-muted-foreground">{when(c.at)} ET</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * After sign-in: the one-time welcome for a newly chosen organizer, then the changes other organizers
+ * made since their last visit. Closing a notice records it in the database, so it doesn't come back.
+ */
+export function OrganizerNotices({ org }: { org: OrganizerApi }) {
+  const s = org.status;
+  const [busy, setBusy] = useState(false);
+  if (!s.is_organizer) return null;
+  const showWelcome = !!s.welcome_due;
+  const unseen = s.unseen ?? [];
+  const showChanges = !showWelcome && unseen.length > 0;
+  const lastId = unseen.reduce((m, c) => Math.max(m, c.id), 0);
+  const others = (s.organizers ?? []).filter((n) => n !== s.name);
+
+  return (
+    <>
+      <Dialog open={showWelcome} onOpenChange={() => { /* closed only with "Got it" */ }}>
+        <DialogContent className="max-w-md [&>button]:hidden" onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} data-testid="dialog-organizer-welcome">
+          <DialogHeader>
+            <DialogTitle>You&rsquo;ve been selected as a BHS &rsquo;87 organizer</DialogTitle>
+            <DialogDescription>You can now help keep the class yearbook and roster up to date:</DialogDescription>
+          </DialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            <li>mark who is or isn&rsquo;t attending the Jan 2027 and Jul 2027 reunions;</li>
+            <li>mark classmates who have passed away (RIP);</li>
+            <li>approve or turn down new names asking to join;</li>
+            <li>mark Honorary &rsquo;87 classmates.</li>
+          </ul>
+          <p className="text-sm text-muted-foreground">
+            Every change is shown to the other organizers and kept in a history. Please only make changes you&rsquo;ve
+            confirmed, and keep classmates&rsquo; details private.
+          </p>
+          {others.length > 0 && <p className="text-xs text-muted-foreground">Fellow organizers: {others.join(", ")}.</p>}
+          <p className="text-xs text-muted-foreground">You&rsquo;ll find the tools under the <span className="font-medium text-foreground">Organizers</span> button at the top of the page.</p>
+          <DialogFooter>
+            <Button disabled={busy} onClick={async () => { setBusy(true); try { await org.ackWelcome(); } finally { setBusy(false); } }} data-testid="button-organizer-welcome-ok">
+              Got it
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showChanges} onOpenChange={(v) => { if (!v) void org.markSeen(lastId); }}>
+        <DialogContent className="max-w-md" data-testid="dialog-organizer-changes">
+          <DialogHeader>
+            <DialogTitle>Since your last visit</DialogTitle>
+            <DialogDescription>Changes made by other organizers.</DialogDescription>
+          </DialogHeader>
+          <ChangeList items={unseen} testid="list-organizer-unseen" />
+          <DialogFooter>
+            <Button onClick={() => void org.markSeen(lastId)} data-testid="button-organizer-changes-ok">OK</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** Three-way choice for one reunion: Attending / Not attending / Not known. */
+function AttendSwitch({ value, onChange, disabled, testid }: { value: Attending; onChange: (v: Attending) => void; disabled: boolean; testid: string }) {
+  const opts: { v: Attending; label: string }[] = [{ v: "yes", label: "Attending" }, { v: "no", label: "Not attending" }, { v: null, label: "Not known" }];
+  return (
+    <div className="inline-flex overflow-hidden rounded-md border text-xs" role="radiogroup" data-testid={testid}>
+      {opts.map((o) => (
+        <button key={String(o.v)} type="button" role="radio" aria-checked={value === o.v} disabled={disabled}
+          onClick={() => value !== o.v && onChange(o.v)}
+          className={cn("px-2 py-1 transition-colors disabled:opacity-50", value === o.v ? (o.v === "no" ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground") : "hover:bg-muted")}
+          data-testid={`${testid}-${o.v ?? "clear"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ClassmateCard({ row, org, onChanged }: { row: OrganizerSearchRow; org: OrganizerApi; onChanged: () => void }) {
+  const { toast } = useToast();
+  const p = org.status.powers;
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true);
+    try { await fn(); toast({ title: ok }); onChanged(); }
+    catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+  const isRoster = row.kind === "roster" && !!row.roster_id;
+  const canAttend = isRoster && row.status !== "memorial" && !row.rip;
+  return (
+    <li className="space-y-2 py-3" data-testid="organizer-classmate">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-medium">{row.name}</span>
+        {row.yearbook_name && row.yearbook_name !== row.name && <span className="text-xs text-muted-foreground">yearbook: {row.yearbook_name}</span>}
+        {row.page && <span className="text-xs text-muted-foreground">p. {row.page}</span>}
+        {!isRoster && <span className="text-xs text-muted-foreground">(yearbook only, not on the class list)</span>}
+        {row.rip && <span className="rounded bg-zinc-700 px-1.5 text-[10px] font-semibold text-white">RIP</span>}
+        {row.honorary && <span className="rounded bg-zinc-400 px-1.5 text-[10px] font-semibold text-white">Honorary &rsquo;87</span>}
+      </div>
+      {canAttend && p?.attendance && REUNIONS.map((r) => {
+        const cur = row.reunions[r.code];
+        return (
+          <div key={r.code} className="flex flex-wrap items-center gap-2">
+            <span className="w-16 text-xs font-medium">{r.label}</span>
+            <AttendSwitch value={cur?.attending ?? null} disabled={busy} testid={`switch-attend-${r.code}`}
+              onChange={(v) => run(() => org.setAttending(row.roster_id!, r.code as ReunionCode, v), `${row.name}: ${r.label} updated`)} />
+            <span className="text-xs text-muted-foreground" data-testid={`stamp-${r.code}`}>{cur?.stamp ? `shows “${cur.stamp}”` : "no stamp"}</span>
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap gap-2">
+        {p?.rip && (
+          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} data-testid="button-organizer-rip"
+            onClick={() => {
+              if (!row.rip && !window.confirm(`Mark ${row.name} as RIP? Every organizer will see this change.`)) return;
+              void run(() => org.setRip(row, !row.rip), row.rip ? `RIP removed from ${row.name}` : `${row.name} marked RIP`);
+            }}>
+            {row.rip ? "Remove RIP" : "Mark RIP"}
+          </Button>
+        )}
+        {p?.honorary && isRoster && (
+          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy} data-testid="button-organizer-honorary"
+            onClick={() => run(() => org.setHonorary(row.roster_id!, !row.honorary), row.honorary ? `Honorary '87 removed from ${row.name}` : `${row.name} marked Honorary '87`)}>
+            {row.honorary ? "Remove Honorary '87" : "Mark Honorary '87"}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function ClassmatesTab({ org }: { org: OrganizerApi }) {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState<OrganizerSearchRow[] | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setRows(null); return; }
+    let cancelled = false;
+    const t = setTimeout(() => { org.search(term).then((r) => !cancelled && setRows(r ?? [])).catch(() => !cancelled && setRows([])); }, 250);
+    return () => { cancelled = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, tick]);
+  return (
+    <div className="space-y-2">
+      <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type part of a name…" data-testid="input-organizer-search" />
+      {q.trim().length < 2 ? (
+        <p className="text-xs text-muted-foreground">Search by today&rsquo;s name or yearbook name. Changes show in the yearbook the next time it&rsquo;s opened.</p>
+      ) : rows === null ? (
+        <p className="text-xs text-muted-foreground">Searching…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No one found by that name.</p>
+      ) : (
+        <ul className="max-h-[55vh] divide-y overflow-y-auto pr-1">
+          {rows.map((r) => <ClassmateCard key={`${r.kind}-${r.roster_id ?? r.name}`} row={r} org={org} onChanged={() => setTick((n) => n + 1)} />)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function NewNamesTab({ org }: { org: OrganizerApi }) {
+  const { toast } = useToast();
+  const [items, setItems] = useState<PendingName[] | null>(null);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = () => org.pendingNames().then((r) => setItems(r ?? [])).catch(() => setItems([]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, []);
+  const review = async (n: PendingName, decision: "approve" | "reject") => {
+    if (decision === "reject" && !window.confirm(`Turn down "${n.display_name}"? They can ask again later.`)) return;
+    setBusy(n.id);
+    try {
+      await org.reviewName(n.id, decision, decision === "approve" ? pick[n.id] || null : null);
+      toast({ title: decision === "approve" ? `${n.display_name} approved` : `${n.display_name} turned down` });
+      await load();
+    } catch (e) {
+      toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally { setBusy(null); }
+  };
+  if (items === null) return <p className="text-xs text-muted-foreground">Loading…</p>;
+  if (items.length === 0) return <p className="py-4 text-center text-sm text-muted-foreground">No new names waiting.</p>;
+  return (
+    <ul className="max-h-[55vh] divide-y overflow-y-auto" data-testid="list-organizer-new-names">
+      {items.map((n) => (
+        <li key={n.id} className="space-y-2 py-3">
+          <p><span className="font-medium">{n.display_name}</span> <span className="text-xs text-muted-foreground">asked {when(n.created_at)} ET</span></p>
+          <label className="block text-xs text-muted-foreground">
+            Link to a yearbook portrait (optional)
+            <select className="mt-1 block w-full rounded-md border bg-background px-2 py-1 text-sm text-foreground" value={pick[n.id] ?? ""}
+              onChange={(e) => setPick((m) => ({ ...m, [n.id]: e.target.value }))} data-testid="select-organizer-yearbook">
+              <option value="">No portrait / not sure</option>
+              {n.suggestions.map((s) => (
+                <option key={s.name} value={s.name} disabled={s.taken}>{s.name}{s.taken ? " (already linked)" : ""}</option>
+              ))}
+            </select>
+          </label>
+          <div className="flex gap-2">
+            <Button size="sm" className="h-7 text-xs" disabled={busy === n.id} onClick={() => review(n, "approve")} data-testid="button-organizer-approve">Approve</Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy === n.id} onClick={() => review(n, "reject")} data-testid="button-organizer-reject">Turn down</Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function HistoryTab({ org }: { org: OrganizerApi }) {
+  const [rows, setRows] = useState<HistoryRow[] | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { org.history(100).then((r) => setRows(r ?? [])).catch(() => setRows([])); }, []);
+  if (rows === null) return <p className="text-xs text-muted-foreground">Loading…</p>;
+  return <ChangeList items={rows.map(historyToChange)} testid="list-organizer-history" />;
+}
+
+/** The Organizers window: Classmates (attendance, RIP, Honorary), New names, History. */
+export function OrganizerPanel({ org, open, onOpenChange }: { org: OrganizerApi; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const p = org.status.powers;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl" data-testid="dialog-organizer-panel">
+        <DialogHeader>
+          <DialogTitle>Organizers</DialogTitle>
+          <DialogDescription>Signed in as {org.status.name}. Every change is shown to the other organizers.</DialogDescription>
+        </DialogHeader>
+        {open && (
+          <Tabs defaultValue="classmates">
+            <TabsList>
+              <TabsTrigger value="classmates" data-testid="tab-organizer-classmates">Classmates</TabsTrigger>
+              {p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
+              <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>
+            </TabsList>
+            <TabsContent value="classmates"><ClassmatesTab org={org} /></TabsContent>
+            {p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
+            <TabsContent value="history"><HistoryTab org={org} /></TabsContent>
+          </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

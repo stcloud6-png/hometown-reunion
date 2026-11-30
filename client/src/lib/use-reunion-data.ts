@@ -54,6 +54,8 @@ export interface YearbookOverlay {
   watermark: string | null;
   honor: boolean;
   categories: string[];
+  /** Display stamp per reunion (2026-11-29), e.g. { jan2027: "Jan 2027", jul2027: "Jul 2027 – Soon?" }. Missing = no stamp. */
+  stamps?: Partial<Record<"jan2027" | "jul2027", string>>;
 }
 
 /** A classmate's own photo, for those with no senior portrait (public once approved). */
@@ -738,7 +740,8 @@ export function useReunionData(options: { stub?: boolean } = {}) {
   }, [session, stub, load]);
 
   const fetchYearbookOverlays = useCallback(async (): Promise<YearbookOverlay[]> => {
-    if (stub) return DEMO_OVERLAYS;
+    // Demo: made-up Jul 2027 stamps on the portraits that have a Jan watermark.
+    if (stub) return DEMO_OVERLAYS.map((o, i) => (o.watermark ? { ...o, stamps: { jul2027: i % 3 === 0 ? "Jul 2027 – Soon" : "Jul 2027 – Soon?" } } : o));
     // Public data: always asked for as a visitor, so an expired sign-in can't make it fail.
     return supabaseRpc<YearbookOverlay[]>("yearbook_overlays", {}, null);
   }, [stub]);
@@ -863,6 +866,8 @@ export function useReunionData(options: { stub?: boolean } = {}) {
     saveEventPlan,
     refresh: load,
     sessionEmail: session?.email ?? null,
+    /** For the organizer tools (organizer.ts), which ask the database directly. */
+    accessToken: session?.accessToken ?? null,
     linkError,
     completeMagicLink,
     signOut,

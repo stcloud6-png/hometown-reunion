@@ -1,0 +1,230 @@
+/**
+ * Organizer tools (2026-11-29): a small group of classmates chosen by the owner can mark who is / isn't
+ * attending each reunion, RIP, Honorary '87, and approve new names. Every check is done by the database
+ * (organizer-only functions tied to the signed-in, claimed roster name); the browser only shows screens.
+ * No contact details are ever returned to these screens.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabaseRpc } from "@/lib/reunion";
+
+export type ReunionCode = "jan2027" | "jul2027";
+export const REUNIONS: { code: ReunionCode; label: string }[] = [
+  { code: "jan2027", label: "Jan 2027" },
+  { code: "jul2027", label: "Jul 2027" },
+];
+export type Attending = "yes" | "no" | null;
+
+export interface OrganizerChange {
+  id: number;
+  at: string;
+  by: string | null;
+  action: "attending" | "rip" | "honorary" | "new_name" | string;
+  name: string | null;
+  reunion: string | null;
+  old: string | null;
+  new: string | null;
+}
+
+export interface OrganizerStatus {
+  is_organizer: boolean;
+  name?: string;
+  powers?: { attendance: boolean; rip: boolean; names: boolean; honorary: boolean };
+  welcome_due?: boolean;
+  unseen?: OrganizerChange[];
+  organizers?: string[];
+}
+
+export interface OrganizerSearchRow {
+  kind: "roster" | "yearbook";
+  roster_id: string | null;
+  name: string;
+  yearbook_name: string | null;
+  page: number | null;
+  status: string | null;
+  honorary: boolean | null;
+  rip: boolean;
+  reunions: Partial<Record<ReunionCode, { attending: Attending; stamp: string | null }>>;
+}
+
+export interface PendingName {
+  id: string;
+  display_name: string;
+  created_at: string;
+  suggestions: { name: string; score: number; taken: boolean }[];
+}
+
+export interface HistoryRow {
+  id: number;
+  at: string;
+  by_name: string | null;
+  action: string;
+  name: string | null;
+  reunion: string | null;
+  old_value: string | null;
+  new_value: string | null;
+}
+
+const reunionLabel = (code: string | null) => REUNIONS.find((r) => r.code === code)?.label ?? code ?? "";
+
+/** One plain-English line for a logged change, e.g. "marked <name> not attending Jan 2027". */
+export function describeChange(c: { action: string; name: string | null; reunion: string | null; old: string | null; new: string | null }): string {
+  const who = c.name ?? "a classmate";
+  switch (c.action) {
+    case "attending":
+      if (c.new === "yes") return `marked ${who} attending ${reunionLabel(c.reunion)}`;
+      if (c.new === "no") return `marked ${who} not attending ${reunionLabel(c.reunion)}`;
+      return `cleared ${who}'s ${reunionLabel(c.reunion)} answer`;
+    case "rip":
+      return c.new === "on" ? `marked ${who} RIP` : `removed RIP from ${who}`;
+    case "honorary":
+      return c.new === "on" ? `marked ${who} Honorary '87` : `removed Honorary '87 from ${who}`;
+    case "new_name":
+      if (c.new === "rejected") return `turned down the new name ${who}`;
+      if (c.new?.startsWith("approved: ")) return `approved the new name ${who} (yearbook: ${c.new.slice(10)})`;
+      return `approved the new name ${who}`;
+    default:
+      return `changed ${who}`;
+  }
+}
+
+export const historyToChange = (h: HistoryRow): OrganizerChange =>
+  ({ id: h.id, at: h.at, by: h.by_name, action: h.action, name: h.name, reunion: h.reunion, old: h.old_value, new: h.new_value });
+
+/** Display stamp for a reunion, same rule as the database's reunion_stamp() (used by the demo data). */
+export function stampFor(code: ReunionCode, o: { rip: boolean; attending: Attending; paid: boolean; pendingWithSize?: boolean }): string | null {
+  const label = reunionLabel(code);
+  if (o.rip || o.attending === "no") return null;
+  if (o.paid) return label;
+  if (o.attending === "yes" || (code === "jan2027" && o.pendingWithSize)) return `${label} – Soon`;
+  return `${label} – Soon?`;
+}
+
+// ---------------------------------------------------------------------------
+// Demo data for stub mode only (never sent anywhere). Any email starting with "organizer@" is an organizer.
+// ---------------------------------------------------------------------------
+type StubPerson = { id: string; name: string; yb: string | null; page: number | null; rip: boolean; honorary: boolean; paid: boolean; att: Record<ReunionCode, Attending> };
+const stub = {
+  welcomed: false,
+  seen: 0,
+  log: [
+    { id: 1, at: "2026-11-29T23:10:00Z", by: "Demo Organizer Two", action: "attending", name: "Demo Classmate A", reunion: "jan2027", old: null, new: "no" },
+    { id: 2, at: "2026-11-29T23:12:00Z", by: "Demo Organizer Two", action: "honorary", name: "Demo Classmate B", reunion: null, old: "off", new: "on" },
+  ] as OrganizerChange[],
+  people: [
+    { id: "o-1", name: "Demo Classmate A", yb: "Demo Classmate A", page: 14, rip: false, honorary: false, paid: true, att: { jan2027: "no", jul2027: null } },
+    { id: "o-2", name: "Demo Classmate B", yb: null, page: null, rip: false, honorary: true, paid: false, att: { jan2027: null, jul2027: null } },
+    { id: "o-3", name: "Demo Classmate C", yb: "Demo Classmate C", page: 18, rip: false, honorary: false, paid: false, att: { jan2027: "yes", jul2027: "yes" } },
+  ] as StubPerson[],
+  yearbookOnly: [{ name: "Demo Yearbook Only", page: 19, rip: false }],
+  pending: [{ id: "p-1", display_name: "Demo New Name", created_at: "2026-11-28T15:00:00Z", suggestions: [{ name: "Demo Classmate C", score: 0.41, taken: true }, { name: "Demo Yearbook Only", score: 0.33, taken: false }] }] as PendingName[],
+};
+const STUB_ME = "Demo Organizer";
+function stubLog(action: string, name: string, reunion: string | null, old: string | null, nw: string | null) {
+  stub.log.push({ id: (stub.log.at(-1)?.id ?? 0) + 1, at: new Date().toISOString(), by: STUB_ME, action, name, reunion, old, new: nw });
+}
+function stubRow(p: StubPerson): OrganizerSearchRow {
+  return {
+    kind: "roster", roster_id: p.id, name: p.name, yearbook_name: p.yb, page: p.page, status: p.rip && !p.yb ? "memorial" : "unclaimed",
+    honorary: p.honorary, rip: p.rip,
+    reunions: Object.fromEntries(REUNIONS.map((r) => [r.code, { attending: p.att[r.code], stamp: stampFor(r.code, { rip: p.rip, attending: p.att[r.code], paid: r.code === "jan2027" && p.paid }) }])),
+  };
+}
+async function stubRpc(fn: string, args: Record<string, any>): Promise<any> {
+  await new Promise((r) => setTimeout(r, 120));
+  switch (fn) {
+    case "am_i_organizer":
+      return {
+        is_organizer: true, name: STUB_ME, powers: { attendance: true, rip: true, names: true, honorary: true },
+        welcome_due: !stub.welcomed, unseen: stub.log.filter((l) => l.id > stub.seen && l.by !== STUB_ME),
+        organizers: [STUB_ME, "Demo Organizer Two"],
+      } satisfies OrganizerStatus;
+    case "org_ack_welcome": stub.welcomed = true; return null;
+    case "org_mark_seen": stub.seen = Math.max(stub.seen, args.p_last_id ?? 0); return null;
+    case "org_roster_search": {
+      const q = String(args.q ?? "").toLowerCase();
+      return [
+        ...stub.people.filter((p) => p.name.toLowerCase().includes(q)).map(stubRow),
+        ...stub.yearbookOnly.filter((y) => y.name.toLowerCase().includes(q)).map((y) => ({ kind: "yearbook", roster_id: null, name: y.name, yearbook_name: y.name, page: y.page, status: null, honorary: null, rip: y.rip, reunions: {} })),
+      ];
+    }
+    case "org_set_attending": {
+      const p = stub.people.find((x) => x.id === args.p_roster_id)!;
+      const old = p.att[args.p_reunion as ReunionCode];
+      p.att[args.p_reunion as ReunionCode] = args.p_attending;
+      if (old !== args.p_attending) stubLog("attending", p.name, args.p_reunion, old, args.p_attending);
+      return null;
+    }
+    case "org_set_rip": {
+      const p = args.p_roster_id ? stub.people.find((x) => x.id === args.p_roster_id) : stub.yearbookOnly.find((y) => y.name === args.p_yearbook_name);
+      if (!p) throw new Error("unknown name");
+      if (p.rip !== args.p_on) stubLog("rip", p.name, null, p.rip ? "on" : "off", args.p_on ? "on" : "off");
+      p.rip = args.p_on;
+      return null;
+    }
+    case "org_set_honorary": {
+      const p = stub.people.find((x) => x.id === args.p_roster_id)!;
+      if (p.honorary !== args.p_on) stubLog("honorary", p.name, null, p.honorary ? "on" : "off", args.p_on ? "on" : "off");
+      p.honorary = args.p_on;
+      return null;
+    }
+    case "org_pending_names": return stub.pending;
+    case "org_review_name": {
+      const n = stub.pending.find((x) => x.id === args.p_id);
+      if (!n) throw new Error("not a pending name");
+      stub.pending = stub.pending.filter((x) => x.id !== args.p_id);
+      if (args.p_decision === "approve") {
+        stub.people.push({ id: `o-${Date.now()}`, name: n.display_name, yb: args.p_yearbook_name ?? null, page: null, rip: false, honorary: false, paid: false, att: { jan2027: null, jul2027: null } });
+        stubLog("new_name", n.display_name, null, "pending", args.p_yearbook_name ? `approved: ${args.p_yearbook_name}` : "approved");
+      } else stubLog("new_name", n.display_name, null, "pending", "rejected");
+      return null;
+    }
+    case "org_history":
+      return [...stub.log].reverse().map((l) => ({ id: l.id, at: l.at, by_name: l.by, action: l.action, name: l.name, reunion: l.reunion, old_value: l.old, new_value: l.new }));
+    default: throw new Error(`unknown ${fn}`);
+  }
+}
+
+/**
+ * Organizer state for the signed-in classmate. `status.is_organizer` is false for everyone else
+ * (and for visitors), so nothing organizer-related shows.
+ */
+export function useOrganizer(opts: { stub: boolean; accessToken: string | null; sessionEmail: string | null }) {
+  const { stub: isStub, accessToken, sessionEmail } = opts;
+  const [status, setStatus] = useState<OrganizerStatus>({ is_organizer: false });
+  const stubOrganizer = isStub && !!sessionEmail && /^organizer@/i.test(sessionEmail);
+  const signedIn = isStub ? stubOrganizer : !!accessToken;
+  const tokenRef = useRef(accessToken);
+  tokenRef.current = accessToken;
+
+  const rpc = useCallback(async <T,>(fn: string, args: Record<string, unknown> = {}): Promise<T> => {
+    if (isStub) return stubRpc(fn, args) as Promise<T>;
+    if (!tokenRef.current) throw new Error("sign-in required");
+    return supabaseRpc<T>(fn, args, tokenRef.current);
+  }, [isStub]);
+
+  const refreshStatus = useCallback(async () => {
+    if (!signedIn) { setStatus({ is_organizer: false }); return; }
+    try { setStatus((await rpc<OrganizerStatus>("am_i_organizer")) ?? { is_organizer: false }); }
+    catch { setStatus({ is_organizer: false }); } // never block the site if this check fails
+  }, [rpc, signedIn]);
+
+  useEffect(() => { void refreshStatus(); }, [refreshStatus, sessionEmail]);
+
+  return {
+    status,
+    refreshStatus,
+    ackWelcome: async () => { await rpc("org_ack_welcome"); setStatus((s) => ({ ...s, welcome_due: false })); },
+    markSeen: async (lastId: number) => { await rpc("org_mark_seen", { p_last_id: lastId }); setStatus((s) => ({ ...s, unseen: [] })); },
+    search: (q: string) => rpc<OrganizerSearchRow[]>("org_roster_search", { q }),
+    setAttending: (rosterId: string, reunion: ReunionCode, attending: Attending) =>
+      rpc("org_set_attending", { p_roster_id: rosterId, p_reunion: reunion, p_attending: attending }),
+    setRip: (row: OrganizerSearchRow, on: boolean) =>
+      rpc("org_set_rip", { p_roster_id: row.roster_id, p_yearbook_name: row.roster_id ? null : row.yearbook_name, p_on: on }),
+    setHonorary: (rosterId: string, on: boolean) => rpc("org_set_honorary", { p_roster_id: rosterId, p_on: on }),
+    pendingNames: () => rpc<PendingName[]>("org_pending_names"),
+    reviewName: (id: string, decision: "approve" | "reject", yearbookName: string | null) =>
+      rpc("org_review_name", { p_id: id, p_decision: decision, p_yearbook_name: yearbookName }),
+    history: (limit = 50) => rpc<HistoryRow[]>("org_history", { p_limit: limit }),
+  };
+}
+export type OrganizerApi = ReturnType<typeof useOrganizer>;
