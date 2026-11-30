@@ -76,12 +76,12 @@ const YACHT_OPTIONS: { value: YachtStatus; title: string; hint: string }[] = [
 ];
 
 /** `zellePhone` is passed only for signed-in visitors (owner rule: payment details only after sign-in). */
-export function YachtGate({ value, onChange, disabled, who, zellePhone }: { value: YachtStatus | null; onChange: (v: YachtStatus) => void; disabled?: boolean; who?: WhoGoing; zellePhone?: string | null }) {
+export function YachtGate({ value, onChange, disabled, who, zellePhone, signedIn = true }: { value: YachtStatus | null; onChange: (v: YachtStatus) => void; disabled?: boolean; who?: WhoGoing; zellePhone?: string | null; signedIn?: boolean }) {
   return (
     <Card data-testid="card-yacht-gate">
       <CardHeader>
         <WhoPopover who={who} ticketLabel="Paid" paidOnly testId="who-yacht">
-          <CardTitle className="flex items-center gap-2"><Anchor className="h-5 w-5" /> Yacht Club '87 Dinner/Dance — Wed Jan 20, evening</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Anchor className="h-5 w-5" /> {signedIn ? "Yacht Club '87 Dinner/Dance" : "BHS '87 Dinner/Dance"} — Wed Jan 20, evening</CardTitle>
         </WhoPopover>
         <p className="text-sm text-muted-foreground">
           The class event everyone should be at. Let us know where you stand — you can change this later.

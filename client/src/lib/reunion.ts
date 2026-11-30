@@ -518,30 +518,43 @@ export interface DateOption {
  * matching the style of the "or earlier"/"or later" boundary suffixes below
  * (plain date label + a space + this text — no extra punctuation).
  */
+/**
+ * Owner rule (2026-11-29): before sign-in, the class evening is "BHS '87 Dinner/Dance";
+ * the "Yacht Club" name is only shown to signed-in classmates.
+ */
+export function publicDinner(text: string, signedIn: boolean): string {
+  if (signedIn) return text;
+  return text
+    .replace(/BHS ?'?87 Yacht Club Dinner(\/Dance)?/g, "BHS '87 Dinner/Dance")
+    .replace(/Yacht Club '?87/g, "BHS '87")
+    .replace(/Yacht Club dinner/gi, "BHS '87 Dinner/Dance")
+    .replace(/Yacht Club/g, "BHS '87 Dinner/Dance");
+}
+
 const MILESTONE_LABELS: Record<string, string> = {
   "2027-01-17": "CZR Begins",
   "2027-01-20": "BHS87 Yacht Club Dinner",
   "2027-01-24": "CZR Ends",
 };
 
-function withMilestone(iso: string, base: string): string {
+function withMilestone(iso: string, base: string, signedIn: boolean): string {
   const milestone = MILESTONE_LABELS[iso];
-  return milestone ? `${base} ${milestone}` : base;
+  return milestone ? `${base} ${publicDinner(milestone, signedIn)}` : base;
 }
 
 /** Arrive dropdown options: plain dates Jan 9–30, with "or earlier" suffix on the first (boundary) option, and milestone suffixes (CZR Begins/Ends, Yacht Club Dinner) on their dates. */
-export function arriveOptions(): DateOption[] {
+export function arriveOptions(signedIn = true): DateOption[] {
   return DAYS.map((d, i) => {
     const base = i === 0 ? `${dropdownDateFmt.format(parseISO(d.iso))} or earlier` : dropdownDateFmt.format(parseISO(d.iso));
-    return { value: d.iso, label: withMilestone(d.iso, base) };
+    return { value: d.iso, label: withMilestone(d.iso, base, signedIn) };
   });
 }
 
 /** Depart dropdown options: plain dates Jan 9–30, with "or later" suffix on the last (boundary) option, and milestone suffixes (CZR Begins/Ends, Yacht Club Dinner) on their dates. */
-export function departOptions(): DateOption[] {
+export function departOptions(signedIn = true): DateOption[] {
   return DAYS.map((d, i) => {
     const base = i === DAYS.length - 1 ? `${dropdownDateFmt.format(parseISO(d.iso))} or later` : dropdownDateFmt.format(parseISO(d.iso));
-    return { value: d.iso, label: withMilestone(d.iso, base) };
+    return { value: d.iso, label: withMilestone(d.iso, base, signedIn) };
   });
 }
 

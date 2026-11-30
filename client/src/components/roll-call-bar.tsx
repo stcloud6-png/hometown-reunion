@@ -15,6 +15,7 @@ import {
   mieventoShoppingEvents,
   mieventoTicketTally,
   ZELLE_PHONE,
+  publicDinner,
 } from "@/lib/reunion";
 
 interface RollCallBarProps {
@@ -156,7 +157,7 @@ export default function RollCallBar({
           </span>
           <span className="text-xs text-muted-foreground">
             For those who have registered on this Planning App/Site, who's confirmed, who's helping, who's paid for
-            the Yacht Club dinner, and MiEvento interest so far.
+            the {publicDinner("Yacht Club dinner", Boolean(sessionEmail))}, and MiEvento interest so far.
           </span>
         </div>
 
@@ -178,7 +179,7 @@ export default function RollCallBar({
           <div className="flex flex-wrap items-start gap-1.5">
             <Anchor className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
             <span className="text-base font-semibold text-primary">{yachtPaid.length}</span>
-            <span className="text-muted-foreground">Yacht Club paid</span>
+            <span className="text-muted-foreground">{publicDinner("Yacht Club", Boolean(sessionEmail))} paid</span>
             <span className="text-[10px] text-muted-foreground" data-testid="text-yacht-payment-info-rollcall">
               ($50 / $40 plus-one · {sessionEmail ? `Zelle ${ZELLE_PHONE}, or text to mail a check` : "sign in to see how to pay"})
             </span>

@@ -42,6 +42,7 @@ import {
   DAYS,
   HIDDEN_PILL_IDS,
   ZELLE_PHONE,
+  publicDinner,
   plannedSlotIds,
   toGroupPlannedId,
   EMAIL_PATTERN,
@@ -354,7 +355,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
         clash.forEach((k) => delete next2[k]);
         setEventAnswers(next2);
         if (eventsDone) setSlots((prev) => applyYachtToSlots(applyAnswersToSlots(prev, next2, catalog, arrival, departure), next));
-        toast({ title: "Wed evening is the Yacht Club", description: `Unticked ${clash.map((k) => catalog.find((c) => c.key === k)?.name).join(", ")}.` });
+        toast({ title: publicDinner("Wed evening is the Yacht Club", signedIn), description: `Unticked ${clash.map((k) => catalog.find((c) => c.key === k)?.name).join(", ")}.` });
       }
     }
   }
@@ -842,7 +843,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {arriveOptions().map((opt) => (
+                {arriveOptions(signedIn).map((opt) => (
                   <SelectItem key={opt.value} value={opt.value} disabled={opt.value > departure}>
                     {opt.label}
                   </SelectItem>
@@ -857,7 +858,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {departOptions().map((opt) => (
+                {departOptions(signedIn).map((opt) => (
                   <SelectItem key={opt.value} value={opt.value} disabled={opt.value < arrival}>
                     {opt.label}
                   </SelectItem>
@@ -893,7 +894,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
       </Card>
       )}
 
-      {showYachtSection && <YachtGate value={yachtStatus} onChange={changeYacht} who={whoGoing[YACHT_KEY]} zellePhone={sessionEmail ? ZELLE_PHONE : null} />}
+      {showYachtSection && <YachtGate value={yachtStatus} onChange={changeYacht} who={whoGoing[YACHT_KEY]} zellePhone={sessionEmail ? ZELLE_PHONE : null} signedIn={signedIn} />}
 
       {showGridSection && (
         <ClassEventsGrid
@@ -926,7 +927,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
               will plan accordingly.
             </p>
             {suggestedEvents.length === 0 && <p>
-              MiEvento events are optional and require separate tickets, not included in the Yacht Club dinner fee.
+              MiEvento events are optional and require separate tickets, not included in the {publicDinner("Yacht Club dinner", signedIn)} fee.
               Selecting a time slot does not purchase a ticket.{" "}
               <a href={MIEVENTO_TICKET_URL} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
                 Check current prices and buy/reserve on MiEvento
@@ -944,7 +945,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                   Selecting an event here does not buy or reserve a ticket.
                 </p>
                 <p className="text-sm font-medium">
-                  Separate paid tickets are required. These events are not included in the Yacht Club 87 Dinner/Dance fee.
+                  Separate paid tickets are required. These events are not included in the {publicDinner("Yacht Club 87 Dinner/Dance", signedIn)} fee.
                 </p>
                 <a className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline underline-offset-2"
                   href={MIEVENTO_TICKET_URL} target="_blank" rel="noreferrer" data-testid="link-review-mievento">
@@ -1064,7 +1065,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                       const current = slots[day.iso]?.[period] ?? { s: "ok" as SlotStatus };
                       const statusOptions = statusesForSlot(day.iso, period, current.s);
                       const options = [
-                        ...eventsForDate(day.iso, period, current.t).map((e) => ({ id: e.id, label: e.label, note: e.note, autoSlots: e.autoSlots })),
+                        ...eventsForDate(day.iso, period, current.t).map((e) => ({ id: e.id, label: publicDinner(e.label, signedIn), note: e.note, autoSlots: e.autoSlots })),
                         ...groupPlannedEventsForDate(day.iso, eventPlans, activities, period),
                       ];
                       return (
@@ -1077,7 +1078,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                               onMouseLeave={scheduleHideYachtOverlay}
                             >
                               <Lock className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
-                              <span>Yacht Club 87</span>
+                              <span>{publicDinner("Yacht Club 87", signedIn)}</span>
                             </div>
                           ) : (
                             <div className="space-y-1">
