@@ -7,7 +7,7 @@ const REASONS = [
   {
     icon: CalendarCheck,
     title: "Your week, planned in minutes",
-    body: "Your dates, the Yacht Club '87 Dinner/Dance and the CZR events you're going to, all on one calendar.",
+    body: "Your dates, the BHS '87 Dinner/Dance and the CZR events you're going to, all on one calendar.",
   },
   {
     icon: Users,

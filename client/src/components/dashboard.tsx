@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { friendlyError, yachtPayHow } from "@/lib/reunion";
+import { friendlyError, yachtPayHow, publicDinner } from "@/lib/reunion";
 import type { MemberDirectoryRow } from "@/lib/use-reunion-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -253,7 +253,7 @@ export default function Dashboard({
                           <div
                             key={period}
                             className="h-6 w-full rounded-full bg-[hsl(220_10%_15%)]"
-                            title={`Yacht Club 87 Dinner/Dance — everyone's there. $50pp / $40 plus-one, ${yachtPayHow(signedIn)}.`}
+                            title={`${publicDinner("Yacht Club 87 Dinner/Dance", signedIn)} — everyone's there. $50pp / $40 plus-one, ${yachtPayHow(signedIn)}.`}
                             data-testid={`window-${row.day.iso}-${period}`}
                           />
                         ) : cell ? (
@@ -515,7 +515,7 @@ export default function Dashboard({
           <ul className="grid gap-2 sm:grid-cols-2">
             {commitments.map(({ event, count, dates }) => (
               <li key={event.id} className="rounded-md border p-2 text-sm" data-testid={`commitment-${event.id}`}>
-                <p className="font-medium">{event.label}</p>
+                <p className="font-medium">{publicDinner(event.label, signedIn)}</p>
                 {event.note && <p className="text-xs text-muted-foreground">{event.note}</p>}
                 <p className="mt-1 text-xs text-muted-foreground">{count} block{count === 1 ? "" : "s"} · {dates.join(", ")}</p>
               </li>
@@ -682,7 +682,7 @@ function AvailabilityHeatmap({
                         <div
                           className="h-9 w-full rounded-sm border border-white/15 bg-[hsl(220_10%_10%)] sm:h-10"
                           data-testid={`heatmap-cell-${day.iso}-${period}`}
-                          title={`Yacht Club 87 Dinner/Dance — everyone's there. $50pp / $40 plus-one, ${yachtPayHow(signedIn)}.`}
+                          title={`${publicDinner("Yacht Club 87 Dinner/Dance", signedIn)} — everyone's there. $50pp / $40 plus-one, ${yachtPayHow(signedIn)}.`}
                         />
                       </td>
                     );
@@ -710,7 +710,7 @@ function AvailabilityHeatmap({
                             <p>
                               {detailed.busy.length} busy
                               {detailed.busy.length > 0
-                                ? `: ${detailed.busy.map((b) => `${b.name} (${b.label})`).join(", ")}`
+                                ? `: ${detailed.busy.map((b) => `${b.name} (${publicDinner(b.label, signedIn)})`).join(", ")}`
                                 : ""}
                             </p>
                             <p>{detailed.private.length} private{detailed.private.length > 0 ? `: ${detailed.private.join(", ")}` : ""}</p>

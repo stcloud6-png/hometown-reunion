@@ -268,7 +268,7 @@ export function checkChoice(event: ClassEvent, answer: EventAnswer, ctx: CheckCo
     if (answer === "purchased" && other.answer === "purchased") {
       return { allowed: true, warning: `Heads up: you also have a ticket for ${other.event.name} (${when}). You can't be at both.` };
     }
-    const fix = other.event.key === YACHT_KEY ? "change your Yacht Club answer first" : `untick ${other.event.name} first`;
+    const fix = other.event.key === YACHT_KEY ? "change your Wed 20 dinner/dance answer first" : `untick ${other.event.name} first`;
     return { allowed: false, reason: `Clashes with ${other.event.name} (${when}). You can't be in two places at once — ${fix}.` };
   }
   return { allowed: true };
