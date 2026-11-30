@@ -328,9 +328,11 @@ export default function Home() {
       </main>
 
       <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        CZR BHS87 Reunion &middot; Balboa High School Class of 1987 &middot; Jan 9 &ndash; 30, 2027 &middot; Mark once, meet more.
+        CZR &middot; BHS 87 Reunion &middot; Balboa High School Class of 1987, Canal Zone &middot; Jan 9 &ndash; 30, 2027 &middot; Mark once, meet more.
         {" "}&middot;{" "}
         <a href="/about" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-about">About &amp; FAQ</a>
+        {" "}&middot;{" "}
+        <a href="/class-of-1987" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-class">Class of 1987</a>
       </footer>
 
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} />

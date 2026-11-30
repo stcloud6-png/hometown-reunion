@@ -13,6 +13,10 @@
       "destination": "/about/index.html"
     },
     {
+      "source": "/class-of-1987",
+      "destination": "/class-of-1987/index.html"
+    },
+    {
       "source": "/yearbook",
       "destination": "/index.html"
     },
