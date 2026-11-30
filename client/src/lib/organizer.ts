@@ -66,7 +66,7 @@ export interface HistoryRow {
 
 const reunionLabel = (code: string | null) => REUNIONS.find((r) => r.code === code)?.label ?? code ?? "";
 
-/** One plain-English line for a logged change, e.g. "marked Terri Thrush not attending Jan 2027". */
+/** One plain-English line for a logged change, e.g. "marked <name> not attending Jan 2027". */
 export function describeChange(c: { action: string; name: string | null; reunion: string | null; old: string | null; new: string | null }): string {
   const who = c.name ?? "a classmate";
   switch (c.action) {
