@@ -32,6 +32,8 @@ const OTHER_SPORTS = ["Tennis", "Swimming", "Track"];
 const DEFAULT_CATS = ["Title", "Honor", "Football", "Cheerleading"];
 /** The Jan 27 watermarks start switched on until 1 Feb 2027, 00:00 Eastern (owner, 2026-11-19). */
 const WATERMARKS_ON_UNTIL = Date.parse("2027-02-01T00:00:00-05:00");
+/** Jul 2027 stamps (2026-11-29): off when the yearbook opens; Jan + Jul both on = "Both". */
+const JUL_COLOR = "#7fe3ff";
 const BUTTONS = ["Title", "Honor", "Football", "Cheerleading", "Basketball", "Baseball", "Other Sports", "Biological Honor Society", "Computer Club"];
 /** Which button a frame kind belongs to. */
 const buttonFor = (kind: string) => (OTHER_SPORTS.includes(kind) ? "Other Sports" : kind);
@@ -101,6 +103,8 @@ interface YearbookViewerProps {
   fetchMissingPhotos?: () => Promise<MissingPhoto[]>;
   /** Name search (part of a name) → portrait page + position. */
   searchYearbook?: (q: string) => Promise<YearbookSearchHit[]>;
+  /** Bump to load the stamps again (e.g. after an organizer change). */
+  reloadKey?: number;
 }
 
 /**
@@ -202,8 +206,22 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
                       style={{ fontSize: o.watermark === "2026" ? "9.5cqw" : "8.5cqw" }}
                       data-testid="yearbook-watermark"
                     >
-                      {/* Neutral wording on purpose: nothing here says anything about payment. */}
-                      {watermarkText(o.watermark)}
+                      {/* Neutral wording on purpose: nothing here says anything about payment.
+                          With Jul 2027 also on, "2027 – Soon" gets its month so the two stamps can't be confused. */}
+                      <span className="wm-short">{watermarkText(o.watermark)}</span>
+                      <span className="wm-long">{o.watermark === "2026" ? "Jan 2027" : `Jan ${watermarkText(o.watermark)}`}</span>
+                    </span>
+                  </div>
+                )}
+                {/* Jul 2027 sits one row above Jan 2027 when both are on. */}
+                {o.stamps?.jul2027 && !isRip && (
+                  <div className="yb-wm-jul items-center justify-center" data-testid="yearbook-watermark-jul-band">
+                    <span
+                      className="whitespace-nowrap font-sans font-bold leading-none [text-shadow:0_0_2px_rgba(0,0,0,.9),0_1px_2px_rgba(0,0,0,.9)]"
+                      style={{ color: JUL_COLOR, fontSize: o.stamps.jul2027 === "Jul 2027" ? "9.5cqw" : "8.5cqw" }}
+                      data-testid="yearbook-watermark-jul"
+                    >
+                      {o.stamps.jul2027}
                     </span>
                   </div>
                 )}
@@ -235,7 +253,7 @@ Page.displayName = "Page";
  * flipbook (react-pageflip) over the 163 pre-rendered page images in
  * /public/yearbook/. Opened from the Yearbook logo in the sticky header.
  */
-export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false }: YearbookViewerProps) {
+export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0 }: YearbookViewerProps) {
   const [missingOpen, setMissingOpen] = useState(initialMissingOpen);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -252,6 +270,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const [jumpValue, setJumpValue] = useState("");
   const [overlays, setOverlays] = useState<YearbookOverlay[] | null>(fetchOverlays ? null : []);
   const [showWatermarks, setShowWatermarks] = useState(() => Date.now() < WATERMARKS_ON_UNTIL);
+  const [showJul, setShowJul] = useState(false);
   const [showRip, setShowRip] = useState(true); // on when the yearbook opens (owner, 2026-11-21)
   const [overlayError, setOverlayError] = useState(false);
   // Honor Graduates frames are on when the yearbook opens; every team is its own button, off until clicked.
@@ -283,6 +302,13 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fetchOverlays]);
+
+  // An organizer change: load the stamps again the next time the yearbook opens.
+  const firstReload = useRef(true);
+  useEffect(() => {
+    if (firstReload.current) { firstReload.current = false; return; }
+    if (fetchOverlays) setOverlayError(true);
+  }, [reloadKey, fetchOverlays]);
 
   const byPage = useMemo(() => {
     const m = new Map<number, YearbookOverlay[]>();
@@ -382,8 +408,9 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
               data-testid="button-yearbook-watermarks">
               <Stamp className="h-3 w-3" /> Jan 27
             </button>
-            <button type="button" disabled title="July 2027 — coming later"
-              className="yb-chip cursor-not-allowed opacity-50" data-testid="button-yearbook-jul-2027">
+            <button type="button" aria-pressed={showJul} onClick={() => setShowJul((v) => !v)} title="Jul 2027 reunion (turn on both stamps to see Jan and Jul together)"
+              className={cn("yb-chip", showJul && "yb-chip-on")} style={showJul ? { backgroundColor: JUL_COLOR, borderColor: "#3bb8dc", color: "#222" } : undefined}
+              data-testid="button-yearbook-jul-2027">
               <Stamp className="h-3 w-3" /> Jul 2027
             </button>
             {hasRip && (
@@ -503,7 +530,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         </div>
 
         <div
-          className={cn("yearbook-stage flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", showWatermarks && "show-wm", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
+          className={cn("yearbook-stage flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
           data-testid="yearbook-stage"
         >
           <style>{FRAME_CSS}</style>
