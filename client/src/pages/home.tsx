@@ -17,6 +17,8 @@ import { useDarkMode } from "@/hooks/use-dark-mode";
 import { readMyIdentity, logVisit, ZELLE_PHONE, type MyIdentity } from "@/lib/reunion";
 import { useOrganizer } from "@/lib/organizer";
 import { useTshirts } from "@/lib/tshirts";
+import { PaidListDialog } from "@/components/paid-list-dialog";
+import { ClipboardCheck } from "lucide-react";
 import { OrganizerNotices, OrganizerPanel } from "@/components/organizer-panel";
 import { ShieldCheck } from "lucide-react";
 
@@ -26,10 +28,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" ? value : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -38,7 +40,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -64,6 +66,9 @@ export default function Home() {
   const [organizerOpen, setOrganizerOpen] = useState(false);
   const [organizerTab, setOrganizerTab] = useState<string | undefined>(undefined);
   const [yearbookReload, setYearbookReload] = useState(0);
+  // "Who's paid" (signed-in classmates only); also opens from the link bhs87.com/#/?tab=paid-list
+  const [paidListOpen, setPaidListOpen] = useState(() => tabParamFromUrl() === "paid-list");
+  const canSeePaidList = STUB ? !!data.sessionEmail : data.myRoster?.status === "claimed";
 
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
   // indicator only) — never during stubbed/local QA runs.
@@ -123,6 +128,11 @@ export default function Home() {
             </div>
           </div>
           <nav className="flex items-center gap-2">
+            {canSeePaidList && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPaidListOpen(true)} data-testid="nav-paid-list">
+                <ClipboardCheck className="h-4 w-4" /> Who&rsquo;s paid
+              </Button>
+            )}
             {(org.status.is_organizer || tshirts.reunions.length > 0) && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setOrganizerTab(undefined); setOrganizerOpen(true); }} data-testid="nav-organizers">
                 <ShieldCheck className="h-4 w-4" /> Organizers
@@ -351,6 +361,7 @@ export default function Home() {
         <a href="/share" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-share">Spread the word</a>
       </footer>
 
+      <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <OrganizerPanel org={org} tshirts={tshirts} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload} />

@@ -6,11 +6,15 @@ import { Button } from "@/components/ui/button";
 import { useOrganizer } from "@/lib/organizer";
 import { useTshirts } from "@/lib/tshirts";
 import { OrganizerNotices, OrganizerPanel } from "@/components/organizer-panel";
+import { PaidListDialog } from "@/components/paid-list-dialog";
 
 function Harness() {
   const org = useOrganizer({ stub: true, accessToken: null, sessionEmail: "organizer@example.test" });
   const tshirts = useTshirts({ stub: true, accessToken: null, sessionEmail: "organizer@example.test" });
   const [open, setOpen] = useState(false);
+  // ?paid=1 shows the classmates' "Who's paid" list instead (?paid=out: signed out).
+  const paid = new URLSearchParams(window.location.search).get("paid");
+  if (paid) return <PaidListDialog open onOpenChange={() => {}} stub accessToken={null} canView={paid !== "out"} />;
   return (
     <div className="p-6">
       <Toaster />
