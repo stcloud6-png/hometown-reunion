@@ -68,6 +68,8 @@ export interface AttendanceRow {
   shirt: string | null;
   shirt_only: boolean | null;
   honorary: boolean;
+  /** Registered on the site as attending: counts as attending unless an organizer marks Not attending. */
+  registered?: boolean;
 }
 
 export interface PendingName {
@@ -147,6 +149,7 @@ let stubReminderSeen = false;
 const stubAttendance: AttendanceRow[] = [
   { roster_id: "o-1", name: "Demo Classmate A", on_paid_list: true, dinner_paid: false, attending: null, stamp: "Jan 2027", shirt: "L paid", shirt_only: false, honorary: false },
   { roster_id: "o-3", name: "Demo Classmate C", on_paid_list: true, dinner_paid: true, attending: null, stamp: "Jan 2027", shirt: "XL ×2 paid, L paid", shirt_only: false, honorary: false },
+  { roster_id: "o-6", name: "Demo Registered", on_paid_list: true, dinner_paid: true, attending: "yes", stamp: "Jan 2027", shirt: null, shirt_only: null, honorary: false, registered: true },
   { roster_id: "o-4", name: "Demo Classmate D", on_paid_list: true, dinner_paid: false, attending: "no", stamp: null, shirt: "M paid", shirt_only: true, honorary: false },
   { roster_id: "o-5", name: "Demo Classmate E", on_paid_list: false, dinner_paid: false, attending: null, stamp: "Jan 2027 \u2013 Soon?", shirt: null, shirt_only: null, honorary: true },
 ];
