@@ -17,6 +17,10 @@
       "destination": "/class-of-1987/index.html"
     },
     {
+      "source": "/share",
+      "destination": "/share/index.html"
+    },
+    {
       "source": "/yearbook",
       "destination": "/index.html"
     },
