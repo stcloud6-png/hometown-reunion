@@ -46,6 +46,30 @@ export interface OrganizerSearchRow {
   reunions: Partial<Record<ReunionCode, { attending: Attending; stamp: string | null }>>;
 }
 
+/** Sign-in reminder to confirm who is really coming (paid list ≠ attending). */
+export interface AttendanceReminder {
+  due: boolean;
+  reunion?: ReunionCode;
+  label?: string;
+  treasurer?: boolean;
+  treasurer_name?: string | null;
+  paid_list_undecided?: number;
+  all_undecided?: number;
+}
+
+/** One line of the attendance check. `shirt` / `shirt_only` are filled only for the reunion's shirt manager. */
+export interface AttendanceRow {
+  roster_id: string;
+  name: string;
+  on_paid_list: boolean;
+  dinner_paid: boolean;
+  attending: Attending;
+  stamp: string | null;
+  shirt: string | null;
+  shirt_only: boolean | null;
+  honorary: boolean;
+}
+
 export interface PendingName {
   id: string;
   display_name: string;
@@ -119,6 +143,13 @@ const stub = {
   pending: [{ id: "p-1", display_name: "Demo New Name", created_at: "2026-11-28T15:00:00Z", suggestions: [{ name: "Demo Classmate C", score: 0.41, taken: true }, { name: "Demo Yearbook Only", score: 0.33, taken: false }] }] as PendingName[],
 };
 const STUB_ME = "Demo Organizer";
+let stubReminderSeen = false;
+const stubAttendance: AttendanceRow[] = [
+  { roster_id: "o-1", name: "Demo Classmate A", on_paid_list: true, dinner_paid: false, attending: null, stamp: "Jan 2027", shirt: "L paid", shirt_only: false, honorary: false },
+  { roster_id: "o-3", name: "Demo Classmate C", on_paid_list: true, dinner_paid: true, attending: null, stamp: "Jan 2027", shirt: "XL ×2 paid, L paid", shirt_only: false, honorary: false },
+  { roster_id: "o-4", name: "Demo Classmate D", on_paid_list: true, dinner_paid: false, attending: "no", stamp: null, shirt: "M paid", shirt_only: true, honorary: false },
+  { roster_id: "o-5", name: "Demo Classmate E", on_paid_list: false, dinner_paid: false, attending: null, stamp: "Jan 2027 \u2013 Soon?", shirt: null, shirt_only: null, honorary: true },
+];
 function stubLog(action: string, name: string, reunion: string | null, old: string | null, nw: string | null) {
   stub.log.push({ id: (stub.log.at(-1)?.id ?? 0) + 1, at: new Date().toISOString(), by: STUB_ME, action, name, reunion, old, new: nw });
 }
@@ -139,6 +170,13 @@ async function stubRpc(fn: string, args: Record<string, any>): Promise<any> {
         organizers: [STUB_ME, "Demo Organizer Two"],
       } satisfies OrganizerStatus;
     case "org_ack_welcome": stub.welcomed = true; return null;
+    case "org_attendance_reminder": {
+      const undecided = stubAttendance.filter((r) => r.on_paid_list && r.attending === null).length;
+      return { due: undecided > 0 && !stubReminderSeen, reunion: "jan2027", label: "Jan 2027", treasurer: true, treasurer_name: STUB_ME,
+        paid_list_undecided: undecided, all_undecided: stubAttendance.filter((r) => r.attending === null).length } satisfies AttendanceReminder;
+    }
+    case "org_attendance_reminder_seen": stubReminderSeen = true; return null;
+    case "org_attendance_review": return stubAttendance.map((r) => ({ ...r }));
     case "org_mark_seen": stub.seen = Math.max(stub.seen, args.p_last_id ?? 0); return null;
     case "org_roster_search": {
       const q = String(args.q ?? "").toLowerCase();
@@ -148,7 +186,10 @@ async function stubRpc(fn: string, args: Record<string, any>): Promise<any> {
       ];
     }
     case "org_set_attending": {
-      const p = stub.people.find((x) => x.id === args.p_roster_id)!;
+      const a = stubAttendance.find((x) => x.roster_id === args.p_roster_id);
+      if (a) { a.attending = args.p_attending; a.stamp = stampFor("jan2027", { rip: false, attending: a.attending, paid: a.on_paid_list }); }
+      const p = stub.people.find((x) => x.id === args.p_roster_id);
+      if (!p) { stubLog("attending", a?.name ?? "Demo", args.p_reunion, null, args.p_attending); return null; }
       const old = p.att[args.p_reunion as ReunionCode];
       p.att[args.p_reunion as ReunionCode] = args.p_attending;
       if (old !== args.p_attending) stubLog("attending", p.name, args.p_reunion, old, args.p_attending);
@@ -191,6 +232,7 @@ async function stubRpc(fn: string, args: Record<string, any>): Promise<any> {
 export function useOrganizer(opts: { stub: boolean; accessToken: string | null; sessionEmail: string | null }) {
   const { stub: isStub, accessToken, sessionEmail } = opts;
   const [status, setStatus] = useState<OrganizerStatus>({ is_organizer: false });
+  const [reminder, setReminder] = useState<AttendanceReminder>({ due: false });
   const stubOrganizer = isStub && !!sessionEmail && /^organizer@/i.test(sessionEmail);
   const signedIn = isStub ? stubOrganizer : !!accessToken;
   const tokenRef = useRef(accessToken);
@@ -204,8 +246,11 @@ export function useOrganizer(opts: { stub: boolean; accessToken: string | null; 
 
   const refreshStatus = useCallback(async () => {
     if (!signedIn) { setStatus({ is_organizer: false }); return; }
-    try { setStatus((await rpc<OrganizerStatus>("am_i_organizer")) ?? { is_organizer: false }); }
-    catch { setStatus({ is_organizer: false }); } // never block the site if this check fails
+    try {
+      const st = (await rpc<OrganizerStatus>("am_i_organizer")) ?? { is_organizer: false };
+      setStatus(st);
+      if (st.is_organizer) setReminder((await rpc<AttendanceReminder>("org_attendance_reminder").catch(() => null)) ?? { due: false });
+    } catch { setStatus({ is_organizer: false }); } // never block the site if this check fails
   }, [rpc, signedIn]);
 
   useEffect(() => { void refreshStatus(); }, [refreshStatus, sessionEmail]);
@@ -213,6 +258,11 @@ export function useOrganizer(opts: { stub: boolean; accessToken: string | null; 
   return {
     status,
     refreshStatus,
+    reminder,
+    /** Close the attendance reminder for now (the treasurer sees it again next visit; others in a week). */
+    dismissReminder: async () => { setReminder((r) => ({ ...r, due: false })); await rpc("org_attendance_reminder_seen").catch(() => undefined); },
+    refreshReminder: async () => { setReminder((await rpc<AttendanceReminder>("org_attendance_reminder").catch(() => null)) ?? { due: false }); },
+    attendanceReview: (reunion: ReunionCode) => rpc<AttendanceRow[]>("org_attendance_review", { p_reunion: reunion }),
     ackWelcome: async () => { await rpc("org_ack_welcome"); setStatus((s) => ({ ...s, welcome_due: false })); },
     markSeen: async (lastId: number) => { await rpc("org_mark_seen", { p_last_id: lastId }); setStatus((s) => ({ ...s, unseen: [] })); },
     search: (q: string) => rpc<OrganizerSearchRow[]>("org_roster_search", { q }),

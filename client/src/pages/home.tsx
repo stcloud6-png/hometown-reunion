@@ -62,6 +62,7 @@ export default function Home() {
   const org = useOrganizer({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
   const tshirts = useTshirts({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
   const [organizerOpen, setOrganizerOpen] = useState(false);
+  const [organizerTab, setOrganizerTab] = useState<string | undefined>(undefined);
   const [yearbookReload, setYearbookReload] = useState(0);
 
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
@@ -123,7 +124,7 @@ export default function Home() {
           </div>
           <nav className="flex items-center gap-2">
             {(org.status.is_organizer || tshirts.reunions.length > 0) && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setOrganizerOpen(true)} data-testid="nav-organizers">
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setOrganizerTab(undefined); setOrganizerOpen(true); }} data-testid="nav-organizers">
                 <ShieldCheck className="h-4 w-4" /> Organizers
               </Button>
             )}
@@ -350,8 +351,8 @@ export default function Home() {
         <a href="/share" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-share">Spread the word</a>
       </footer>
 
-      <OrganizerNotices org={org} />
-      <OrganizerPanel org={org} tshirts={tshirts} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
+      <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
+      <OrganizerPanel org={org} tshirts={tshirts} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload} />
     </div>
   );

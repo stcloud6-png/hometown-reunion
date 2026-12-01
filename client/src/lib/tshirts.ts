@@ -32,11 +32,11 @@ export interface SizeTotals { size: string; paid: number; unpaid: number }
 /** Shirts per size (paid / not paid), people counts and grand totals. Rows with no size count as "No size". */
 export function tshirtTotals(orders: TshirtOrder[]) {
   const map = new Map<string, SizeTotals>();
-  for (const s of [...SIZES, "No size"]) map.set(s, { size: s, paid: 0, unpaid: 0 });
+  // No size usually means no shirt was requested (owner, 2026-12-01): listed, but not counted as shirts.
+  for (const s of SIZES) map.set(s, { size: s, paid: 0, unpaid: 0 });
   const paidPeople = new Set<string>(), unpaidPeople = new Set<string>();
   for (const o of orders) {
-    const t = map.get(o.size ?? "No size")!;
-    if (o.paid) t.paid += o.qty; else t.unpaid += o.qty;
+    if (o.size) { const t = map.get(o.size)!; if (o.paid) t.paid += o.qty; else t.unpaid += o.qty; }
     (o.paid ? paidPeople : unpaidPeople).add(o.roster_id ?? `name:${o.name.toLowerCase()}`);
   }
   const bySize = Array.from(map.values()).filter((t) => t.paid + t.unpaid > 0);

@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
   REUNIONS, describeChange, historyToChange,
-  type Attending, type HistoryRow, type OrganizerApi, type OrganizerChange, type OrganizerSearchRow, type PendingName, type ReunionCode,
+  type Attending, type AttendanceRow, type HistoryRow, type OrganizerApi, type OrganizerChange, type OrganizerSearchRow, type PendingName, type ReunionCode,
 } from "@/lib/organizer";
 
 const when = (iso: string) =>
@@ -33,7 +33,7 @@ function ChangeList({ items, testid }: { items: OrganizerChange[]; testid: strin
  * After sign-in: the one-time welcome for a newly chosen organizer, then the changes other organizers
  * made since their last visit. Closing a notice records it in the database, so it doesn't come back.
  */
-export function OrganizerNotices({ org }: { org: OrganizerApi }) {
+export function OrganizerNotices({ org, onReviewAttendance }: { org: OrganizerApi; onReviewAttendance?: () => void }) {
   const s = org.status;
   const [busy, setBusy] = useState(false);
   if (!s.is_organizer) return null;
@@ -42,6 +42,8 @@ export function OrganizerNotices({ org }: { org: OrganizerApi }) {
   const showChanges = !showWelcome && unseen.length > 0;
   const lastId = unseen.reduce((m, c) => Math.max(m, c.id), 0);
   const others = (s.organizers ?? []).filter((n) => n !== s.name);
+  const rem = org.reminder;
+  const showReminder = !showWelcome && !showChanges && rem.due;
 
   return (
     <>
@@ -67,6 +69,37 @@ export function OrganizerNotices({ org }: { org: OrganizerApi }) {
             <Button disabled={busy} onClick={async () => { setBusy(true); try { await org.ackWelcome(); } finally { setBusy(false); } }} data-testid="button-organizer-welcome-ok">
               Got it
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showReminder} onOpenChange={(v) => { if (!v) void org.dismissReminder(); }}>
+        <DialogContent className="max-w-md" data-testid="dialog-attendance-reminder">
+          <DialogHeader>
+            <DialogTitle>Attendance check: {rem.label}</DialogTitle>
+            <DialogDescription>
+              <span className="font-semibold text-foreground">{rem.paid_list_undecided}</span> classmate{rem.paid_list_undecided === 1 ? "" : "s"} on
+              the paid list {rem.paid_list_undecided === 1 ? "doesn't" : "don't"} have a confirmed attendance answer yet.
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm">
+            Being on the paid list, or buying a T-shirt, doesn&rsquo;t mean someone is coming. Some have backed out or haven&rsquo;t paid the
+            full Dinner/Dance amount.
+          </p>
+          {rem.treasurer ? (
+            <p className="text-sm" data-testid="text-reminder-treasurer">
+              <span className="font-semibold">As this year&rsquo;s treasurer, you make the final call</span> on who is expected to attend. You&rsquo;ll see
+              this reminder every time you sign in until everyone on the paid list is marked.
+            </p>
+          ) : (
+            <p className="text-sm" data-testid="text-reminder-organizer">
+              If you know whether any of them are coming, please mark them.{rem.treasurer_name ? <> {rem.treasurer_name} (treasurer) makes the final call.</> : null}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">&ldquo;Shirt only&rdquo; buyers are confirmed not attending and are already marked.</p>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => void org.dismissReminder()} data-testid="button-reminder-later">Later</Button>
+            <Button onClick={() => { void org.dismissReminder(); onReviewAttendance?.(); }} data-testid="button-reminder-review">Review now</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -242,11 +275,73 @@ function HistoryTab({ org }: { org: OrganizerApi }) {
   return <ChangeList items={rows.map(historyToChange)} testid="list-organizer-history" />;
 }
 
+type AttFilter = "paid" | "undecided" | "decided" | "all";
+function AttendanceTab({ org }: { org: OrganizerApi }) {
+  const { toast } = useToast();
+  const reunion: ReunionCode = "jan2027";
+  const [rows, setRows] = useState<AttendanceRow[] | null>(null);
+  const [filter, setFilter] = useState<AttFilter>("paid");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = () => org.attendanceReview(reunion).then((r) => setRows(r ?? [])).catch(() => setRows([]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, []);
+  if (rows === null) return <p className="text-xs text-muted-foreground">Loading…</p>;
+  const paidUndecided = rows.filter((r) => r.on_paid_list && r.attending === null).length;
+  const shown = rows.filter((r) =>
+    (filter === "all" || (filter === "paid" && r.on_paid_list && r.attending === null) || (filter === "undecided" && r.attending === null) || (filter === "decided" && r.attending !== null))
+    && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase())));
+  const set = async (r: AttendanceRow, v: Attending) => {
+    setBusy(r.roster_id);
+    setRows((prev) => prev && prev.map((x) => (x.roster_id === r.roster_id ? { ...x, attending: v } : x)));
+    try { await org.setAttending(r.roster_id, reunion, v); }
+    catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
+    finally { await load(); void org.refreshReminder(); setBusy(null); }
+  };
+  const labels: Record<AttFilter, string> = { paid: `Paid list, not decided (${paidUndecided})`, undecided: "Everyone not decided", decided: "Decided", all: "All" };
+  return (
+    <div className="min-w-0 space-y-2">
+      <p className="text-xs text-muted-foreground">
+        Jan 2027: mark who is really coming. The paid list (organizer list or Dinner/Dance paid on the site) and T-shirt orders don&rsquo;t
+        confirm attendance. Your answer sets the yearbook stamp.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {(Object.keys(labels) as AttFilter[]).map((f) => (
+          <button key={f} type="button" onClick={() => setFilter(f)} data-testid={`attendance-filter-${f}`}
+            className={cn("rounded-full border px-2 py-0.5 text-xs", filter === f ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
+            {labels[f]}
+          </button>
+        ))}
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a name" className="h-7 w-36 text-xs" data-testid="attendance-find" />
+      </div>
+      <ul className="max-h-[50vh] divide-y overflow-y-auto pr-1" data-testid="list-attendance">
+        {shown.map((r) => (
+          <li key={r.roster_id} className="space-y-1 py-2" data-testid="attendance-row">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="font-medium">{r.name}</span>
+              {r.on_paid_list && <span className="rounded bg-emerald-100 px-1.5 text-[10px] font-semibold text-emerald-900">Paid list</span>}
+              {r.dinner_paid && <span className="rounded bg-sky-100 px-1.5 text-[10px] font-semibold text-sky-900">Dinner paid on site</span>}
+              {r.honorary && <span className="rounded bg-zinc-200 px-1.5 text-[10px] font-semibold text-zinc-800">Honorary &rsquo;87</span>}
+              {r.shirt_only && <span className="rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900">Shirt only</span>}
+              {r.shirt && <span className="text-[11px] text-muted-foreground">Shirt: {r.shirt}</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <AttendSwitch value={r.attending} disabled={busy === r.roster_id} testid="switch-attendance" onChange={(v) => void set(r, v)} />
+              <span className="text-xs text-muted-foreground">{r.stamp ? `shows “${r.stamp}”` : "no stamp"}</span>
+            </div>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="py-4 text-center text-sm text-muted-foreground">{filter === "paid" ? "Everyone on the paid list has an answer. 🎉" : "No one here."}</li>}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * The Organizers window: Classmates (attendance, RIP, Honorary), New names, History, and T-shirts
  * for the reunion shirt manager(s). Each tab shows only for those allowed to use it.
  */
-export function OrganizerPanel({ org, tshirts, open, onOpenChange }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void }) {
+export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string }) {
   const p = org.status.powers;
   const isOrg = org.status.is_organizer;
   const shirtReunions = tshirts?.reunions ?? [];
@@ -260,8 +355,9 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange }: { org: Orga
           </DialogDescription>
         </DialogHeader>
         {open && (
-          <Tabs className="min-w-0" defaultValue={isOrg ? "classmates" : `tshirts-${shirtReunions[0]?.code}`}>
+          <Tabs className="min-w-0" defaultValue={initialTab ?? (isOrg ? "attendance" : `tshirts-${shirtReunions[0]?.code}`)}>
             <TabsList className="h-auto max-w-full flex-wrap justify-start">
+              {isOrg && p?.attendance && <TabsTrigger value="attendance" data-testid="tab-organizer-attendance">Attendance check</TabsTrigger>}
               {isOrg && <TabsTrigger value="classmates" data-testid="tab-organizer-classmates">Classmates</TabsTrigger>}
               {isOrg && p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
               {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
@@ -271,6 +367,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange }: { org: Orga
                 </TabsTrigger>
               ))}
             </TabsList>
+            {isOrg && p?.attendance && <TabsContent value="attendance" className="min-w-0"><AttendanceTab org={org} /></TabsContent>}
             {isOrg && <TabsContent value="classmates"><ClassmatesTab org={org} /></TabsContent>}
             {isOrg && p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
             {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
