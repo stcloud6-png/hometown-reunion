@@ -184,7 +184,7 @@ export function TshirtOrders({ api, reunion, label }: { api: TshirtApi; reunion:
           </tbody>
         </table>
         <p className="border-t px-2 py-1 text-[11px] text-muted-foreground">
-          {totals.paidPeople} people paid · {totals.unpaidPeople} not paid yet{totals.noSize ? ` · ${totals.noSize} without a size` : ""}
+          {totals.paidPeople} people paid · {totals.unpaidPeople} not paid yet{totals.noSize ? ` · ${totals.noSize} listed without a size (likely no shirt requested; not counted)` : ""}
         </p>
       </div>
 

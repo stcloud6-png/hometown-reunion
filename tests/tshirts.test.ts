@@ -12,11 +12,11 @@ const orders = [
 ];
 const t = tshirtTotals(orders);
 assert.equal(t.paidShirts, 4);
-assert.equal(t.unpaidShirts, 2);
+assert.equal(t.unpaidShirts, 1); // the no-size line isn't counted as a shirt
 assert.equal(t.paidPeople, 2);
 assert.equal(t.unpaidPeople, 2);
 assert.equal(t.noSize, 1);
-assert.deepEqual(t.bySize.map((s) => s.size), ["L", "XL", "XXL", "No size"]);
+assert.deepEqual(t.bySize.map((s) => s.size), ["L", "XL", "XXL"]);
 assert.deepEqual(t.bySize.find((s) => s.size === "L"), { size: "L", paid: 2, unpaid: 0 });
 
 const csv = tshirtCsv(orders);

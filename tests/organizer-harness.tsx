@@ -16,7 +16,7 @@ function Harness() {
       <Toaster />
       <p className="mb-3 text-sm">Organizer: {String(org.status.is_organizer)}</p>
       {org.status.is_organizer && <Button onClick={() => setOpen(true)} data-testid="nav-organizers">Organizers</Button>}
-      <OrganizerNotices org={org} />
+      <OrganizerNotices org={org} onReviewAttendance={() => setOpen(true)} />
       <OrganizerPanel org={org} tshirts={tshirts} open={open} onOpenChange={setOpen} />
     </div>
   );
