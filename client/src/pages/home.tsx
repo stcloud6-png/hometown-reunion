@@ -344,6 +344,8 @@ export default function Home() {
         <a href="/about" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-about">About &amp; FAQ</a>
         {" "}&middot;{" "}
         <a href="/class-of-1987" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-class">Class of 1987</a>
+        {" "}&middot;{" "}
+        <a href="/share" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-share">Spread the word</a>
       </footer>
 
       <OrganizerNotices org={org} />

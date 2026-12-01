@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spread the word | BHS 87 Reunion · Balboa High School Class of 1987</title>
+  <meta name="description" content="Help the Balboa High School Class of 1987 find each other: share bhs87.com on WhatsApp, Facebook, email or text in one tap." />
+  <link rel="canonical" href="https://bhs87.com/share" />
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#2d5242" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BHS87 · Balboa High School Class of 1987" />
+  <meta property="og:url" content="https://bhs87.com/" />
+  <meta property="og:title" content="BHS 87 Reunion: Balboa High School Class of 1987 · 40th Reunion" />
+  <meta property="og:description" content="Find your name, mark when you'll be in Panama, and join the get-togethers. Free, about two minutes." />
+  <meta property="og:image" content="https://bhs87.com/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/reunion-logo.jpg" />
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link href="https://api.fontshare.com/v2/css?f[]=boska@500,600&f[]=switzer@400,500,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: hsl(42 30% 96%); --fg: hsl(30 14% 13%); --card: hsl(43 40% 99%);
+      --border: hsl(40 13% 85%); --muted: hsl(30 8% 40%); --primary: hsl(156 30% 25%);
+      --primary-fg: hsl(42 38% 98%); --accent: hsl(38 34% 89%);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: hsl(30 10% 9%); --fg: hsl(40 20% 92%); --card: hsl(30 9% 12%);
+        --border: hsl(30 8% 22%); --muted: hsl(40 8% 66%); --primary: hsl(156 30% 52%);
+        --primary-fg: hsl(30 10% 9%); --accent: hsl(30 9% 17%);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 "Switzer", system-ui, -apple-system, "Segoe UI", sans-serif; }
+    a { color: var(--primary); }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+    header.top { border-bottom: 1px solid var(--border); }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-weight: 600; font-size: 14px; }
+    .brand img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+    .btn { display: inline-block; background: var(--primary); color: var(--primary-fg); text-decoration: none; font-weight: 600; border-radius: 999px; padding: 12px 28px; }
+    .btn.small { padding: 7px 16px; font-size: 14px; }
+    .hero { text-align: center; padding: 48px 0 32px; }
+    .hero img { width: 112px; height: 112px; border-radius: 50%; box-shadow: 0 4px 16px rgb(0 0 0 / .15); }
+    .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: var(--muted); margin: 16px 0 4px; }
+    h1, h2, h3 { font-family: "Boska", Georgia, serif; line-height: 1.2; }
+    h1 { font-size: clamp(30px, 5vw, 44px); margin: 0 0 12px; }
+    .lede { font-size: 18px; color: var(--muted); max-width: 640px; margin: 0 auto 24px; }
+    .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+    section { padding: 28px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 28px; margin: 0 0 16px; }
+    .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .card h3 { font-size: 19px; margin: 0 0 6px; }
+    .card p { margin: 0; font-size: 15px; }
+    ol.steps { padding-left: 22px; } ol.steps li { margin-bottom: 8px; }
+    dl.dates { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+    dl.dates dt { font-weight: 600; } dl.dates dd { margin: 0; }
+    details { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
+    summary { cursor: pointer; font-weight: 600; }
+    details p { margin: 8px 0 0; }
+    .cta { text-align: center; background: var(--accent); border-radius: 16px; padding: 32px 20px; margin: 12px 0 36px; border: none; }
+    footer { border-top: 1px solid var(--border); padding: 22px 0; text-align: center; font-size: 13px; color: var(--muted); }
+  </style>
+  <style>
+    .lang { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; margin: 4px 0 14px; }
+    .lang button { border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 14px; padding: 7px 16px; cursor: pointer; }
+    .lang button[aria-pressed="true"] { background: var(--primary); color: var(--primary-fg); font-weight: 600; }
+    textarea { width: 100%; min-height: 230px; font: inherit; font-size: 15px; line-height: 1.5; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; resize: vertical; }
+    .hint { font-size: 13px; color: var(--muted); margin: 6px 0 18px; }
+    .buttons { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .share { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font: inherit; font-weight: 600; font-size: 15px; border-radius: 12px; padding: 14px 16px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
+    .share:hover { border-color: var(--primary); }
+    .share.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .share.wa { background: #1f8f4e; color: #fff; border-color: #1f8f4e; }
+    .share.fb { background: #1b5fbf; color: #fff; border-color: #1b5fbf; }
+    .share .ico { font-size: 18px; line-height: 1; }
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
+    #toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+    ul.tips { padding-left: 20px; margin: 0; } ul.tips li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/reunion-logo.jpg" alt="" width="36" height="36" />BHS87 · Class of 1987</a>
+      <a class="btn small" href="/">Find my name</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <img src="/reunion-logo.jpg" alt="Balboa High School, The Class of 1987, 40th Reunion logo" width="112" height="112" />
+      <p class="kicker" data-t="kicker">BHS 87 Reunion · Balboa High School Class of 1987</p>
+      <h1 data-t="h1">Spread the word, Class of '87</h1>
+      <p class="lede" data-t="lede">A message from you reaches classmates no announcement can. Pick a language, tweak the message if you like, and send it with one tap.</p>
+    </div>
+
+    <section aria-labelledby="msg">
+      <h2 id="msg" data-t="h2msg">Your message</h2>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" id="lang-en" aria-pressed="true">English</button>
+        <button type="button" id="lang-es" aria-pressed="false">Español</button>
+      </div>
+      <textarea id="text" aria-label="Message to share"></textarea>
+      <p class="hint" data-t="hint">You can edit the message before you share it. Make it yours!</p>
+
+      <div class="buttons">
+        <button type="button" class="share primary hidden" id="b-native"><span class="ico" aria-hidden="true">↗</span><span data-t="bNative">Share…</span></button>
+        <a class="share wa" id="b-wa" href="#" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">💬</span><span data-t="bWa">WhatsApp</span></a>
+        <a class="share fb" id="b-fb" href="#" target="_blank" rel="noopener"><span class="ico" aria-hidden="true">f</span><span data-t="bFb">Facebook</span></a>
+        <a class="share" id="b-mail" href="#"><span class="ico" aria-hidden="true">✉</span><span data-t="bMail">Email</span></a>
+        <a class="share" id="b-sms" href="#"><span class="ico" aria-hidden="true">📱</span><span data-t="bSms">Text message</span></a>
+        <button type="button" class="share" id="b-copy"><span class="ico" aria-hidden="true">⧉</span><span data-t="bCopy">Copy message</span></button>
+      </div>
+    </section>
+
+    <section aria-labelledby="tips">
+      <h2 id="tips" data-t="h2tips">Tips</h2>
+      <ul class="tips">
+        <li data-t="tip1"><strong>WhatsApp</strong> opens with the whole message typed in. Pick a group or a friend and tap send.</li>
+        <li data-t="tip2"><strong>Facebook</strong> doesn't let websites type your post for you, so the Facebook button copies the message first. When Facebook opens, paste it into your post.</li>
+        <li data-t="tip3"><strong>Email</strong> opens your email app with the message ready. Add the people you want to invite.</li>
+        <li data-t="tip4">Post in the Zonian and BHS groups you're in, and send it to the two or three classmates you're still in touch with. They'll pass it on.</li>
+      </ul>
+    </section>
+
+    <section class="cta">
+      <h2 data-t="ctaH">Haven't signed up yet yourself?</h2>
+      <a class="btn" href="/" data-t="ctaB">Find my name &amp; plan my week</a>
+      <p class="note" data-t="ctaN">Free · takes about two minutes · no password</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      BHS87 · Balboa High School Class of 1987 ·
+      <a href="/">Planner</a> · <a href="/about">About &amp; FAQ</a> · <a href="/class-of-1987">Class of 1987</a>
+    </div>
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (function () {
+    var LINK = "https://bhs87.com";
+    var MSG = {
+      en: "Hey Class of '87! 🎉 Our 40th reunion is coming up in Panama during the Canal Zone Reunion, Jan 17–24, 2027 (and there's a summer reunion in Orlando too).\n\nGo to bhs87.com and find your name. It's free and takes 2 minutes. Mark when you'll be in Panama and pick the get-togethers you'd join: a Napoli lunch, a day at Coronado Beach, a Chiva ride, a rooftop dinner in Casco Viejo... or suggest your own!\n\nThe more of us sign up, the easier it is to plan. See you there! 👉 " + LINK,
+      es: "¡Hola, Clase del '87! 🎉 Nuestra reunión de 40 años es en Panamá durante el Canal Zone Reunion, del 17 al 24 de enero de 2027 (y también habrá una reunión en Orlando este verano).\n\nEntren a bhs87.com y busquen su nombre. Es gratis y toma 2 minutos. Marquen cuándo estarán en Panamá y escojan las actividades a las que se apuntan: un almuerzo en Napoli, un día en Playa Coronado, un paseo en Chiva, una cena en una azotea del Casco Viejo... ¡o propongan la suya!\n\nMientras más nos registremos, más fácil es planificar. ¡Nos vemos! 👉 " + LINK
+    };
+    var SUBJECT = { en: "BHS '87: our 40th reunion, find your name at bhs87.com", es: "BHS '87: nuestra reunión de 40 años, busca tu nombre en bhs87.com" };
+    var UI = {
+      es: {
+        kicker: "BHS 87 Reunion · Balboa High School Clase de 1987",
+        h1: "Corre la voz, Clase del '87",
+        lede: "Un mensaje tuyo llega a compañeros a los que ningún anuncio llega. Escoge el idioma, ajusta el mensaje si quieres y envíalo con un toque.",
+        h2msg: "Tu mensaje",
+        hint: "Puedes editar el mensaje antes de compartirlo. ¡Hazlo tuyo!",
+        bNative: "Compartir…", bWa: "WhatsApp", bFb: "Facebook", bMail: "Correo", bSms: "Mensaje de texto", bCopy: "Copiar mensaje",
+        h2tips: "Consejos",
+        tip1: "<strong>WhatsApp</strong> se abre con el mensaje ya escrito. Escoge un grupo o un amigo y toca enviar.",
+        tip2: "<strong>Facebook</strong> no permite que una página escriba tu publicación, así que el botón de Facebook primero copia el mensaje. Cuando se abra Facebook, pégalo en tu publicación.",
+        tip3: "<strong>Correo</strong> abre tu aplicación de correo con el mensaje listo. Agrega a las personas que quieras invitar.",
+        tip4: "Publícalo en los grupos zonians y de BHS en los que estés, y envíaselo a los dos o tres compañeros con los que sigues en contacto. Ellos lo pasarán.",
+        ctaH: "¿Todavía no te has registrado?", ctaB: "Buscar mi nombre y planificar mi semana", ctaN: "Gratis · toma unos dos minutos · sin contraseña",
+        copied: "Mensaje copiado", copiedFb: "Mensaje copiado. Pégalo en tu publicación de Facebook.", copyFail: "No se pudo copiar. Selecciona el texto y cópialo."
+      },
+      en: { copied: "Message copied", copiedFb: "Message copied. Paste it into your Facebook post.", copyFail: "Couldn't copy. Select the text and copy it." }
+    };
+    var EN_HTML = {};
+    document.querySelectorAll("[data-t]").forEach(function (el) { EN_HTML[el.getAttribute("data-t")] = el.innerHTML; });
+
+    var text = document.getElementById("text");
+    var lang = "en";
+    var edited = { en: null, es: null };
+
+    function t(key) { return (UI[lang] && UI[lang][key]) || UI.en[key]; }
+    function toast(msg) {
+      var el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove("show"); }, 3200);
+    }
+    function copy(msg, done) {
+      var s = text.value;
+      function fallback() {
+        try { text.focus(); text.select(); var ok = document.execCommand("copy"); toast(ok ? msg : t("copyFail")); }
+        catch (e) { toast(t("copyFail")); }
+        if (done) done();
+      }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(s).then(function () { toast(msg); if (done) done(); }, fallback);
+      } else { fallback(); }
+    }
+    function refreshLinks() {
+      var s = text.value, e = encodeURIComponent;
+      document.getElementById("b-wa").href = "https://wa.me/?text=" + e(s);
+      document.getElementById("b-fb").href = "https://www.facebook.com/sharer/sharer.php?u=" + e(LINK + "/");
+      document.getElementById("b-mail").href = "mailto:?subject=" + e(SUBJECT[lang]) + "&body=" + e(s);
+      var ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      document.getElementById("b-sms").href = "sms:" + (ios ? "&" : "?") + "body=" + e(s);
+    }
+    function setLang(l) {
+      if (text.value) edited[lang] = text.value;
+      lang = l;
+      document.documentElement.lang = l;
+      document.getElementById("lang-en").setAttribute("aria-pressed", l === "en");
+      document.getElementById("lang-es").setAttribute("aria-pressed", l === "es");
+      document.querySelectorAll("[data-t]").forEach(function (el) {
+        var k = el.getAttribute("data-t");
+        el.innerHTML = l === "es" && UI.es[k] ? UI.es[k] : EN_HTML[k];
+      });
+      text.value = edited[l] || MSG[l];
+      refreshLinks();
+      try { history.replaceState(null, "", l === "es" ? "?lang=es" : location.pathname); } catch (e) {}
+    }
+
+    document.getElementById("lang-en").addEventListener("click", function () { setLang("en"); });
+    document.getElementById("lang-es").addEventListener("click", function () { setLang("es"); });
+    text.addEventListener("input", function () { edited[lang] = text.value; refreshLinks(); });
+    document.getElementById("b-copy").addEventListener("click", function () { copy(t("copied")); });
+    document.getElementById("b-fb").addEventListener("click", function () { copy(t("copiedFb")); });
+
+    var native = document.getElementById("b-native");
+    if (navigator.share) {
+      native.classList.remove("hidden");
+      native.addEventListener("click", function () {
+        navigator.share({ title: SUBJECT[lang], text: text.value }).catch(function () {});
+      });
+    }
+
+    var params = new URLSearchParams(location.search);
+    var start = params.get("lang") === "es" || (!params.get("lang") && /^es\b/i.test(navigator.language || "")) ? "es" : "en";
+    setLang(start);
+  })();
+  </script>
+</body>
+</html>
