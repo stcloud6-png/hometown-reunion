@@ -16,6 +16,7 @@ import { useReunionData } from "@/lib/use-reunion-data";
 import { useDarkMode } from "@/hooks/use-dark-mode";
 import { readMyIdentity, logVisit, ZELLE_PHONE, type MyIdentity } from "@/lib/reunion";
 import { useOrganizer } from "@/lib/organizer";
+import { useTshirts } from "@/lib/tshirts";
 import { OrganizerNotices, OrganizerPanel } from "@/components/organizer-panel";
 import { ShieldCheck } from "lucide-react";
 
@@ -59,6 +60,7 @@ export default function Home() {
   const [yearbookOpen, setYearbookOpen] = useState(initialYearbookOpenFromUrl);
   const [missingPhotosLink] = useState(missingPhotosLinkFromUrl);
   const org = useOrganizer({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
+  const tshirts = useTshirts({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
   const [organizerOpen, setOrganizerOpen] = useState(false);
   const [yearbookReload, setYearbookReload] = useState(0);
 
@@ -120,7 +122,7 @@ export default function Home() {
             </div>
           </div>
           <nav className="flex items-center gap-2">
-            {org.status.is_organizer && (
+            {(org.status.is_organizer || tshirts.reunions.length > 0) && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setOrganizerOpen(true)} data-testid="nav-organizers">
                 <ShieldCheck className="h-4 w-4" /> Organizers
               </Button>
@@ -349,7 +351,7 @@ export default function Home() {
       </footer>
 
       <OrganizerNotices org={org} />
-      <OrganizerPanel org={org} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
+      <OrganizerPanel org={org} tshirts={tshirts} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload} />
     </div>
   );

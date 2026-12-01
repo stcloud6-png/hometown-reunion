@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { TshirtOrders } from "@/components/tshirt-orders";
+import type { TshirtApi } from "@/lib/tshirts";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -240,26 +242,41 @@ function HistoryTab({ org }: { org: OrganizerApi }) {
   return <ChangeList items={rows.map(historyToChange)} testid="list-organizer-history" />;
 }
 
-/** The Organizers window: Classmates (attendance, RIP, Honorary), New names, History. */
-export function OrganizerPanel({ org, open, onOpenChange }: { org: OrganizerApi; open: boolean; onOpenChange: (v: boolean) => void }) {
+/**
+ * The Organizers window: Classmates (attendance, RIP, Honorary), New names, History, and T-shirts
+ * for the reunion shirt manager(s). Each tab shows only for those allowed to use it.
+ */
+export function OrganizerPanel({ org, tshirts, open, onOpenChange }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void }) {
   const p = org.status.powers;
+  const isOrg = org.status.is_organizer;
+  const shirtReunions = tshirts?.reunions ?? [];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl" data-testid="dialog-organizer-panel">
+      <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-3xl overflow-y-auto overflow-x-hidden p-4 sm:p-6 [&>*]:min-w-0" data-testid="dialog-organizer-panel">
         <DialogHeader>
           <DialogTitle>Organizers</DialogTitle>
-          <DialogDescription>Signed in as {org.status.name}. Every change is shown to the other organizers.</DialogDescription>
+          <DialogDescription>
+            {isOrg ? <>Signed in as {org.status.name}. Changes to classmates are shown to the other organizers.</> : <>Reunion T-shirt orders.</>}
+          </DialogDescription>
         </DialogHeader>
         {open && (
-          <Tabs defaultValue="classmates">
-            <TabsList>
-              <TabsTrigger value="classmates" data-testid="tab-organizer-classmates">Classmates</TabsTrigger>
-              {p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
-              <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>
+          <Tabs className="min-w-0" defaultValue={isOrg ? "classmates" : `tshirts-${shirtReunions[0]?.code}`}>
+            <TabsList className="h-auto max-w-full flex-wrap justify-start">
+              {isOrg && <TabsTrigger value="classmates" data-testid="tab-organizer-classmates">Classmates</TabsTrigger>}
+              {isOrg && p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
+              {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
+              {shirtReunions.map((r) => (
+                <TabsTrigger key={r.code} value={`tshirts-${r.code}`} data-testid={`tab-tshirts-${r.code}`}>
+                  T-shirts{shirtReunions.length > 1 ? ` (${r.label})` : ""}
+                </TabsTrigger>
+              ))}
             </TabsList>
-            <TabsContent value="classmates"><ClassmatesTab org={org} /></TabsContent>
-            {p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
-            <TabsContent value="history"><HistoryTab org={org} /></TabsContent>
+            {isOrg && <TabsContent value="classmates"><ClassmatesTab org={org} /></TabsContent>}
+            {isOrg && p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
+            {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
+            {tshirts && shirtReunions.map((r) => (
+              <TabsContent key={r.code} value={`tshirts-${r.code}`} className="min-w-0"><TshirtOrders api={tshirts} reunion={r.code} label={r.label} /></TabsContent>
+            ))}
           </Tabs>
         )}
       </DialogContent>
