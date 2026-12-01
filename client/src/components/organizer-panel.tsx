@@ -303,7 +303,8 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
     <div className="min-w-0 space-y-2">
       <p className="text-xs text-muted-foreground">
         Jan 2027: mark who is really coming. The paid list (organizer list or Dinner/Dance paid on the site) and T-shirt orders don&rsquo;t
-        confirm attendance. Your answer sets the yearbook stamp.
+        confirm attendance. Classmates registered on the site as attending count as attending unless you mark them Not attending.
+        Your answer sets the yearbook stamp.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {(Object.keys(labels) as AttFilter[]).map((f) => (
@@ -321,6 +322,7 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
               <span className="font-medium">{r.name}</span>
               {r.on_paid_list && <span className="rounded bg-emerald-100 px-1.5 text-[10px] font-semibold text-emerald-900">Paid list</span>}
               {r.dinner_paid && <span className="rounded bg-sky-100 px-1.5 text-[10px] font-semibold text-sky-900">Dinner paid on site</span>}
+              {r.registered && <span className="rounded bg-violet-100 px-1.5 text-[10px] font-semibold text-violet-900" title="Registered on bhs87.com as attending">Registered on site</span>}
               {r.honorary && <span className="rounded bg-zinc-200 px-1.5 text-[10px] font-semibold text-zinc-800">Honorary &rsquo;87</span>}
               {r.shirt_only && <span className="rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900">Shirt only</span>}
               {r.shirt && <span className="text-[11px] text-muted-foreground">Shirt: {r.shirt}</span>}
