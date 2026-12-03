@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Lock, LockOpen } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ import {
   addPlacesToChart, addTrailToChart, DEMO_PLACES, GEO_GROUPS, monthlyRows, placeKey, SEASONS, stopRange, trailCost, trailKey, trailRows, usd, type CostRow, type TrailCost, TRAIL_GROUPS, TRAILS, visiblePlaces,
   type HiLo, type Season, type WeatherPlace,
   addReportedToChart, indexActuals, reportedKey, reportedSummary, signed, type ActualIndex, type ActualRow,
+  CAUTION_LABEL, CAUTION_LEVELS, cautionDay, cautionRuns, cautionScore, type CautionData, type CautionLevel,
 } from "@/lib/weather-places";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
@@ -41,6 +42,20 @@ function stubActuals(): ActualRow[] {
   }
   return out;
 }
+
+/** Stub mode only: made-up caution levels (a spring peak for every code) so the band can be checked offline. */
+function stubCaution(): CautionData {
+  const codes = Array.from(new Set(TRAILS.flatMap((t) => t.stops.map((s) => s.code)))).filter((c) => c !== "Orlando");
+  const lv = [0, 1, 2, 2, 1.5, 1, 0, 0, 0.5, 0, 0, 0];
+  return {
+    months: codes.flatMap((c) => lv.map((l, i) => ({ code: c, month: i + 1, level: l, causes: l >= 1 ? ["Demo tree"] : [] }))),
+    dates: [{ code: "Orlando", from: "01-01", to: "12-31", level: 0.5, causes: [] }],
+    places: codes.map((c) => ({ code: c, indoor: ["Mites"], thin: c === "B" })),
+  };
+}
+// Caution band: the status scale (good → critical), each level also named in the legend and hover.
+const CAUTION_COLORS: Record<CautionLevel, string> = { 0: "#0aac23", 0.5: "#97c459", 1: "#fbb315", 1.5: "#f18a59", 2: "#dc3c3d" };
+const CAUTION_TEXT = "Caution for travelers: these places and months commonly cause problems for most people with pollen allergies. Travel at your own risk.";
 
 // Categorical slots 1–2 of the validated chart palette (light / dark steps).
 const COLORS = {
@@ -65,8 +80,9 @@ const SERIES_LABEL: Record<string, string> = {
   oHighEst: "Orlando high (est.)", oLowEst: "Orlando low (est.)", pHighEst: "Panama high (est.)", pLowEst: "Panama low (est.)",
 };
 
-function ChartTooltip({ active, payload, label, placeLabel, trailStop }: { active?: boolean; payload?: { dataKey: string; value: number; color: string }[]; label?: number; placeLabel: (code: string) => string; trailStop: (i: number) => string }) {
+function ChartTooltip({ active, payload, label, placeLabel, trailStop, cautionAt }: { active?: boolean; payload?: { dataKey: string; value: number; color: string }[]; label?: number; placeLabel: (code: string) => string; trailStop: (i: number) => string; cautionAt?: (t: number) => string | null }) {
   if (!active || !payload?.length || label == null) return null;
+  const caution = cautionAt?.(label) ?? null;
   const nameOf = (key: string) => {
     const tm = key.match(/^t_(\d+)_(hi|lo)$/);
     if (tm) return `Trail: ${trailStop(+tm[1])} ${tm[2] === "hi" ? "high" : "low"}`;
@@ -85,6 +101,7 @@ function ChartTooltip({ active, payload, label, placeLabel, trailStop }: { activ
           <span className="ml-auto font-medium tabular-nums">{Math.round(p.value)}°F</span>
         </p>
       ))}
+      {caution && <p className="mt-1 border-t pt-1 text-muted-foreground" data-testid="tooltip-caution">{caution}</p>}
     </div>
   );
 }
@@ -117,6 +134,9 @@ export default function WeatherPage() {
   // Reported weather per stop code (owner, 2026-12-03): fetched with the PIN, memory only.
   const [actuals, setActuals] = useState<ActualIndex | null>(null);
   const [reported, setReported] = useState(false);
+  // Seasonal caution band for #5 ("Companion #5"): fetched with the PIN, memory only; off by default.
+  const [caution, setCaution] = useState<CautionData | null>(null);
+  const [companion, setCompanion] = useState(false);
   const trailTitle = (t: { id: string; label: string }) => (titles?.[t.id] ? `${t.label} - ${titles[t.id]}` : t.label);
   const trailAllowed = names !== null;
   const trail = trailAllowed ? TRAILS.find((t) => t.id === trailId) ?? null : null;
@@ -147,6 +167,10 @@ export default function WeatherPage() {
         ? stubActuals()
         : await supabaseRpc<ActualRow[]>("weather_place_actuals", { p_pin: pin }).catch(() => []);
       setActuals(indexActuals(actualRows));
+      const cautionData = STUB
+        ? stubCaution()
+        : await supabaseRpc<CautionData>("trail_caution", { p_pin: pin }).catch(() => null);
+      setCaution(cautionData);
       setNames(Object.fromEntries(list.map((r) => [r.code, r.short_name])));
       setPinOpen(false);
       setPin("");
@@ -182,6 +206,27 @@ export default function WeatherPage() {
   const reportedLabel = reportedYears.has(2027)
     ? (reportedYears.has(2026) ? "reported (2027; 2026 same dates where not yet in)" : "reported 2027")
     : "reported 2026 (same dates)";
+  const showCaution = companion && trail !== null && caution !== null;
+  // Phones: no labels on the band (they would overlap); the hover still names the causes.
+  const narrowScreen = typeof window !== "undefined" && window.innerWidth < 640;
+  const cautionBand = useMemo(() => (showCaution ? cautionRuns(caution!, trail!) : []), [showCaution, caution, trail]);
+  const cautionByTrail = useMemo(() => {
+    const m = new Map<string, Record<CautionLevel, number>>();
+    if (caution) for (const t of TRAILS) m.set(t.id, cautionScore(caution, t));
+    return m;
+  }, [caution]);
+  const scoreText = (n: Record<CautionLevel, number>) =>
+    [`${n[2]} high`, ...(n[1.5] ? [`${n[1.5]} elevated`] : []), `${n[1]} caution days`].join(" · ");
+  const cautionAt = (t: number) => {
+    if (!showCaution) return null;
+    const c = cautionDay(caution!, trail!, t);
+    if (!c) return null;
+    const parts = [`Pollen: ${CAUTION_LABEL[c.level]}`];
+    if (c.causes.length) parts.push(c.causes.join(", "));
+    if (c.indoor.length) parts.push(`indoor: ${c.indoor.join(", ")}`);
+    if (c.thin) parts.push("thin data");
+    return parts.join(" · ");
+  };
   const reportedRows = useMemo(
     () => (showReported && trail ? reportedSummary(trail, actuals!, places, cityNormals) : []),
     [showReported, trail, actuals, places, cityNormals],
@@ -284,7 +329,7 @@ export default function WeatherPage() {
               <CardTitle className="text-base">Daily high &amp; low, °F</CardTitle>
               <Button
                 variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground"
-                onClick={() => (names ? (setNames(null), setCosts(null), setTitles(null), setActuals(null), setReported(false)) : setPinOpen(true))}
+                onClick={() => (names ? (setNames(null), setCosts(null), setTitles(null), setActuals(null), setReported(false), setCaution(null), setCompanion(false)) : setPinOpen(true))}
                 aria-label={names ? "Hide location names" : "Maintenance: show location names"}
                 data-testid="button-weather-pin"
               >
@@ -360,6 +405,11 @@ export default function WeatherPage() {
                                     - ≈ {usd(costByTrail.get(t.id)!.total)}
                                   </span>
                                 )}
+                                {companion && cautionByTrail.get(t.id) && (
+                                  <span className="block text-[11px] text-muted-foreground" data-testid={`trail-caution-${t.id}`}>
+                                    Pollen: {scoreText(cautionByTrail.get(t.id)!)}
+                                  </span>
+                                )}
                                 <span className="block text-muted-foreground">
                                   {t.stops.map((st) => `${stopLabel(st.code)} ${stopRange(st)}`).join(" → ")}
                                 </span>
@@ -378,6 +428,19 @@ export default function WeatherPage() {
                   >
                     <span className="inline-block h-0.5 w-3 rounded-full ring-1 ring-background" style={{ background: trailColor }} aria-hidden="true" />
                     Reported weather
+                  </Button>
+                )}
+                {trail && caution && (
+                  <Button
+                    size="sm" variant={companion ? "default" : "outline"} className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                    aria-pressed={companion} onClick={() => setCompanion((v) => !v)} data-testid="button-companion"
+                  >
+                    <span className="inline-flex h-1.5 w-4 overflow-hidden rounded-full ring-1 ring-background" aria-hidden="true">
+                      <span className="h-full w-1/3" style={{ background: CAUTION_COLORS[0] }} />
+                      <span className="h-full w-1/3" style={{ background: CAUTION_COLORS[1] }} />
+                      <span className="h-full w-1/3" style={{ background: CAUTION_COLORS[2] }} />
+                    </span>
+                    Companion #5
                   </Button>
                 )}
               </div>
@@ -430,6 +493,17 @@ export default function WeatherPage() {
                   {trailTitle(trail)}
                 </span>
               )}
+              {showCaution && (
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="legend-caution">
+                  <span className="text-foreground">Pollen band:</span>
+                  {CAUTION_LEVELS.map((l) => (
+                    <span key={l} className="flex items-center gap-1">
+                      <span className="inline-block h-2 w-3 rounded-sm" style={{ background: CAUTION_COLORS[l] }} aria-hidden="true" />
+                      {CAUTION_LABEL[l]}
+                    </span>
+                  ))}
+                </span>
+              )}
               {showReported && (
                 <span className="flex items-center gap-1.5" data-testid="legend-reported">
                   <span className="inline-block h-0.5 w-5" style={{ background: trailColor }} aria-hidden="true" />
@@ -460,7 +534,7 @@ export default function WeatherPage() {
                       domain={[30, 100]} ticks={[30, 40, 50, 60, 70, 80, 90, 100]} unit="°"
                       tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={44}
                     />
-                    <Tooltip content={<ChartTooltip placeLabel={placeLabel} trailStop={(i) => (trail ? stopLabel(trail.stops[i].code) : "")} />} cursor={{ stroke: "hsl(var(--muted-foreground))", strokeDasharray: "3 3" }} />
+                    <Tooltip content={<ChartTooltip placeLabel={placeLabel} trailStop={(i) => (trail ? stopLabel(trail.stops[i].code) : "")} cautionAt={cautionAt} />} cursor={{ stroke: "hsl(var(--muted-foreground))", strokeDasharray: "3 3" }} />
                     {chart.milestones.map((m) => (
                       <ReferenceLine
                         key={m.date} x={m.t} stroke="hsl(var(--foreground))" strokeOpacity={0.5} strokeDasharray="4 4"
@@ -538,6 +612,16 @@ export default function WeatherPage() {
                         />
                       ));
                     })}
+                    {/* Caution band: a thin strip along the bottom, one block per run of equal level. */}
+                    {cautionBand.map((r, i) => (
+                      <ReferenceArea
+                        key={`cb${i}`} x1={r.from} x2={r.to + 86_400_000} y1={30} y2={32.5} ifOverflow="hidden"
+                        fill={CAUTION_COLORS[r.level]} fillOpacity={r.thin ? 0.45 : 0.9} stroke="none"
+                        label={!narrowScreen && r.level >= 1 && r.causes.length && r.to - r.from >= 20 * 86_400_000
+                          ? { value: r.causes.join(", "), position: "insideTop", dy: -12, fontSize: 9, fill: "hsl(var(--foreground))" }
+                          : undefined}
+                      />
+                    ))}
                     {/* Milestone markers: one ring per city high/low, sitting on the estimate line. */}
                     {chart.milestones.flatMap((m) => m.cities.flatMap((c) => [
                       showHigh && <ReferenceDot key={`${m.date}-${c.city}-h`} x={m.t} y={c.high} r={6} fill={color[c.city]} stroke="hsl(var(--card))" strokeWidth={2} />,
@@ -548,6 +632,14 @@ export default function WeatherPage() {
               </div>
             )}
             {failed && <p className="mt-2 text-xs text-muted-foreground">Couldn't load the collected readings just now; showing the estimate only.</p>}
+            {showCaution && (
+              <p className="mt-2 text-xs text-muted-foreground" data-testid="caution-text">
+                <span className="font-medium text-foreground">{CAUTION_TEXT}</span>{" "}
+                {trail && cautionByTrail.get(trail.id) && <>This option: {scoreText(cautionByTrail.get(trail.id)!)}. </>}
+                Indoor allergens (dust mites, roaches, pets) depend on the lodging; ask for a pet-free unit with air conditioning at humid stops.
+                Faded blocks: little local pollen data.
+              </p>
+            )}
             {trail && (
               <div className="mt-4 overflow-x-auto" data-testid="weather-trail-table">
                 <table className="w-full text-xs tabular-nums">

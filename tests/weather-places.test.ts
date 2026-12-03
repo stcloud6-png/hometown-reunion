@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { cautionDay, cautionFor, cautionRuns, cautionScore, type CautionData } from "../client/src/lib/weather-places";
 import { addReportedToChart, indexActuals, reportedFor, reportedKey, reportedSummary, signed } from "../client/src/lib/weather-places";
 import { addPlacesToChart, addTrailToChart, DEMO_PLACES, monthlyRows, placeKey, placeWindows, trailCost, trailKey, trailRows, TRAILS, type CostRow, visiblePlaces, windowsFor, type Season } from "../client/src/lib/weather-places";
 import { buildChart, toDay } from "../client/src/lib/weather-estimate";
@@ -181,5 +182,43 @@ t("reported series sit only on their stop's days; summary compares with the esti
   assert.equal(orl.diffLow, 1);
   assert.equal(signed(2), "+2.0°");
   assert.equal(signed(-1.25), "−1.3°");
+});
+
+const fakeCaution: CautionData = {
+  months: [
+    ...Array.from({ length: 12 }, (_, i) => ({ code: "Se", month: i + 1, level: [0, 1, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0][i], causes: i >= 2 && i <= 4 ? ["Tree A"] : [] })),
+    ...Array.from({ length: 12 }, (_, i) => ({ code: "I", month: i + 1, level: i === 4 ? 2 : 0, causes: i === 4 ? ["Tree B"] : [] })),
+    ...Array.from({ length: 12 }, (_, i) => ({ code: "Ma", month: i + 1, level: 0, causes: [] })),
+    ...Array.from({ length: 12 }, (_, i) => ({ code: "Po1", month: i + 1, level: 0, causes: [] })),
+    ...Array.from({ length: 12 }, (_, i) => ({ code: "Po2", month: i + 1, level: 0, causes: [] })),
+  ],
+  dates: [
+    { code: "Orlando", from: "01-01", to: "02-06", level: 0.5, causes: [] },
+    { code: "Orlando", from: "02-07", to: "04-15", level: 2, causes: ["Tree C"] },
+    { code: "Orlando", from: "04-16", to: "12-31", level: 0.5, causes: [] },
+  ],
+  places: [{ code: "I", indoor: ["Mites"], thin: false }],
+};
+t("caution: date windows beat months; months used otherwise", () => {
+  assert.deepEqual(cautionFor(fakeCaution, "Orlando", "2027-03-01"), { level: 2, causes: ["Tree C"] });
+  assert.deepEqual(cautionFor(fakeCaution, "Orlando", "2027-04-16"), { level: 0.5, causes: [] });
+  assert.equal(cautionFor(fakeCaution, "Se", "2027-04-10")!.level, 2);
+  assert.equal(cautionFor(fakeCaution, "Zz", "2027-04-10"), null);
+});
+t("caution: a day takes the highest stop; hand-over days merge equal levels", () => {
+  const g = TRAILS.find((t) => t.id === "G")!;
+  const may1 = cautionDay(fakeCaution, g, toDay("2027-05-01"))!; // Se (2) only
+  assert.equal(may1.level, 2);
+  const may10 = cautionDay(fakeCaution, g, toDay("2027-05-10"))!; // I in May
+  assert.deepEqual([may10.level, may10.causes, may10.indoor], [2, ["Tree B"], ["Mites"]]);
+});
+t("caution: G scores red for Se spring + I May; K (Ma) only I May", () => {
+  const g = cautionScore(fakeCaution, TRAILS.find((t) => t.id === "G")!);
+  const k = cautionScore(fakeCaution, TRAILS.find((t) => t.id === "K")!);
+  assert.equal(k[2], 30); // May 2–31 in I
+  assert.ok(g[2] > k[2]);
+  const runs = cautionRuns(fakeCaution, TRAILS.find((t) => t.id === "K")!);
+  assert.ok(runs.every((r, i) => i === 0 || r.from > runs[i - 1].to));
+  assert.equal(runs.filter((r) => r.level === 2).reduce((a, r) => a + (r.to - r.from) / 86_400_000 + 1, 0), 30);
 });
 console.log(`weather-places: ${n} passed`);
