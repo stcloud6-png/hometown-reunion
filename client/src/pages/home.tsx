@@ -120,12 +120,14 @@ export default function Home() {
                 <img src={`${import.meta.env.BASE_URL}mievento-logo.jpg`} alt="MiEvento" className="h-full w-full object-contain p-1" />
               </a>
               <a
-                href="/orlando-2027"
-                title="Our 40th, part two: Orlando, July 15–18, 2027"
-                data-testid="link-orlando-logo"
+                href="https://pancanalsociety.org/reunion/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Panama Canal Society reunion site"
+                data-testid="link-pcs-logo"
                 className="block h-8 w-8 overflow-hidden rounded-md bg-background ring-1 ring-border transition-transform hover:scale-105"
               >
-                <img src={`${import.meta.env.BASE_URL}pcs-logo.png`} alt="Panama Canal Society: Orlando 40th, July 2027" className="h-full w-full object-contain" />
+                <img src={`${import.meta.env.BASE_URL}pcs-logo.png`} alt="Panama Canal Society" className="h-full w-full object-contain" />
               </a>
               <button
                 type="button"
