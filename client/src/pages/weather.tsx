@@ -18,6 +18,7 @@ import { buildChart, CITIES, dayIso, MONTHLY_NORMALS, PRIOR_DAYS, type ChartPoin
 import {
   addPlacesToChart, addTrailToChart, DEMO_PLACES, GEO_GROUPS, monthlyRows, placeKey, SEASONS, stopRange, trailCost, trailKey, trailRows, usd, type CostRow, type TrailCost, TRAIL_GROUPS, TRAILS, visiblePlaces,
   type HiLo, type Season, type WeatherPlace,
+  addReportedToChart, indexActuals, reportedKey, reportedSummary, signed, type ActualIndex, type ActualRow,
 } from "@/lib/weather-places";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
@@ -27,6 +28,18 @@ function stubCosts(): CostRow[] {
   const rows: CostRow[] = codes.map((c) => ({ kind: "lodging", code_a: c, code_b: null, usd: 900 }));
   for (const a of ["Orlando", ...codes]) for (const b of codes) if (a < b || a === "Orlando") rows.push({ kind: "fare", code_a: a, code_b: b, usd: 100 });
   return rows;
+}
+
+/** Stub mode only: made-up reported days (a gentle wave around 70/55 °F) for every trail code, 2026. */
+function stubActuals(): ActualRow[] {
+  const codes = Array.from(new Set(TRAILS.flatMap((t) => t.stops.map((s) => s.code))));
+  const out: ActualRow[] = [];
+  for (const c of codes) for (let d = 0; d < 365; d += 1) {
+    const iso = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+    const w = Math.sin(d / 9) * 4;
+    out.push({ code: c, observed_on: iso, high_f: Math.round(70 + w), low_f: Math.round(55 + w) });
+  }
+  return out;
 }
 
 // Categorical slots 1–2 of the validated chart palette (light / dark steps).
@@ -57,6 +70,8 @@ function ChartTooltip({ active, payload, label, placeLabel, trailStop }: { activ
   const nameOf = (key: string) => {
     const tm = key.match(/^t_(\d+)_(hi|lo)$/);
     if (tm) return `Trail: ${trailStop(+tm[1])} ${tm[2] === "hi" ? "high" : "low"}`;
+    const rm = key.match(/^r_(\d+)_(hi|lo)$/);
+    if (rm) return `Reported: ${trailStop(+rm[1])} ${rm[2] === "hi" ? "high" : "low"}`;
     const m = key.match(/^x_(.+)_(hi|lo)$/);
     return m ? `${placeLabel(m[1])} ${m[2] === "hi" ? "high" : "low"} (est.)` : SERIES_LABEL[key] ?? key;
   };
@@ -99,6 +114,9 @@ export default function WeatherPage() {
   const [costs, setCosts] = useState<CostRow[] | null>(null);
   // Long option titles: fetched with the PIN, memory only (owner, 2026-11-23).
   const [titles, setTitles] = useState<Record<string, string> | null>(null);
+  // Reported weather per stop code (owner, 2026-12-03): fetched with the PIN, memory only.
+  const [actuals, setActuals] = useState<ActualIndex | null>(null);
+  const [reported, setReported] = useState(false);
   const trailTitle = (t: { id: string; label: string }) => (titles?.[t.id] ? `${t.label} - ${titles[t.id]}` : t.label);
   const trailAllowed = names !== null;
   const trail = trailAllowed ? TRAILS.find((t) => t.id === trailId) ?? null : null;
@@ -125,6 +143,10 @@ export default function WeatherPage() {
         ? TRAILS.map((t) => ({ trail_id: t.id, title: `Demo title ${t.id}` }))
         : await supabaseRpc<{ trail_id: string; title: string }[]>("weather_trail_titles", { p_pin: pin }).catch(() => []);
       setTitles(Object.fromEntries(titleRows.map((r) => [r.trail_id, r.title])));
+      const actualRows = STUB
+        ? stubActuals()
+        : await supabaseRpc<ActualRow[]>("weather_place_actuals", { p_pin: pin }).catch(() => []);
+      setActuals(indexActuals(actualRows));
       setNames(Object.fromEntries(list.map((r) => [r.code, r.short_name])));
       setPinOpen(false);
       setPin("");
@@ -146,11 +168,23 @@ export default function WeatherPage() {
   const chart = useMemo(() => buildChart(rows ?? []), [rows]);
   const visible = useMemo(() => visiblePlaces(places, activeCodes, activeSeasons), [places, activeCodes, activeSeasons]);
   const cityNormals = useMemo(() => ({ Orlando: MONTHLY_NORMALS["Orlando, FL"], Panama: MONTHLY_NORMALS["Panama City"] }), []);
-  const points = useMemo(
+  const showReported = reported && trail !== null && actuals !== null;
+  const { points, reportedYears } = useMemo(() => {
     // Trail first (adds its rows), then locations fill every row, then the trail again
     // fills the rows locations added, so no line is broken by the other's rows.
-    () => addTrailToChart(addPlacesToChart(addTrailToChart(chart.points, trail, places, cityNormals), visible), trail, places, cityNormals),
-    [chart.points, visible, trail, places, cityNormals],
+    // With Reported weather on, the trail gets a row for every day of its stops.
+    const step = showReported ? 1 : 7;
+    const base = addTrailToChart(addPlacesToChart(addTrailToChart(chart.points, trail, places, cityNormals, step), visible), trail, places, cityNormals, step);
+    if (!showReported) return { points: base, reportedYears: new Set<number>() };
+    const r = addReportedToChart(base, trail, actuals!);
+    return { points: r.points, reportedYears: r.years };
+  }, [chart.points, visible, trail, places, cityNormals, showReported, actuals]);
+  const reportedLabel = reportedYears.has(2027)
+    ? (reportedYears.has(2026) ? "reported (2027; 2026 same dates where not yet in)" : "reported 2027")
+    : "reported 2026 (same dates)";
+  const reportedRows = useMemo(
+    () => (showReported && trail ? reportedSummary(trail, actuals!, places, cityNormals) : []),
+    [showReported, trail, actuals, places, cityNormals],
   );
   const costByTrail = useMemo(() => {
     const m = new Map<string, TrailCost>();
@@ -250,7 +284,7 @@ export default function WeatherPage() {
               <CardTitle className="text-base">Daily high &amp; low, °F</CardTitle>
               <Button
                 variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground"
-                onClick={() => (names ? (setNames(null), setCosts(null), setTitles(null)) : setPinOpen(true))}
+                onClick={() => (names ? (setNames(null), setCosts(null), setTitles(null), setActuals(null), setReported(false)) : setPinOpen(true))}
                 aria-label={names ? "Hide location names" : "Maintenance: show location names"}
                 data-testid="button-weather-pin"
               >
@@ -337,6 +371,15 @@ export default function WeatherPage() {
                     </RadioGroup>
                   </PopoverContent>
                 </Popover>
+                {trail && actuals && (
+                  <Button
+                    size="sm" variant={reported ? "default" : "outline"} className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                    aria-pressed={reported} onClick={() => setReported((v) => !v)} data-testid="button-reported-weather"
+                  >
+                    <span className="inline-block h-0.5 w-3 rounded-full ring-1 ring-background" style={{ background: trailColor }} aria-hidden="true" />
+                    Reported weather
+                  </Button>
+                )}
               </div>
               <div className="inline-flex rounded-full border p-0.5" role="group" aria-label="Show highs, lows or both">
                 {(["both", "high", "low"] as HiLo[]).map((v) => (
@@ -385,6 +428,12 @@ export default function WeatherPage() {
                 <span className="flex items-center gap-1.5" data-testid="legend-trail">
                   <span className="inline-block h-1 w-5 rounded-full opacity-60" style={{ background: trailColor }} aria-hidden="true" />
                   {trailTitle(trail)}
+                </span>
+              )}
+              {showReported && (
+                <span className="flex items-center gap-1.5" data-testid="legend-reported">
+                  <span className="inline-block h-0.5 w-5" style={{ background: trailColor }} aria-hidden="true" />
+                  {reportedLabel}
                 </span>
               )}
               {visible.length > 0 && showLow && (
@@ -477,6 +526,18 @@ export default function WeatherPage() {
                         );
                       });
                     })}
+                    {/* Reported weather: thin solid line (or daily dots) per stop, over the trail's estimate. */}
+                    {showReported && trail!.stops.flatMap((st, i) => {
+                      const which: ("hi" | "lo")[] = [...(showHigh ? ["hi" as const] : []), ...(showLow ? ["lo" as const] : [])];
+                      return which.map((w) => (
+                        <Line
+                          key={reportedKey(i, w)} dataKey={reportedKey(i, w)} stroke={trailColor} strokeWidth={1.5}
+                          type={lineView === "smooth" ? "monotone" : "linear"}
+                          dot={lineView === "dots" ? { r: 2.5, strokeWidth: 0, fill: trailColor } : false}
+                          activeDot={{ r: 3.5 }} isAnimationActive={false} connectNulls={false}
+                        />
+                      ));
+                    })}
                     {/* Milestone markers: one ring per city high/low, sitting on the estimate line. */}
                     {chart.milestones.flatMap((m) => m.cities.flatMap((c) => [
                       showHigh && <ReferenceDot key={`${m.date}-${c.city}-h`} x={m.t} y={c.high} r={6} fill={color[c.city]} stroke="hsl(var(--card))" strokeWidth={2} />,
@@ -538,6 +599,20 @@ export default function WeatherPage() {
                     )}
                   </tbody>
                 </table>
+                {showReported && (
+                  <p className="mt-2 text-xs text-muted-foreground" data-testid="reported-summary">
+                    <span className="font-medium text-foreground">Reported vs estimate</span> ({reportedLabel}, average per day):{" "}
+                    {reportedRows.map((r, i) => (
+                      <span key={i} className="whitespace-nowrap">
+                        {i > 0 && " · "}
+                        {stopLabel(r.code)}{" "}
+                        {r.days === 0
+                          ? "no reports yet"
+                          : `${showHigh && r.diffHigh != null ? `highs ${signed(r.diffHigh)}` : ""}${showHigh && showLow ? ", " : ""}${showLow && r.diffLow != null ? `lows ${signed(r.diffLow)}` : ""} (${r.days} days)`}
+                      </span>
+                    ))}
+                  </p>
+                )}
               </div>
             )}
             {placeTable.length > 0 && (

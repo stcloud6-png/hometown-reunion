@@ -39,6 +39,7 @@ export const placeKey = (code: string, which: "hi" | "lo") => `x_${code}_${which
 export const MONTH_WINDOWS: Record<string, [string, string][]> = {
   I: [["06-01", "09-30"]],
   Se: [["01-01", "05-14"], ["10-02", "12-31"]], // none 15 May – 1 Oct (22:36 ET)
+  Ma: [["01-01", "05-14"], ["10-02", "12-31"]], // same months as Se (2026-12-03)
   Po1: [["01-01", "12-31"]],
   Bu: [["03-15", "06-19"], ["08-25", "11-07"]], // 15 Mar – 7 Nov, none 20 Jun – 24 Aug (11-22)
   Qu: [["01-01", "12-31"]],
@@ -140,7 +141,7 @@ export function monthlyRows(visible: ReturnType<typeof visiblePlaces>) {
 /** Stub-mode stand-ins (made-up numbers, codes only) so the page works offline. */
 export const DEMO_PLACES: WeatherPlace[] = [
   ["B", 1, ["spring"]], ["E", 1, ["spring"]],
-  ["I", 2, ["summer"]], ["Al", 2, ["fall"]], ["Se", 2, ["spring"]], ["Po1", 2, ["spring"]], ["Po2", 2, ["summer", "fall"]],
+  ["I", 2, ["summer"]], ["Al", 2, ["fall"]], ["Se", 2, ["spring"]], ["Po1", 2, ["spring"]], ["Po2", 2, ["summer", "fall"]], ["Ma", 2, ["spring"]],
   ["O", 3, ["spring", "fall"]], ["N1", 3, ["summer"]], ["N2", 3, ["fall"]],
   ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]],
 ].map(([code, g, seasons], i) => ({
@@ -170,7 +171,7 @@ export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
 ];
 
 export const TRAILS: Trail[] = [
-  // Owner's favourites first, then the others; lettered A–H, J in display order (2026-11-23; no "I",
+  // Owner's favourites first, then the others; lettered A–H, J–M in display order (2026-11-23; no "I",
   // to avoid confusion with location code I). Titles come from weather_trail_titles(pin).
   {
     id: "A", label: "Option A", group: "fav",
@@ -279,6 +280,41 @@ export const TRAILS: Trail[] = [
       { code: "Orlando", from: "11-01", to: "12-31" },
     ],
   },
+  // K, L, M (owner, 2026-12-03): G, H and J with the spring stop Se replaced by Ma; same dates.
+  {
+    id: "K", label: "Option K", group: "more",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-01" },
+      { code: "Ma", from: "02-01", to: "05-01" },
+      { code: "I", from: "05-02", to: "07-30" },
+      { code: "Po1", from: "07-31", to: "10-28" },
+      { code: "Po2", from: "07-31", to: "10-28" },
+      { code: "Orlando", from: "10-29", to: "12-31" },
+    ],
+  },
+  {
+    id: "L", label: "Option L", group: "more",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-01" },
+      { code: "Ma", from: "02-01", to: "05-01" },
+      { code: "I", from: "05-02", to: "07-30" },
+      { code: "Po2", from: "08-01", to: "08-31" },
+      { code: "Al", from: "09-02", to: "11-30" },
+      { code: "Orlando", from: "12-01", to: "12-31" },
+    ],
+  },
+  {
+    id: "M", label: "Option M", group: "more",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-01" },
+      { code: "B", from: "02-01", to: "03-14" },
+      { code: "Ma", from: "03-15", to: "05-14" },
+      { code: "Po2", from: "05-15", to: "05-31" },
+      { code: "I", from: "06-01", to: "08-29" },
+      { code: "Al", from: "09-02", to: "10-31" },
+      { code: "Orlando", from: "11-01", to: "12-31" },
+    ],
+  },
 ];
 
 export const trailKey = (i: number, which: "hi" | "lo") => `t_${i}_${which}`;
@@ -293,13 +329,14 @@ export function stopNormals(code: TrailStopCode, places: WeatherPlace[], cityNor
 /** Adds one high/low series per trail stop, drawn only over that stop's days. */
 export function addTrailToChart(
   points: ChartPoint[], trail: Trail | null, places: WeatherPlace[], cityNormals: Record<string, [number, number][]>,
+  stepDays = 7,
 ): ChartPoint[] {
   if (!trail) return points;
   const rows = new Map<number, Record<string, number>>();
   for (const p of points) rows.set(p.t, { ...(p as unknown as Record<string, number>) });
   const ensure = (t: number) => rows.get(t) ?? (rows.set(t, { t }), rows.get(t)!);
   const spans = trail.stops.map((s) => [toDay(`2027-${s.from}`), toDay(`2027-${s.to}`)] as [number, number]);
-  for (const [a, b] of spans) { for (let t = a; t < b; t += 7 * DAY_MS) ensure(t); ensure(b); }
+  for (const [a, b] of spans) { for (let t = a; t < b; t += stepDays * DAY_MS) ensure(t); ensure(b); }
   const all = Array.from(rows.values());
   trail.stops.forEach((s, i) => {
     const table = stopNormals(s.code, places, cityNormals);
@@ -394,3 +431,71 @@ export function trailCost(trail: Trail, rows: CostRow[]): TrailCost {
 }
 
 export const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+/* ------------------------------------------------------------------------ */
+/* Reported weather (owner, 2026-12-03): actual daily high/low per stop code */
+/* from weather_place_actuals(pin). For a 2027 day not yet reported, the     */
+/* same calendar day one year earlier is used, and the label says so.        */
+/* ------------------------------------------------------------------------ */
+
+export interface ActualRow { code: string; observed_on: string; high_f: number | string | null; low_f: number | string | null }
+export type ActualIndex = Map<string, [number, number]>; // `${code}|YYYY-MM-DD` -> [high, low]
+export const reportedKey = (i: number, which: "hi" | "lo") => `r_${i}_${which}`;
+
+export function indexActuals(rows: ActualRow[]): ActualIndex {
+  const m: ActualIndex = new Map();
+  for (const r of rows) {
+    if (r.high_f == null || r.low_f == null) continue;
+    m.set(`${r.code}|${r.observed_on}`, [Number(r.high_f), Number(r.low_f)]);
+  }
+  return m;
+}
+
+const minusYear = (iso: string) => `${+iso.slice(0, 4) - 1}${iso.slice(4)}`;
+
+/** The reported [high, low] for a stop day, preferring the day itself, else the same date a year earlier. */
+export function reportedFor(idx: ActualIndex, code: string, iso: string): { v: [number, number]; year: number } | null {
+  const own = idx.get(`${code}|${iso}`);
+  if (own) return { v: own, year: +iso.slice(0, 4) };
+  const prev = idx.get(`${code}|${minusYear(iso)}`);
+  return prev ? { v: prev, year: +iso.slice(0, 4) - 1 } : null;
+}
+
+/** Adds one reported high/low series per trail stop (daily), and says which years were used. */
+export function addReportedToChart(points: ChartPoint[], trail: Trail | null, idx: ActualIndex) {
+  const years = new Set<number>();
+  if (!trail) return { points, years };
+  const rows = points as unknown as Record<string, number>[];
+  trail.stops.forEach((s, i) => {
+    const a = toDay(`2027-${s.from}`), b = toDay(`2027-${s.to}`);
+    for (const row of rows) {
+      if (row.t < a || row.t > b) continue;
+      const r = reportedFor(idx, s.code, dayIso(row.t));
+      if (!r) continue;
+      row[reportedKey(i, "hi")] = r.v[0];
+      row[reportedKey(i, "lo")] = r.v[1];
+      years.add(r.year);
+    }
+  });
+  return { points, years };
+}
+
+/** Per stop: how far the reported days ran above (+) or below (−) the estimate, on average. */
+export function reportedSummary(trail: Trail, idx: ActualIndex, places: WeatherPlace[], cityNormals: Record<string, [number, number][]>) {
+  return trail.stops.map((s) => {
+    const table = stopNormals(s.code, places, cityNormals);
+    let dh = 0, dl = 0, hi = 0, lo = 0, n = 0;
+    for (let t = toDay(`2027-${s.from}`); t <= toDay(`2027-${s.to}`); t += DAY_MS) {
+      const r = reportedFor(idx, s.code, dayIso(t));
+      if (!r) continue;
+      hi += r.v[0]; lo += r.v[1]; n++;
+      if (table) { const e = interpolateMonthly(table, dayIso(t)); dh += r.v[0] - e.high; dl += r.v[1] - e.low; }
+    }
+    const r1 = (x: number) => Math.round(x * 10) / 10;
+    return n
+      ? { code: s.code, days: n, high: Math.round(hi / n), low: Math.round(lo / n), diffHigh: table ? r1(dh / n) : null, diffLow: table ? r1(dl / n) : null }
+      : { code: s.code, days: 0, high: null, low: null, diffHigh: null, diffLow: null };
+  });
+}
+
+export const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${Math.abs(x).toFixed(1)}°`;
