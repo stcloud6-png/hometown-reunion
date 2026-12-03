@@ -603,7 +603,7 @@ export default function WeatherPage() {
           <DialogContent className="max-w-xs">
             <DialogHeader>
               <DialogTitle>Maintenance</DialogTitle>
-              <DialogDescription>Enter the Maintenance PIN to show the location names.</DialogDescription>
+              <DialogDescription>Enter the Maintenance PIN to manage chart.</DialogDescription>
             </DialogHeader>
             <form onSubmit={(e) => { e.preventDefault(); void submitPin(); }} className="space-y-2">
               <Input type="password" inputMode="numeric" autoFocus value={pin} onChange={(e) => setPin(e.target.value)} aria-label="Maintenance PIN" data-testid="input-weather-pin" />
