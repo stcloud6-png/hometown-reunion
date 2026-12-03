@@ -609,7 +609,7 @@ export default function WeatherPage() {
               <Input type="password" inputMode="numeric" autoFocus value={pin} onChange={(e) => setPin(e.target.value)} aria-label="Maintenance PIN" data-testid="input-weather-pin" />
               {pinError && <p className="text-xs text-destructive">{pinError}</p>}
               <DialogFooter>
-                <Button type="submit" size="sm" disabled={!pin || pinBusy} data-testid="button-weather-pin-submit">Show names</Button>
+                <Button type="submit" size="sm" disabled={!pin || pinBusy} data-testid="button-weather-pin-submit">Enter</Button>
               </DialogFooter>
             </form>
           </DialogContent>
