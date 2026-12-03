@@ -21,6 +21,14 @@
       "destination": "/share/index.html"
     },
     {
+      "source": "/orlando-2027",
+      "destination": "/orlando-2027/index.html"
+    },
+    {
+      "source": "/orlando",
+      "destination": "/orlando-2027/index.html"
+    },
+    {
       "source": "/yearbook",
       "destination": "/index.html"
     },

@@ -7,6 +7,7 @@ Allow: /
 Allow: /about
 Allow: /class-of-1987
 Allow: /share
+Allow: /orlando-2027
 Disallow: /dashboard
 Disallow: /availability
 Disallow: /entry

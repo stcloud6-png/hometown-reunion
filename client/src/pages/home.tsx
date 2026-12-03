@@ -21,6 +21,7 @@ import { PaidListDialog } from "@/components/paid-list-dialog";
 import { ClipboardCheck } from "lucide-react";
 import { OrganizerNotices, OrganizerPanel } from "@/components/organizer-panel";
 import { ShieldCheck } from "lucide-react";
+import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
 
@@ -28,10 +29,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" ? value : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -40,7 +41,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -69,6 +70,8 @@ export default function Home() {
   // "Who's paid" (signed-in classmates only); also opens from the link bhs87.com/#/?tab=paid-list
   const [paidListOpen, setPaidListOpen] = useState(() => tabParamFromUrl() === "paid-list");
   const canSeePaidList = STUB ? !!data.sessionEmail : data.myRoster?.status === "claimed";
+  // Orlando 40th (July 2027) payment details: bhs87.com/#/?tab=orlando-pay, linked from /orlando-2027
+  const [orlandoPayOpen, setOrlandoPayOpen] = useState(() => tabParamFromUrl() === "orlando-pay");
 
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
   // indicator only) — never during stubbed/local QA runs.
@@ -115,6 +118,14 @@ export default function Home() {
                 className="block h-8 w-8 overflow-hidden rounded-md bg-white ring-1 ring-border transition-transform hover:scale-105"
               >
                 <img src={`${import.meta.env.BASE_URL}mievento-logo.jpg`} alt="MiEvento" className="h-full w-full object-contain p-1" />
+              </a>
+              <a
+                href="/orlando-2027"
+                title="Our 40th, part two: Orlando, July 15–18, 2027"
+                data-testid="link-orlando-logo"
+                className="block h-8 w-8 overflow-hidden rounded-md bg-background ring-1 ring-border transition-transform hover:scale-105"
+              >
+                <img src={`${import.meta.env.BASE_URL}pcs-logo.png`} alt="Panama Canal Society: Orlando 40th, July 2027" className="h-full w-full object-contain" />
               </a>
               <button
                 type="button"
@@ -219,8 +230,11 @@ export default function Home() {
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground" data-testid="text-hero-kicker">Balboa High School &middot; Class of 1987 &middot; 40th Reunion</p>
               <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">CZR BHS87</h1>
               <p className="font-serif text-lg italic text-muted-foreground">The Meetup &amp; Planning Organizer</p>
+              <p className="rounded-full border bg-muted/50 px-3 py-1 text-xs font-medium" data-testid="text-hero-planner-scope">
+                This planner is for our week in Panama &middot; CZR, January 17&ndash;24, 2027
+              </p>
               <p className="max-w-xl text-muted-foreground">
-                CZR January 17&ndash;24, 2027. Tell the group when you're around and what you're up for
+                Tell the group when you're around and what you're up for
                 &mdash; we'll find the times that work for the most of us.
               </p>
               {!(data.isAdmin && !data.isTestAccount) && (
@@ -239,6 +253,17 @@ export default function Home() {
                   </p>
                 </>
               )}
+              <a
+                href="/orlando-2027"
+                className="mt-3 flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-left shadow-sm transition-colors hover:bg-muted/60"
+                data-testid="link-orlando-teaser"
+              >
+                <img src={`${import.meta.env.BASE_URL}pcs-logo.png`} alt="" className="h-12 w-12 shrink-0 rounded-full object-contain" />
+                <span className="text-sm">
+                  <span className="block font-semibold">Next: our 40th in Orlando</span>
+                  <span className="block text-xs text-muted-foreground">July 15&ndash;18, 2027 &middot; Panama Canal Society reunion &middot; See the schedule &rarr;</span>
+                </span>
+              </a>
             </div>
             {data.tickets.length > 0 && (
               <aside className="hidden lg:relative lg:block" data-testid="aside-ticket-watch">
@@ -359,8 +384,18 @@ export default function Home() {
         <a href="/class-of-1987" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-class">Class of 1987</a>
         {" "}&middot;{" "}
         <a href="/share" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-share">Spread the word</a>
+        {" "}&middot;{" "}
+        <a href="/orlando-2027" className="underline underline-offset-2 hover:text-foreground" data-testid="link-footer-orlando">Orlando, July 2027</a>
       </footer>
 
+      <OrlandoPayDialog
+        open={orlandoPayOpen}
+        onOpenChange={setOrlandoPayOpen}
+        stub={STUB}
+        accessToken={data.accessToken}
+        canView={canSeePaidList}
+        onSignIn={() => { setOrlandoPayOpen(false); setTab("entry"); setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+      />
       <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <OrganizerPanel org={org} tshirts={tshirts} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
