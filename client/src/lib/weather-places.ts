@@ -499,3 +499,74 @@ export function reportedSummary(trail: Trail, idx: ActualIndex, places: WeatherP
 }
 
 export const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${Math.abs(x).toFixed(1)}°`;
+
+/* ------------------------------------------------------------------------ */
+/* Seasonal caution band for #5 ("Companion #5", owner 2026-12-03). Levels  */
+/* per stop code and month (or a code's own date windows) come only from    */
+/* trail_caution(pin). Generic place/season caution; nothing about anyone.  */
+/* ------------------------------------------------------------------------ */
+
+export type CautionLevel = 0 | 0.5 | 1 | 1.5 | 2;
+export interface CautionData {
+  months: { code: string; month: number; level: number; causes: string[] }[];
+  dates: { code: string; from: string; to: string; level: number; causes: string[] }[];
+  places: { code: string; indoor: string[]; thin: boolean }[];
+}
+export const CAUTION_LABEL: Record<CautionLevel, string> = { 0: "Low", 0.5: "Mild", 1: "Caution", 1.5: "Elevated", 2: "High" };
+export const CAUTION_LEVELS: CautionLevel[] = [0, 0.5, 1, 1.5, 2];
+
+export interface CautionDay { level: CautionLevel; causes: string[]; codes: string[]; indoor: string[]; thin: boolean }
+
+/** Level for one stop code on a 2027 "YYYY-MM-DD" day: its own date windows first, else its month. */
+export function cautionFor(data: CautionData, code: string, iso: string): { level: CautionLevel; causes: string[] } | null {
+  const md = iso.slice(5);
+  const win = data.dates.find((d) => d.code === code && d.from <= md && md <= d.to);
+  if (win) return { level: win.level as CautionLevel, causes: win.causes };
+  const m = data.months.find((r) => r.code === code && r.month === +iso.slice(5, 7));
+  return m ? { level: m.level as CautionLevel, causes: m.causes } : null;
+}
+
+/** The trail's caution for a day: the highest level among the stops that day (causes from those stops). */
+export function cautionDay(data: CautionData, trail: Trail, t: number): CautionDay | null {
+  const iso = dayIso(t);
+  const md = iso.slice(5);
+  const active = trail.stops.filter((s) => s.from <= md && md <= s.to);
+  let best: CautionDay | null = null;
+  for (const s of active) {
+    const c = cautionFor(data, s.code, iso);
+    if (!c) continue;
+    const place = data.places.find((p) => p.code === s.code);
+    if (!best || c.level > best.level) best = { level: c.level, causes: [...c.causes], codes: [s.code], indoor: [...(place?.indoor ?? [])], thin: !!place?.thin };
+    else if (c.level === best.level) {
+      best.codes.push(s.code);
+      for (const x of c.causes) if (!best.causes.includes(x)) best.causes.push(x);
+      for (const x of place?.indoor ?? []) if (!best.indoor.includes(x)) best.indoor.push(x);
+      best.thin = best.thin || !!place?.thin;
+    }
+  }
+  return best;
+}
+
+/** Runs of equal level (and causes) across the year, for the band under the chart. */
+export function cautionRuns(data: CautionData, trail: Trail) {
+  const runs: { from: number; to: number; level: CautionLevel; causes: string[]; thin: boolean }[] = [];
+  for (let t = toDay("2027-01-01"); t <= toDay("2027-12-31"); t += DAY_MS) {
+    const c = cautionDay(data, trail, t);
+    if (!c) continue;
+    const last = runs[runs.length - 1];
+    const same = last && last.to === t - DAY_MS && last.level === c.level && last.causes.join() === c.causes.join() && last.thin === c.thin;
+    if (same) last.to = t;
+    else runs.push({ from: t, to: t, level: c.level, causes: c.causes, thin: c.thin });
+  }
+  return runs;
+}
+
+/** Days per level over the year, for the option list. */
+export function cautionScore(data: CautionData, trail: Trail) {
+  const n: Record<CautionLevel, number> = { 0: 0, 0.5: 0, 1: 0, 1.5: 0, 2: 0 };
+  for (let t = toDay("2027-01-01"); t <= toDay("2027-12-31"); t += DAY_MS) {
+    const c = cautionDay(data, trail, t);
+    if (c) n[c.level]++;
+  }
+  return n;
+}
