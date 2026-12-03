@@ -125,7 +125,7 @@ export default function Home() {
                 data-testid="link-orlando-logo"
                 className="block h-8 w-8 overflow-hidden rounded-md bg-background ring-1 ring-border transition-transform hover:scale-105"
               >
-                <img src={`${import.meta.env.BASE_URL}orlando-2027-button.svg`} alt="Orlando 40th, July 2027" className="h-full w-full object-cover" />
+                <img src={`${import.meta.env.BASE_URL}pcs-logo.png`} alt="Panama Canal Society: Orlando 40th, July 2027" className="h-full w-full object-contain" />
               </a>
               <button
                 type="button"
@@ -258,7 +258,7 @@ export default function Home() {
                 className="mt-3 flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-left shadow-sm transition-colors hover:bg-muted/60"
                 data-testid="link-orlando-teaser"
               >
-                <img src={`${import.meta.env.BASE_URL}orlando-2027-button.svg`} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                <img src={`${import.meta.env.BASE_URL}pcs-logo.png`} alt="" className="h-12 w-12 shrink-0 rounded-full object-contain" />
                 <span className="text-sm">
                   <span className="block font-semibold">Next: our 40th in Orlando</span>
                   <span className="block text-xs text-muted-foreground">July 15&ndash;18, 2027 &middot; Panama Canal Society reunion &middot; See the schedule &rarr;</span>
