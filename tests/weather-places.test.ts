@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { addReportedToChart, indexActuals, reportedFor, reportedKey, reportedSummary, signed } from "../client/src/lib/weather-places";
 import { addPlacesToChart, addTrailToChart, DEMO_PLACES, monthlyRows, placeKey, placeWindows, trailCost, trailKey, trailRows, TRAILS, type CostRow, visiblePlaces, windowsFor, type Season } from "../client/src/lib/weather-places";
 import { buildChart, toDay } from "../client/src/lib/weather-estimate";
 
@@ -10,11 +11,11 @@ const inGroups = (...g: number[]) => new Set(DEMO_PLACES.filter((p) => g.include
 
 t("groups match the owner's buttons", () => {
   const g = (k: number) => DEMO_PLACES.filter((p) => p.geo_group === k).map((p) => p.code).join(",");
-  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
+  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
 });
 t("periods match the owner's list", () => {
   const s = (id: Season) => DEMO_PLACES.filter((p) => p.seasons.includes(id)).map((p) => p.code).sort().join(",");
-  assert.equal(s("spring"), "B,E,O,Po1,Se");
+  assert.equal(s("spring"), "B,E,Ma,O,Po1,Se");
   assert.equal(s("summer"), "Bu,I,N1,Po2,Pu,Qu,Sa");
   assert.equal(s("fall"), "Al,N2,O,Po2");
 });
@@ -39,7 +40,7 @@ t("owner's months (22:10 + 22:36 ET)", () => {
 });
 t("a place shows when any of its months are in a selected period", () => {
   const v = visiblePlaces(DEMO_PLACES, inGroups(1, 2, 3, 4), new Set<Season>(["spring"]));
-  assert.deepEqual(v.map((x) => x.place.code).sort(), ["Al", "B", "Bu", "E", "O", "Po1", "Pu", "Qu", "Sa", "Se"]);
+  assert.deepEqual(v.map((x) => x.place.code).sort(), ["Al", "B", "Bu", "E", "Ma", "O", "Po1", "Pu", "Qu", "Sa", "Se"]);
   const summerOnly = visiblePlaces(DEMO_PLACES, inGroups(2), new Set<Season>(["summer"])).map((x) => x.place.code);
   assert.ok(summerOnly.includes("I") && !summerOnly.includes("B"));
 });
@@ -71,8 +72,8 @@ t("checking one box shows just that location", () => {
   const v = visiblePlaces(DEMO_PLACES, new Set(["Po2"]), all);
   assert.deepEqual(v.map((x) => x.place.code), ["Po2"]);
 });
-t("trail letters run A–H, J in display order; favourites A–E", () => {
-  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J"]);
+t("trail letters run A–H, J–M in display order; favourites A–E", () => {
+  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M"]);
   assert.deepEqual(TRAILS.filter((t) => t.group === "fav").map((t) => t.id), ["A", "B", "C", "D", "E"]);
   assert.ok(TRAILS.every((t) => t.label === `Option ${t.id}`));
   const b = TRAILS.find((t) => t.id === "G")!;
@@ -138,4 +139,47 @@ t("cost never changes the trail order", () => {
   assert.equal(TRAILS.map((x) => x.id).join(), before);
 });
 
+
+t("K, L, M copy G, H, J with Ma in place of Se (same dates)", () => {
+  for (const [nw, old] of [["K", "G"], ["L", "H"], ["M", "J"]]) {
+    const a = TRAILS.find((t) => t.id === nw)!, b = TRAILS.find((t) => t.id === old)!;
+    assert.deepEqual(a.stops.map((s) => ({ ...s, code: s.code === "Ma" ? "Se" : s.code })), b.stops);
+    assert.ok(a.stops.some((s) => s.code === "Ma") && !a.stops.some((s) => s.code === "Se"));
+  }
+});
+t("reported weather: own day first, else same date a year earlier", () => {
+  const idx = indexActuals([
+    { code: "Ma", observed_on: "2026-02-10", high_f: 66, low_f: 55 },
+    { code: "Ma", observed_on: "2027-02-11", high_f: "70.4", low_f: "58.1" },
+    { code: "Ma", observed_on: "2026-02-12", high_f: null, low_f: 50 },
+  ]);
+  assert.deepEqual(reportedFor(idx, "Ma", "2027-02-10"), { v: [66, 55], year: 2026 });
+  assert.deepEqual(reportedFor(idx, "Ma", "2027-02-11"), { v: [70.4, 58.1], year: 2027 });
+  assert.equal(reportedFor(idx, "Ma", "2027-02-12"), null);
+});
+t("reported series sit only on their stop's days; summary compares with the estimate", () => {
+  const city = { Orlando: Array(12).fill([80, 60]) as [number, number][], Panama: Array(12).fill([88, 76]) as [number, number][] };
+  const tr = TRAILS.find((t) => t.id === "K")!;
+  const rows: { code: string; observed_on: string; high_f: number; low_f: number }[] = [];
+  for (let d = 0; d < 365; d++) {
+    const iso = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+    for (const c of ["Orlando", "Ma", "I", "Po1", "Po2"]) rows.push({ code: c, observed_on: iso, high_f: 82, low_f: 61 });
+  }
+  const idx = indexActuals(rows);
+  const base = addTrailToChart(buildChart([]).points, tr, DEMO_PLACES, city, 1);
+  const { points, years } = addReportedToChart(base, tr, idx);
+  assert.deepEqual([...years], [2026]);
+  const pts = points as unknown as Record<string, number>[];
+  tr.stops.forEach((s, i) => {
+    const a = toDay(`2027-${s.from}`), b = toDay(`2027-${s.to}`);
+    for (const r of pts) assert.equal(r[reportedKey(i, "hi")] != null, r.t >= a && r.t <= b, `${tr.id} stop ${i}`);
+  });
+  const sum = reportedSummary(tr, idx, DEMO_PLACES, city);
+  const orl = sum[0];
+  assert.equal(orl.high, 82);
+  assert.equal(orl.diffHigh, 2); // Orlando table is a flat 80/60 here
+  assert.equal(orl.diffLow, 1);
+  assert.equal(signed(2), "+2.0°");
+  assert.equal(signed(-1.25), "−1.3°");
+});
 console.log(`weather-places: ${n} passed`);
