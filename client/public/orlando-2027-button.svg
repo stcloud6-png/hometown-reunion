@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="BHS '87 40th Reunion, Orlando, July 2027">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f5f8b"/>
+      <stop offset="1" stop-color="#2d5242"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="18" fill="url(#g)"/>
+  <circle cx="60" cy="60" r="50" fill="none" stroke="#f3d27a" stroke-width="3"/>
+  <text x="60" y="44" text-anchor="middle" font-family="Georgia, serif" font-size="15" fill="#f8f3e6">BHS '87</text>
+  <text x="60" y="72" text-anchor="middle" font-family="Georgia, serif" font-size="28" font-weight="700" fill="#f3d27a">40th</text>
+  <text x="60" y="92" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" fill="#f8f3e6">ORLANDO 2027</text>
+</svg>
