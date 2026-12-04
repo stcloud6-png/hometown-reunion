@@ -349,7 +349,29 @@ export default function Dashboard({
                   </div>
                 )}
 
-                {topWindows.length > 0 && (
+                {cluster.activity.id === "napoli" ? (
+                  <>
+                    <p className="mt-3 text-sm font-medium" data-testid="text-napoli-date-set">
+                      Date set: Wed Jan 20, lunch (afternoon).
+                    </p>
+                    {topWindows.length > 0 && (
+                      <div className="mt-2 ml-3 rounded-md border border-dashed bg-muted/40 p-3 text-sm" data-testid="box-napoli-spinoff">
+                        <p className="text-xs text-muted-foreground">
+                          Can't make Wed Jan 20? If some of those listed can't make it, or others who haven't shown interest yet
+                          want to meet up at Napoli but need another day because of other plans, a second Napoli meetup could be
+                          spun up. Possible windows (not Jan 20: the class dinner is that evening):
+                        </p>
+                        <ul className="mt-2 space-y-1 text-muted-foreground">
+                          {topWindows.map((w) => (
+                            <li key={`${w.iso}-${w.period}`}>
+                              {w.day.short}, {PERIOD_LABEL[w.period]} — {w.available} of {w.total} free
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                ) : topWindows.length > 0 && (
                   <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
                     {topWindows.map((w) => (
                       <li key={`${w.iso}-${w.period}`}>

@@ -852,7 +852,7 @@ export interface WindowTally {
 export function tallyWindow(people: Person[], iso: string, period: Period, activityId?: string): WindowTally {
   const tally: WindowTally = { ok: [], maybe: [], busy: [], private: [], "pool-day": [], out: [] };
   for (const person of people) {
-    if (activityId && !person.interests?.includes(activityId)) continue;
+    if (activityId && !isInterestedIn(person, activityId)) continue;
     const status = statusFor(person, iso, period);
     tally[status].push(person.name);
   }
@@ -910,14 +910,35 @@ export function interestPillCounts(people: Person[], activities: Activity[]): { 
   return all.map((activity) => ({
     id: activity.id,
     label: activity.label,
-    count: people.filter((p) => p.interests?.includes(activity.id)).length,
+    count: people.filter((p) => isInterestedIn(p, activity.id)).length,
   }));
+}
+
+/**
+ * Is this person in an interest cluster? Napoli is special: its pill is hidden and
+ * the events grid ("Plan to attend" Napoli Lunch) is the control, so a saved Napoli
+ * answer counts too (someone can tick Napoli without ever having had the pill).
+ */
+export function isInterestedIn(p: Person, activityId: string): boolean {
+  if (p.interests?.includes(activityId)) return true;
+  if (activityId === "napoli") return Boolean(p.event_answers?.["napoli-lunch-20"]);
+  return false;
+}
+
+/** Day with a fixed class evening everyone attends (plus Napoli lunch): no cluster windows are suggested on it. */
+export const CLUSTER_BLOCKED_DAYS = ["2027-01-20"];
+
+/** Periods a cluster's suggested windows may use: its typical time of day (a dinner is never suggested for a morning). */
+export function clusterWindowPeriods(activityId: string): Period[] {
+  // Napoli spin-off: lunch or an evening meetup both work (owner, 2026-12-04).
+  if (activityId === "napoli") return ["e", "a"];
+  return autoSlotsForTimeOfDay(activityTimeOfDay(activityId));
 }
 
 /** Scopes a people list to those interested in `activityId`; passing null/undefined returns everyone. */
 export function scopeByInterest(people: Person[], activityId: string | null | undefined): Person[] {
   if (!activityId) return people;
-  return people.filter((p) => p.interests?.includes(activityId));
+  return people.filter((p) => isInterestedIn(p, activityId));
 }
 
 /** Best windows for the whole group: every day+period ranked by number available ("ok"), highest first. */
@@ -1012,17 +1033,25 @@ export function clusterStage(count: number, thresholds: ClusterThresholds = CLUS
   return "Gathering";
 }
 
-/** Best windows scoped to the people interested in one activity — "Day, Period — X of Y free" lines for a cluster card. */
+/**
+ * Best windows scoped to the people interested in one activity — "Day, Period — X of Y free" lines for a cluster card.
+ * Only the activity's fitting periods (clusterWindowPeriods), never a blocked day (Wed Jan 20), and at most one
+ * window per day so each line is a different day to choose from.
+ */
 export function bestWindowsForActivity(people: Person[], activityId: string, limit = 3): { iso: string; period: Period; day: DayInfo; available: number; total: number }[] {
-  const interested = people.filter((p) => p.interests?.includes(activityId));
+  const interested = people.filter((p) => isInterestedIn(p, activityId));
   const total = interested.length;
   if (total === 0) return [];
+  const periods = clusterWindowPeriods(activityId);
   const rows: { iso: string; period: Period; day: DayInfo; available: number; total: number }[] = [];
   for (const day of DAYS) {
-    for (const period of PERIODS) {
+    if (CLUSTER_BLOCKED_DAYS.includes(day.iso)) continue;
+    let best: (typeof rows)[number] | null = null;
+    for (const period of periods) {
       const tally = tallyWindow(interested, day.iso, period);
-      rows.push({ iso: day.iso, period, day, available: tally.ok.length, total });
+      if (!best || tally.ok.length > best.available) best = { iso: day.iso, period, day, available: tally.ok.length, total };
     }
+    if (best && best.available > 0) rows.push(best);
   }
   return rows.sort((a, b) => b.available - a.available).slice(0, limit);
 }
@@ -1030,7 +1059,7 @@ export function bestWindowsForActivity(people: Person[], activityId: string, lim
 /** Buckets each activity's interest level against CLUSTER_THRESHOLDS. */
 export function clusterSummaries(people: Person[], activities: Activity[]): ClusterSummary[] {
   return mergeActivities(activities).map((activity) => {
-    const interestedNames = people.filter((p) => p.interests?.includes(activity.id)).map((p) => p.name);
+    const interestedNames = people.filter((p) => isInterestedIn(p, activity.id)).map((p) => p.name);
     const count = interestedNames.length;
     let tier: ClusterSummary["tier"] = "none";
     if (count >= CLUSTER_THRESHOLDS.spinoffAt) tier = "spinoff";

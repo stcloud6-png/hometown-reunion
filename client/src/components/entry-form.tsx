@@ -613,7 +613,11 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
         arrival,
         departure,
         slots,
-        interests,
+        // The Napoli pill is hidden; the events grid's Napoli row is the control, so keep the two in step
+        // (otherwise unticking Napoli left the old pill behind and the person stayed in the Napoli cluster).
+        interests: eventAnswers[NAPOLI_KEY]
+          ? (interests.includes("napoli") ? interests : [...interests, "napoli"])
+          : interests.filter((i) => i !== "napoli"),
         attending,
         volunteer_support: volunteerSupport,
         volunteer_lead: volunteerLead,
