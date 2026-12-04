@@ -1,4 +1,4 @@
-import { Anchor, CalendarHeart, ClipboardCheck, Crown, HandHelping, Ticket } from "lucide-react";
+import { Anchor, ClipboardCheck, Crown, HandHelping } from "lucide-react";
 import { cn } from "@/lib/utils";
 import YachtPaymentDialog from "@/components/yacht-payment-dialog";
 import MieventoTicketDialog from "@/components/mievento-ticket-dialog";
@@ -8,12 +8,8 @@ import {
   type ClusterLead,
   DASHBOARD_HIDDEN_IDS,
   labelForTag,
-  MIEVENTO_INTENT_LABEL,
   type MieventoTicketEntry,
   type Person,
-  mieventoDays,
-  mieventoShoppingEvents,
-  mieventoTicketTally,
   ZELLE_PHONE,
   publicDinner,
 } from "@/lib/reunion";
@@ -124,18 +120,6 @@ export default function RollCallBar({
   const leadVolunteers = people.filter((p) => p.volunteer_lead);
   const yachtPaid = people.filter((p) => p.yacht_paid);
 
-  const days = mieventoDays();
-  const responded = people.filter((p) => p.mievento_intents && Object.keys(p.mievento_intents).length > 0);
-  const veryCount = days.reduce(
-    (sum, d) => sum + people.filter((p) => p.mievento_intents?.[d.iso] === "very").length,
-    0,
-  );
-
-  const ticketEvents = mieventoShoppingEvents();
-  const ticketTallies = ticketEvents.map((e) => mieventoTicketTally(people, e.id));
-  const ticketsPurchased = ticketTallies.reduce((sum, t) => sum + t.purchased, 0);
-  const ticketsResearching = ticketTallies.reduce((sum, t) => sum + t.researching, 0);
-
   const signedIn = Boolean(sessionEmail);
   const alreadyPaidYacht = Boolean(myPerson?.yacht_paid);
   const alreadyTicketed = Boolean(
@@ -193,8 +177,8 @@ export default function RollCallBar({
             <ClipboardCheck className="h-4 w-4" /> Roll call
           </span>
           <span className="text-xs text-muted-foreground">
-            For those who have registered on this Planning App/Site, who's confirmed, who's helping, who's paid for
-            the {publicDinner("Yacht Club dinner", Boolean(sessionEmail))}, and MiEvento interest so far.
+            For those who have registered on this Planning App/Site, who's confirmed, who's helping,
+            and who's paid for the {publicDinner("Yacht Club dinner", Boolean(sessionEmail))}.
           </span>
         </div>
 
@@ -231,21 +215,9 @@ export default function RollCallBar({
             )}
           </div>
 
+          {/* MiEvento response and ticket counts are not shown (no data yet; zeros read as negative). */}
+          {showTicketButton && (
           <div className="flex flex-wrap items-start gap-1.5">
-            <CalendarHeart className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="text-base font-semibold text-primary">{responded.length}</span>
-            <span className="text-muted-foreground">
-              MiEvento responses <span className="text-[10px]">({veryCount} "{MIEVENTO_INTENT_LABEL.very.toLowerCase()}" picks)</span>
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-start gap-1.5">
-            <Ticket className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="text-base font-semibold text-primary">{ticketsPurchased}</span>
-            <span className="text-muted-foreground">
-              tickets purchased <span className="text-[10px]">({ticketsResearching} looking into it)</span>
-            </span>
-            {showTicketButton && (
               <MieventoTicketDialog
                 isDemo={isDemo}
                 sessionEmail={sessionEmail}
@@ -254,8 +226,8 @@ export default function RollCallBar({
                 onSaveTicketStatus={onSaveMieventoTicketStatus}
                 compact
               />
-            )}
           </div>
+          )}
         </div>
         {showVolunteerNames && <VolunteerNames people={people} activities={activities} clusterLeads={clusterLeads} />}
       </div>
