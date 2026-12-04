@@ -20,10 +20,10 @@ assert.equal(needsPayReminder({ ...EMPTY_PLAN, dinner_status: "not_attending", a
 assert.equal(needsPayReminder({ ...EMPTY_PLAN, arrive_early: true }), true);
 
 assert.equal(dinnerLine(EMPTY_PLAN), "Not answered yet.");
-assert.equal(dinnerLine({ ...EMPTY_PLAN, dinner_status: "planning", guests: 1 }), "Planning to pay: $70 to the class treasurer.");
+assert.equal(dinnerLine({ ...EMPTY_PLAN, dinner_status: "planning", guests: 1 }), "Planning to pay: $70 to the class organizer/treasurer.");
 assert.equal(dinnerLine({ ...EMPTY_PLAN, dinner_status: "planning", treasurer_first: "Pat" }), "Planning to pay: $40 to Pat.");
 assert.equal(dinnerLine({ ...EMPTY_PLAN, dinner_status: "paid", treasurer_first: "Pat" }), "Paid: waiting for Pat to confirm.");
-assert.equal(dinnerLine({ ...EMPTY_PLAN, dinner_status: "paid", paid_confirmed: true }), "Paid: confirmed by the class treasurer.");
+assert.equal(dinnerLine({ ...EMPTY_PLAN, dinner_status: "paid", paid_confirmed: true }), "Paid: confirmed by the class organizer/treasurer.");
 
 // Tapping an idea marks the slot "maybe" if unanswered; tapping again removes the idea but keeps the answer.
 let p = togglePill(EMPTY_PLAN, "fri-day", 7);

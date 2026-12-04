@@ -53,12 +53,12 @@ function JulyShirtChoice({ stub, accessToken }: { stub: boolean; accessToken: st
           </select>
         </div>
       )}
-      {ordering && <p className="text-xs text-muted-foreground">The treasurer will confirm the cost; pay the same way as the Class Special Night.</p>}
+      {ordering && <p className="text-xs text-muted-foreground">The class organizer/treasurer will confirm the cost; pay the same way as the Class Special Night.</p>}
       <div className="flex items-center gap-2">
         <Button size="sm" className="h-7 text-xs" disabled={busy || locked || !choice || (ordering && !size)} onClick={() => void save()} data-testid="jul-shirt-save">Save shirt choice</Button>
         <span className="text-xs" data-testid="jul-shirt-line">{msg ?? julShirtLine(shirt)}</span>
       </div>
-      {locked && <p className="text-xs text-muted-foreground">Your July shirt is paid. To change it, contact the treasurer.</p>}
+      {locked && <p className="text-xs text-muted-foreground">Your July shirt is paid. To change it, contact the class organizer/treasurer.</p>}
     </div>
   );
 }
@@ -115,7 +115,7 @@ export function PaidListDialog({ open, onOpenChange, stub, accessToken, canView 
                 {meAtt === "yes" ? "Confirmed attending." : meAtt === "no" ? "Marked as not attending." : "Attendance not confirmed yet."}
               </p>
               {reunion === "jul2027" ? <JulyShirtChoice stub={stub} accessToken={accessToken} /> : <p>{myShirtLine(list.me.shirts)}</p>}
-              <p className="mt-1 text-xs text-muted-foreground">Something wrong? Contact the class treasurer or an organizer.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Something wrong? Contact the class organizer/treasurer or another organizer.</p>
             </div>
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a name" className="h-8 text-sm" data-testid="paid-list-find" />
             <Tabs defaultValue="attending">

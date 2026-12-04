@@ -89,12 +89,12 @@ export function OrganizerNotices({ org, onReviewAttendance }: { org: OrganizerAp
           </p>
           {rem.treasurer ? (
             <p className="text-sm" data-testid="text-reminder-treasurer">
-              <span className="font-semibold">As this year&rsquo;s treasurer, you make the final call</span> on who is expected to attend. You&rsquo;ll see
+              <span className="font-semibold">As class organizer and treasurer, you make the final call</span> on who is expected to attend. You&rsquo;ll see
               this reminder every time you sign in until everyone on the paid list is marked.
             </p>
           ) : (
             <p className="text-sm" data-testid="text-reminder-organizer">
-              If you know whether any of them are coming, please mark them.{rem.treasurer_name ? <> {rem.treasurer_name} (treasurer) makes the final call.</> : null}
+              If you know whether any of them are coming, please mark them.{rem.treasurer_name ? <> {rem.treasurer_name} (class organizer/treasurer) makes the final call.</> : null}
             </p>
           )}
           <p className="text-xs text-muted-foreground">&ldquo;Shirt only&rdquo; buyers are confirmed not attending and are already marked.</p>
@@ -318,7 +318,7 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
       <p className="text-xs text-muted-foreground">
         {jul ? (
           <>Jul 2027 (Orlando): mark who is really coming. The paid list is anyone who tapped &ldquo;I&rsquo;ve paid&rdquo; for the Class Special Night in the July planner
-          or whom the treasurer confirmed. Classmates with a Class Special Night answer count as registered (attending) unless you mark them Not attending.
+          or whom the class organizer/treasurer confirmed. Classmates with a Class Special Night answer count as registered (attending) unless you mark them Not attending.
           Your answer sets the yearbook stamp.</>
         ) : (
           <>Jan 2027: mark who is really coming. The paid list (organizer list or Dinner/Dance paid on the site) and T-shirt orders don&rsquo;t

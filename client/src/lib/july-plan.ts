@@ -68,7 +68,7 @@ export function needsPayReminder(plan: JulPlan | null): boolean {
 
 /** Short status line for the classmate's own Class Special Night answer. */
 export function treasurerName(plan: JulPlan | null): string {
-  return plan?.treasurer_first?.trim() || "the class treasurer";
+  return plan?.treasurer_first?.trim() || "the class organizer/treasurer";
 }
 
 export function dinnerLine(plan: JulPlan): string {
