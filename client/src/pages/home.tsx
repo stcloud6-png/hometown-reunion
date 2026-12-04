@@ -237,6 +237,7 @@ export default function Home() {
           showVolunteerNames={unlocked}
           activities={data.activities}
           clusterLeads={data.clusterLeads}
+          onSignIn={goSignIn}
         />
       )}
 

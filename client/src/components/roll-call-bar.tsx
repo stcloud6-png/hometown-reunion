@@ -33,6 +33,8 @@ interface RollCallBarProps {
   showVolunteerNames?: boolean;
   activities?: Activity[];
   clusterLeads?: ClusterLead[];
+  /** Signed-out "sign in to see how to pay" link target. */
+  onSignIn?: () => void;
 }
 
 function activityLabel(id: string, activities: Activity[]): string {
@@ -113,6 +115,7 @@ export default function RollCallBar({
   showVolunteerNames = false,
   activities = [],
   clusterLeads = [],
+  onSignIn,
 }: RollCallBarProps) {
   const attending = people.filter((p) => p.attending === true);
   const notSure = people.filter((p) => p.attending === false);
@@ -141,6 +144,40 @@ export default function RollCallBar({
 
   const showYachtButton = signedIn && !alreadyPaidYacht;
   const showTicketButton = signedIn && !alreadyTicketed;
+
+  // Signed-out visitors see only the Dinner/Dance line; the roll-call counts are for signed-in classmates.
+  if (!signedIn) {
+    return (
+      <div
+        className={cn("w-full bg-muted/30", variant === "header" ? "border-b" : "rounded-md border")}
+        data-testid={variant === "header" ? "bar-roll-call-header" : "bar-roll-call-footer"}
+      >
+        <div className={cn(variant === "header" ? "mx-auto max-w-5xl px-4 py-2.5" : "px-3 py-2.5")}>
+          <div className="flex flex-wrap items-start gap-1.5 text-xs" data-testid="rollcall-signed-out">
+            <Anchor className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="text-muted-foreground">Jan 2027 - BHS '87 Dinner/Dance paid</span>
+            <span className="text-[10px] text-muted-foreground" data-testid="text-yacht-payment-info-rollcall">
+              ($50 / $40 plus-one ·{" "}
+              {onSignIn ? (
+                <button
+                  type="button"
+                  className="font-medium text-primary underline underline-offset-2"
+                  onClick={onSignIn}
+                  data-testid="button-rollcall-signin"
+                >
+                  sign in to see how to pay
+                </button>
+              ) : (
+                "sign in to see how to pay"
+              )}
+              )
+            </span>
+          </div>
+          {showVolunteerNames && <VolunteerNames people={people} activities={activities} clusterLeads={clusterLeads} />}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
