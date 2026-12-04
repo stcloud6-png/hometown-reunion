@@ -75,7 +75,7 @@ export default function Home() {
   const [organizerOpen, setOrganizerOpen] = useState(false);
   const [organizerTab, setOrganizerTab] = useState<string | undefined>(undefined);
   const [yearbookReload, setYearbookReload] = useState(0);
-  // "Who's paid" (signed-in classmates only); also opens from the link bhs87.com/#/?tab=paid-list
+  // "Classmate Status" (was "Who's paid"; signed-in classmates only); also opens from the link bhs87.com/#/?tab=paid-list
   const [paidListOpen, setPaidListOpen] = useState(() => tabParamFromUrl() === "paid-list");
   const canSeePaidList = STUB ? !!data.sessionEmail : data.myRoster?.status === "claimed";
   // Orlando 40th (July 2027) payment details: bhs87.com/#/?tab=orlando-pay, linked from /orlando-2027
@@ -164,7 +164,7 @@ export default function Home() {
             </Button>
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPaidListOpen(true)} data-testid="nav-paid-list">
-                <ClipboardCheck className="h-4 w-4" /> Who&rsquo;s paid
+                <ClipboardCheck className="h-4 w-4" /> Classmate Status
               </Button>
             )}
             {(org.status.is_organizer || tshirts.reunions.length > 0) && (
