@@ -22,7 +22,7 @@ export function OrlandoPayDialog({ open, onOpenChange, stub, accessToken, canVie
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-md overflow-y-auto p-4 sm:p-6" data-testid="dialog-orlando-pay">
         <DialogHeader>
-          <DialogTitle>Orlando 40th &middot; July 15&ndash;18, 2027</DialogTitle>
+          <DialogTitle>Orlando 40th &middot; July 14&ndash;18, 2027</DialogTitle>
           <DialogDescription>How to pay for the BHS Class of &rsquo;87 events. <a href="/orlando-2027" className="underline underline-offset-2">See the schedule</a>.</DialogDescription>
         </DialogHeader>
         {!canView ? (
