@@ -15,7 +15,6 @@ const ANSWERS: { v: JulAnswer; label: string }[] = [
 const DINNER: { v: DinnerStatus; label: string }[] = [
   { v: "planning", label: "Planning to pay" },
   { v: "paid", label: "I've paid" },
-  { v: "not_attending", label: "Not coming" },
 ];
 
 function Chip({ on, onClick, children, testId, tone = "primary" }: { on: boolean; onClick: () => void; children: React.ReactNode; testId?: string; tone?: "primary" | "yellow" }) {
