@@ -442,7 +442,15 @@ export default function Home() {
         </div>
       )}
       <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
-      <OrganizerQuestions accessToken={data.accessToken} enabled={!STUB && org.status.is_organizer && !julyOpen} />
+      <OrganizerQuestions
+        accessToken={data.accessToken}
+        // wait until the welcome, "since your last visit" and attendance notices are closed
+        enabled={!STUB && org.status.is_organizer && !org.status.welcome_due && !(org.status.unseen?.length) && !org.reminder.due && !organizerOpen && !julyOpen && !yearbookOpen}
+        onAction={(kind) => {
+          if (kind === "missing-photos") window.location.href = "/missing-photos";
+          else if (kind === "classmates") { setOrganizerTab("classmates"); setOrganizerOpen(true); }
+        }}
+      />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <OrganizerPanel org={org} tshirts={tshirts} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload} />

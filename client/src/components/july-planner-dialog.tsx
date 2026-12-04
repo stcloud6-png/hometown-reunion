@@ -110,7 +110,7 @@ export function JulyPlannerDialog({ open, onOpenChange, stub, accessToken, canEd
         {/* Class Special Night: the one paid event so far */}
         <section className="rounded-lg border-2 border-primary/70 p-3" data-testid="july-dinner">
           <p className="font-semibold">Class Special Night &middot; Fri, Jul 16, from 5 p.m.</p>
-          <p className="text-sm text-muted-foreground">$40 per classmate &middot; $30 per guest, sent to {plan.treasurer_first ? `${plan.treasurer_first} (class treasurer)` : "the class treasurer"}.</p>
+          <p className="text-sm text-muted-foreground">$40 per classmate &middot; $30 per guest, sent to {plan.treasurer_first ? `${plan.treasurer_first} (class organizer/treasurer)` : "the class organizer/treasurer"}.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {DINNER.map((d) => (
               <Chip key={d.v} on={plan.dinner_status === d.v} onClick={() => edit({ ...plan, dinner_status: d.v })} testId={`july-dinner-${d.v}`}>{d.label}</Chip>
