@@ -196,8 +196,8 @@
         <h3>Friday, July 16</h3>
         <ul class="sched">
           <li><span class="t">9:00 a.m. – 3:00 p.m.</span><span class="ours">Something different as a class <span class="tag tbd">BHS '87</span><span class="w">Instead of the pool all day, let's do something different together as a class event. <a class="plan" href="/#/?tab=july&amp;slot=fri-day">Let's consider ideas →</a></span></span></li>
-          <li><span class="t">Opens 4:00 p.m.</span><span class="ours">Class of '87 Hospitality Suite <span class="tag">BHS '87</span><span class="w">Location to be announced</span></span></li>
-          <li class="hl"><span class="t">From 5:00 p.m.</span><span class="ours">BHS Class of '87 40th Reunion: Class Special Night <span class="tag">BHS '87</span><span class="w">Dinner, then drinks and games. Unplugged cover band and DJ, open bar, Panamanian food and appetizers, photographer, raffle and a lot of fun</span></span></li>
+          <li id="ev-suite"><span class="t">Opens 4:00 p.m.</span><span class="ours">Class of '87 Hospitality Suite <span class="tag">BHS '87</span><span class="w loc">Location to be announced</span></span></li>
+          <li class="hl" id="ev-night"><span class="t">From 5:00 p.m.</span><span class="ours">BHS Class of '87 40th Reunion: Class Special Night <span class="tag">BHS '87</span><span class="w loc">Location to be announced</span><span class="w">Dinner, then drinks and games. Unplugged cover band and DJ, open bar, Panamanian food and appetizers, photographer, raffle and a lot of fun</span></span></li>
           <li><span class="t">10:00 p.m. – 2:00 a.m.</span><span>Rock the Room, DJ dance (Class of 1972)<span class="w">Gatlin Ballroom C</span></span></li>
           <li><span class="t">After hours</span><span class="ours">Class of '87 after-hours social <span class="tag">BHS '87</span><span class="w">Class of '87 Hospitality Suite</span></span></li>
         </ul>
@@ -256,5 +256,39 @@
       <a href="https://pancanalsociety.org/reunion/" rel="noopener">Panama Canal Society</a>
     </div>
   </footer>
+
+  <script>
+  // Live July details (2026-12-04): times for everyone; locations only for signed-in classmates.
+  (function () {
+    var KEYS = { "jul2027-suite": "ev-suite", "jul2027-night": "ev-night" };
+    function token() {
+      try { var s = JSON.parse(localStorage.getItem("hr-store") || "{}"); return s["hr-access-token"] || null; } catch (e) { return null; }
+    }
+    function rpc(cfg, name, tok) {
+      return fetch(cfg.supabaseUrl + "/rest/v1/rpc/" + name, {
+        method: "POST",
+        headers: { apikey: cfg.supabaseAnonKey, Authorization: "Bearer " + (tok || cfg.supabaseAnonKey), "Content-Type": "application/json" },
+        body: "{}"
+      }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    }
+    function paint(d, signedIn) {
+      Object.keys(KEYS).forEach(function (k) {
+        var li = document.getElementById(KEYS[k]); var e = d && d[k]; if (!li || !e) return;
+        if (e.time) li.querySelector(".t").textContent = e.time;
+        var loc = li.querySelector(".loc");
+        if (signedIn) { loc.textContent = e.location ? "Location: " + e.location : "Location to be announced"; return; }
+        if (e.location_set) {
+          loc.innerHTML = 'Location updated: <a href="/#/?tab=july">sign in to see it</a>';
+        }
+      });
+    }
+    fetch("/runtime-config.json").then(function (r) { return r.json(); }).then(function (cfg) {
+      if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return;
+      var tok = token();
+      var pub = rpc(cfg, "jul_event_public", null).then(function (d) { paint(d, false); });
+      if (tok) pub.then(function () { return rpc(cfg, "jul_event_details", tok); }).then(function (d) { paint(d, true); }).catch(function () {});
+    }).catch(function () {});
+  })();
+  </script>
 </body>
 </html>
