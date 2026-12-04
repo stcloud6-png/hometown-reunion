@@ -22,6 +22,8 @@ import { ClipboardCheck } from "lucide-react";
 import { OrganizerNotices, OrganizerPanel } from "@/components/organizer-panel";
 import { ShieldCheck } from "lucide-react";
 import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
+import { JulyPlannerDialog } from "@/components/july-planner-dialog";
+import { fetchJulPlan, isJulSlot, needsPayReminder, dinnerTotal, treasurerName, type JulPlan, type JulSlot } from "@/lib/july-plan";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
 
@@ -29,10 +31,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" ? value : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -41,11 +43,17 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
   return tabParamFromUrl() === "missing-photos";
+}
+
+// bhs87.com/#/?tab=july&slot=thu-night opens the July planner at that time slot.
+function julySlotFromUrl(): JulSlot | null {
+  const v = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("slot");
+  return isJulSlot(v) ? v : null;
 }
 
 function initialYearbookOpenFromUrl(): boolean {
@@ -72,6 +80,16 @@ export default function Home() {
   const canSeePaidList = STUB ? !!data.sessionEmail : data.myRoster?.status === "claimed";
   // Orlando 40th (July 2027) payment details: bhs87.com/#/?tab=orlando-pay, linked from /orlando-2027
   const [orlandoPayOpen, setOrlandoPayOpen] = useState(() => tabParamFromUrl() === "orlando-pay");
+  // July 2027 class planner: bhs87.com/#/?tab=july[&slot=...], linked from each yellow line on /orlando-2027
+  const [julyOpen, setJulyOpen] = useState(() => tabParamFromUrl() === "july");
+  const [julySlot] = useState(julySlotFromUrl);
+  const [julyPlan, setJulyPlan] = useState<JulPlan | null>(null);
+  const [julyNagHidden, setJulyNagHidden] = useState(() => { try { return sessionStorage.getItem("jul-pay-nag") === "1"; } catch { return false; } });
+  useEffect(() => {
+    if (!canSeePaidList) { setJulyPlan(null); return; }
+    fetchJulPlan({ stub: STUB, accessToken: data.accessToken }).then(setJulyPlan).catch(() => setJulyPlan(null));
+  }, [canSeePaidList, data.accessToken]);
+  const goSignIn = () => { setTab("entry"); setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
 
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
   // indicator only) — never during stubbed/local QA runs.
@@ -141,6 +159,9 @@ export default function Home() {
             </div>
           </div>
           <nav className="flex items-center gap-2">
+            <Button variant="outline" size="sm" className="gap-1.5 border-amber-400" onClick={() => setJulyOpen(true)} data-testid="nav-july">
+              Plan July
+            </Button>
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPaidListOpen(true)} data-testid="nav-paid-list">
                 <ClipboardCheck className="h-4 w-4" /> Who&rsquo;s paid
@@ -399,6 +420,27 @@ export default function Home() {
         canView={canSeePaidList}
         onSignIn={() => { setOrlandoPayOpen(false); setTab("entry"); setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
       />
+      <JulyPlannerDialog
+        open={julyOpen}
+        onOpenChange={setJulyOpen}
+        stub={STUB}
+        accessToken={data.accessToken}
+        canEdit={canSeePaidList}
+        focusSlot={julySlot}
+        onSignIn={() => { setJulyOpen(false); goSignIn(); }}
+        onHowToPay={() => setOrlandoPayOpen(true)}
+        onSaved={setJulyPlan}
+      />
+      {needsPayReminder(julyPlan) && !julyNagHidden && !julyOpen && (
+        <div className="fixed inset-x-3 bottom-20 z-40 mx-auto max-w-md rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 shadow-lg dark:bg-amber-950/80 dark:text-amber-50" data-testid="july-pay-reminder">
+          <p className="font-semibold">Orlando Class Special Night &middot; Fri, Jul 16</p>
+          <p>Don&rsquo;t forget: ${julyPlan ? dinnerTotal(julyPlan.guests) : 40} to {treasurerName(julyPlan)} ($40 per classmate, $30 per guest). Already sent it? Tap &ldquo;I&rsquo;ve paid&rdquo;.</p>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" className="h-7 text-xs" onClick={() => setJulyOpen(true)} data-testid="july-reminder-open">Update my July plan</Button>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setJulyNagHidden(true); try { sessionStorage.setItem("jul-pay-nag", "1"); } catch { /* ignore */ } }}>Later</Button>
+          </div>
+        </div>
+      )}
       <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <OrganizerPanel org={org} tshirts={tshirts} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
