@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 
-const tests = ["tests/event-review.test.ts", "tests/class-events.test.ts", "tests/weather-estimate.test.ts", "tests/weather-places.test.ts", "tests/organizer.test.ts", "tests/tshirts.test.ts", "tests/paid-list.test.ts", "tests/july-plan.test.ts"];
+const tests = ["tests/event-review.test.ts", "tests/class-events.test.ts", "tests/weather-estimate.test.ts", "tests/weather-places.test.ts", "tests/organizer.test.ts", "tests/tshirts.test.ts", "tests/paid-list.test.ts", "tests/july-plan.test.ts", "tests/cluster-windows.test.ts"];
 const outdir = "/tmp/reunion-unit";
 await mkdir(outdir, { recursive: true });
 let failed = 0;
