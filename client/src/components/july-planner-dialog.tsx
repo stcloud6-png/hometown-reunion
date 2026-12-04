@@ -6,6 +6,7 @@ import {
   JUL_SLOTS, EMPTY_PLAN, addJulPill, confirmDinner, dinnerLine, dinnerTotal, fetchDinnerReview, fetchJulPlan, fetchJulSummary,
   pillsFor, saveJulPlan, togglePill, treasurerName, type DinnerReviewRow, type DinnerStatus, type JulAnswer, type JulPlan, type JulSlot, type JulSummary,
 } from "@/lib/july-plan";
+import { fetchEventDetails, locationLine, type EventDetails } from "@/lib/event-details";
 
 const ANSWERS: { v: JulAnswer; label: string }[] = [
   { v: "in", label: "I'm in" },
@@ -43,6 +44,7 @@ export function JulyPlannerDialog({ open, onOpenChange, stub, accessToken, canEd
   const [ideaFor, setIdeaFor] = useState<JulSlot | null>(null);
   const [idea, setIdea] = useState("");
   const [review, setReview] = useState<DinnerReviewRow[] | null>(null);
+  const [details, setDetails] = useState<EventDetails | null>(null);
   const refs = useRef<Partial<Record<JulSlot, HTMLElement | null>>>({});
 
   useEffect(() => {
@@ -50,6 +52,7 @@ export function JulyPlannerDialog({ open, onOpenChange, stub, accessToken, canEd
     setState("loading");
     const jobs: Promise<unknown>[] = [fetchJulSummary(opts).then(setSummary)];
     if (canEdit) jobs.push(fetchJulPlan(opts).then((p) => { setPlan(p); setDirty(false); if (p.treasurer) fetchDinnerReview(opts).then(setReview).catch(() => setReview(null)); }));
+    if (canEdit && !stub) fetchEventDetails(accessToken).then(setDetails).catch(() => setDetails(null));
     Promise.all(jobs).then(() => setState("idle")).catch(() => setState("error"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, canEdit, stub, accessToken]);
@@ -109,7 +112,13 @@ export function JulyPlannerDialog({ open, onOpenChange, stub, accessToken, canEd
 
         {/* Class Special Night: the one paid event so far */}
         <section className="rounded-lg border-2 border-primary/70 p-3" data-testid="july-dinner">
-          <p className="font-semibold">Class Special Night &middot; Fri, Jul 16, from 5 p.m.</p>
+          <p className="font-semibold">Class Special Night &middot; Fri, Jul 16, {details?.["jul2027-night"]?.time?.replace(/^From /, "from ") ?? "from 5:00 p.m."}</p>
+          {canEdit && details && (
+            <p className="text-sm" data-testid="july-locations">
+              <span className="font-medium">Where:</span> {locationLine(details, "jul2027-night")}
+              <span className="text-muted-foreground"> &middot; Hospitality Suite ({details["jul2027-suite"]?.time ?? "opens 4:00 p.m."}): </span>{locationLine(details, "jul2027-suite")}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">$40 per classmate &middot; $30 per guest, sent to {plan.treasurer_first ? `${plan.treasurer_first} (class organizer/treasurer)` : "the class organizer/treasurer"}.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {DINNER.map((d) => (

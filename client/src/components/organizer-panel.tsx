@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { supabaseRpc } from "@/lib/reunion";
+import { EVENT_KEYS, fetchEventDetails, setEventDetail, type EventDetails, type EventKey } from "@/lib/event-details";
 import {
   REUNIONS, describeChange, historyToChange,
   type Attending, type AttendanceRow, type HistoryRow, type OrganizerApi, type OrganizerChange, type OrganizerSearchRow, type PendingName, type ReunionCode,
@@ -363,7 +364,7 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
  * The Organizers window: Classmates (attendance, RIP, Honorary), New names, History, and T-shirts
  * for the reunion shirt manager(s). Each tab shows only for those allowed to use it.
  */
-export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string }) {
+export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null }) {
   const p = org.status.powers;
   const isOrg = org.status.is_organizer;
   const shirtReunions = tshirts?.reunions ?? [];
@@ -382,6 +383,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab }:
               {isOrg && p?.attendance && <TabsTrigger value="attendance" data-testid="tab-organizer-attendance">Attendance check</TabsTrigger>}
               {isOrg && <TabsTrigger value="classmates" data-testid="tab-organizer-classmates">Classmates</TabsTrigger>}
               {isOrg && p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
+              {isOrg && <TabsTrigger value="july-details" data-testid="tab-organizer-july-details">July details</TabsTrigger>}
               {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
               {shirtReunions.map((r) => (
                 <TabsTrigger key={r.code} value={`tshirts-${r.code}`} data-testid={`tab-tshirts-${r.code}`}>
@@ -392,6 +394,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab }:
             {isOrg && p?.attendance && <TabsContent value="attendance" className="min-w-0"><AttendanceTab org={org} /></TabsContent>}
             {isOrg && <TabsContent value="classmates"><ClassmatesTab org={org} /></TabsContent>}
             {isOrg && p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
+            {isOrg && <TabsContent value="july-details"><JulyDetailsTab accessToken={accessToken ?? null} /></TabsContent>}
             {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
             {tshirts && shirtReunions.map((r) => (
               <TabsContent key={r.code} value={`tshirts-${r.code}`} className="min-w-0"><TshirtOrders api={tshirts} reunion={r.code} label={r.label} /></TabsContent>
@@ -407,32 +410,35 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab }:
  * One-time questions for an organizer, asked at sign-in (e.g. the treasurer: how to track July T-shirts).
  * Questions and answers live in the database (`org_my_questions` / `org_answer_question`).
  */
-type OrgQuestion = { key: string; intro?: string | null; question: string; options: string[]; actions?: { kind: string; label: string }[] };
+type OrgQuestion = { key: string; intro?: string | null; question: string; options: string[]; actions?: { kind: string; label: string }[]; input_label?: string | null };
 export function OrganizerQuestions({ accessToken, enabled, onAction }: { accessToken: string | null; enabled: boolean; onAction?: (kind: string) => void }) {
   const { toast } = useToast();
   const [qs, setQs] = useState<OrgQuestion[]>([]);
   const [pick, setPick] = useState<string>("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [later, setLater] = useState(false);
+  // "Ask me later" skips a question for this visit and moves on to the next one.
+  const [skipped, setSkipped] = useState<string[]>([]);
   useEffect(() => {
     if (!enabled || !accessToken) { setQs([]); return; }
     supabaseRpc<OrgQuestion[]>("org_my_questions", {}, accessToken).then((r) => setQs(r ?? [])).catch(() => setQs([]));
   }, [enabled, accessToken]);
-  const q = qs[0];
-  if (!q || later) return null;
+  const q = qs.find((x) => !skipped.includes(x.key));
+  if (!q) return null;
+  const later = () => { setSkipped((x) => [...x, q.key]); setPick(""); setNote(""); };
+  const isInput = !!q.input_label;
   const save = async () => {
     setBusy(true);
     try {
-      await supabaseRpc("org_answer_question", { p_key: q.key, p_answer: pick, p_note: note || null }, accessToken);
+      await supabaseRpc("org_answer_question", { p_key: q.key, p_answer: isInput ? "Location set" : pick, p_note: note || null }, accessToken);
       toast({ title: "Thanks! Your answer was saved." });
       setQs((x) => x.slice(1)); setPick(""); setNote("");
     } catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
     finally { setBusy(false); }
   };
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) setLater(true); }}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-md p-4 sm:p-6" data-testid="dialog-organizer-question">
+    <Dialog open onOpenChange={(v) => { if (!v) later(); }}>
+      <DialogContent key={q.key} className="w-[calc(100vw-1rem)] max-w-md p-4 sm:p-6" data-testid="dialog-organizer-question">
         <DialogHeader>
           <DialogTitle>{q.intro ? "When you have a few minutes" : "Quick question for you"}</DialogTitle>
           <DialogDescription>{q.intro ?? q.question}</DialogDescription>
@@ -440,13 +446,20 @@ export function OrganizerQuestions({ accessToken, enabled, onAction }: { accessT
         {q.actions && q.actions.length > 0 && (
           <div className="flex flex-wrap gap-2" data-testid="organizer-question-actions">
             {q.actions.map((a) => (
-              <Button key={a.kind} size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setLater(true); onAction?.(a.kind); }} data-testid={`organizer-question-action-${a.kind}`}>
+              <Button key={a.kind} size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setSkipped(qs.map((x) => x.key)); onAction?.(a.kind); }} data-testid={`organizer-question-action-${a.kind}`}>
                 {a.label}
               </Button>
             ))}
           </div>
         )}
         {q.intro && <p className="text-sm font-medium">{q.question}</p>}
+        {isInput ? (
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground" htmlFor="orgq-input">{q.input_label}</label>
+            <Input id="orgq-input" value={note} onChange={(e) => setNote(e.target.value)} className="text-sm" maxLength={160} data-testid="input-organizer-question" />
+            <p className="text-xs text-muted-foreground">Not set yet? Tap &ldquo;Not yet, ask me later&rdquo; and we&rsquo;ll ask again next time.</p>
+          </div>
+        ) : (
         <div className="space-y-2" role="radiogroup">
           {q.options.map((o) => (
             <label key={o} className="flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm hover:bg-muted">
@@ -456,11 +469,59 @@ export function OrganizerQuestions({ accessToken, enabled, onAction }: { accessT
           ))}
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything to add? (optional)" className="text-sm" maxLength={500} />
         </div>
+        )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setLater(true)}>Ask me later</Button>
-          <Button disabled={!pick || busy} onClick={() => void save()} data-testid="button-organizer-question-save">Save answer</Button>
+          <Button variant="ghost" onClick={later}>{isInput ? "Not yet, ask me later" : "Ask me later"}</Button>
+          <Button disabled={(isInput ? note.trim().length < 2 : !pick) || busy} onClick={() => void save()} data-testid="button-organizer-question-save">Save answer</Button>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Organizers → July details: Hospitality Suite and Class Special Night time + location, editable any time.
+ * Times show on /orlando-2027 for everyone; locations only for signed-in classmates.
+ */
+function JulyDetailsTab({ accessToken }: { accessToken: string | null }) {
+  const { toast } = useToast();
+  const [d, setD] = useState<EventDetails | null>(null);
+  const [edit, setEdit] = useState<Record<string, { time: string; location: string }>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    fetchEventDetails(accessToken).then((x) => {
+      setD(x);
+      setEdit(Object.fromEntries(EVENT_KEYS.map((k) => [k, { time: x[k]?.time ?? "", location: x[k]?.location ?? "" }])));
+    }).catch(() => setD({}));
+  }, [accessToken]);
+  if (!d) return <p className="text-xs text-muted-foreground">Loading…</p>;
+  const save = async (k: EventKey) => {
+    setBusy(k);
+    try {
+      const x = await setEventDetail(accessToken, k, edit[k].time, edit[k].location);
+      setD(x); toast({ title: "Saved. The Orlando page shows it now." });
+    } catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
+    finally { setBusy(null); }
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Orlando, Fri Jul 16. Update these any time plans change. Times show on bhs87.com/orlando-2027 for everyone; locations show only to signed-in classmates
+        (visitors see &ldquo;location set, sign in to see it&rdquo;).
+      </p>
+      {EVENT_KEYS.map((k) => (
+        <div key={k} className="space-y-2 rounded-md border p-3" data-testid={`july-detail-${k}`}>
+          <p className="text-sm font-semibold">{d[k]?.label ?? k}</p>
+          <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+            <Input value={edit[k]?.time ?? ""} onChange={(e) => setEdit((x) => ({ ...x, [k]: { ...x[k], time: e.target.value } }))} placeholder="Time" maxLength={60} className="text-sm" data-testid={`july-detail-time-${k}`} />
+            <Input value={edit[k]?.location ?? ""} onChange={(e) => setEdit((x) => ({ ...x, [k]: { ...x[k], location: e.target.value } }))} placeholder="Location (leave empty if not set yet)" maxLength={160} className="text-sm" data-testid={`july-detail-location-${k}`} />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">{d[k]?.location ? `Location: ${d[k]?.location}` : "Location to be announced"}</span>
+            <Button size="sm" className="h-7 text-xs" disabled={busy === k} onClick={() => void save(k)} data-testid={`july-detail-save-${k}`}>Save</Button>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
