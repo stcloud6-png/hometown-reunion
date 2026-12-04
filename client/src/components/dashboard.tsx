@@ -83,6 +83,25 @@ interface DashboardProps {
   ledActivityIds?: string[];
   onSaveChatLink?: (activityId: string, chatLink: string | null) => Promise<void>;
   onFetchMemberDirectory?: () => Promise<MemberDirectoryRow[]>;
+  /** Opens the sign-in form; used by the "sign in to see" notes on signed-in-only sections. */
+  onSignIn?: () => void;
+}
+
+/** Shown in place of a section's details when the visitor is not signed in. */
+function SignInToSee({ onSignIn, testId }: { onSignIn?: () => void; testId: string }) {
+  return (
+    <p className="text-sm text-muted-foreground" data-testid={testId}>
+      <Lock className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+      {onSignIn ? (
+        <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={onSignIn}>
+          Sign in
+        </button>
+      ) : (
+        "Sign in"
+      )}{" "}
+      to see the details.
+    </p>
+  );
 }
 
 /** Collapsible dashboard section wrapper, matching the live site's collapse/expand section chrome. */
@@ -150,6 +169,7 @@ export default function Dashboard({
   ledActivityIds = [],
   onSaveChatLink = async () => {},
   onFetchMemberDirectory,
+  onSignIn,
 }: DashboardProps) {
   const signedIn = Boolean(sessionEmail);
   const canEditEvent = (activityId: string) => isAdmin || ledActivityIds.includes(activityId);
@@ -430,7 +450,11 @@ export default function Dashboard({
         subcopy="Greener = more of the group can make it. Tap any cell for the full breakdown."
         testId="section-heatmap"
       >
-        <AvailabilityHeatmap people={filteredPeople} activities={activities} onBackToAvailability={onBackToAvailability} signedIn={signedIn} />
+        {signedIn ? (
+          <AvailabilityHeatmap people={filteredPeople} activities={activities} onBackToAvailability={onBackToAvailability} signedIn={signedIn} />
+        ) : (
+          <SignInToSee onSignIn={onSignIn} testId="signin-to-see-heatmap" />
+        )}
       </CollapsibleSection>
 
       <CollapsibleSection
@@ -439,6 +463,9 @@ export default function Dashboard({
         subcopy="Everyone who has responded so far."
         testId="section-who-is-in-town"
       >
+        {!signedIn ? (
+          <SignInToSee onSignIn={onSignIn} testId="signin-to-see-who-is-in-town" />
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -503,6 +530,7 @@ export default function Dashboard({
             "Private / unavailable" blocks time on the heatmap without ever showing the reason.
           </p>
         </div>
+        )}
       </CollapsibleSection>
 
       <CollapsibleSection
@@ -511,7 +539,9 @@ export default function Dashboard({
         subcopy="Times blocked by existing events the group already knows about."
         testId="section-shared-commitments"
       >
-        {commitments.length > 0 ? (
+        {!signedIn ? (
+          <SignInToSee onSignIn={onSignIn} testId="signin-to-see-shared-commitments" />
+        ) : commitments.length > 0 ? (
           <ul className="grid gap-2 sm:grid-cols-2">
             {commitments.map(({ event, count, dates }) => (
               <li key={event.id} className="rounded-md border p-2 text-sm" data-testid={`commitment-${event.id}`}>

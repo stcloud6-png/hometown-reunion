@@ -237,6 +237,7 @@ export default function Home() {
           showVolunteerNames={unlocked}
           activities={data.activities}
           clusterLeads={data.clusterLeads}
+          onSignIn={goSignIn}
         />
       )}
 
@@ -396,6 +397,7 @@ export default function Home() {
             onVolunteerLead={data.volunteerLead}
             onSaveEventPlan={data.saveEventPlan}
             onBackToAvailability={() => setTab("entry")}
+            onSignIn={goSignIn}
           />
         )}
       </main>
