@@ -41,7 +41,7 @@ const STUB_LIST: PaidList = {
 };
 
 export async function fetchPaidList(opts: { stub: boolean; accessToken: string | null }, reunion = "jan2027"): Promise<PaidList> {
-  if (opts.stub) { await new Promise((r) => setTimeout(r, 100)); return STUB_LIST; }
+  if (opts.stub) { await new Promise((r) => setTimeout(r, 100)); return reunion === "jul2027" ? { ...STUB_LIST, reunion, label: "Jul 2027", attending: [], shirts: [] } : STUB_LIST; }
   if (!opts.accessToken) throw new Error("sign-in required");
   return supabaseRpc<PaidList>("class_paid_list", { p_reunion: reunion }, opts.accessToken);
 }

@@ -14,11 +14,12 @@ export function PaidListDialog({ open, onOpenChange, stub, accessToken, canView 
   const [list, setList] = useState<PaidList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [reunion, setReunion] = useState<"jan2027" | "jul2027">(() => (new Date() > new Date("2027-01-25T00:00:00") ? "jul2027" : "jan2027"));
   useEffect(() => {
     if (!open || !canView) return;
-    setError(null);
-    fetchPaidList({ stub, accessToken }).then(setList).catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, [open, canView, stub, accessToken]);
+    setError(null); setList(null);
+    fetchPaidList({ stub, accessToken }, reunion).then(setList).catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, [open, canView, stub, accessToken, reunion]);
 
   const term = q.trim().toLowerCase();
   const att = useMemo(() => (list?.attending ?? []).filter((n) => !term || n.toLowerCase().includes(term)), [list, term]);
@@ -33,6 +34,14 @@ export function PaidListDialog({ open, onOpenChange, stub, accessToken, canView 
           <DialogTitle>Who&rsquo;s paid: {list?.label ?? "Jan 2027"}</DialogTitle>
           <DialogDescription>Live list for classmates: who&rsquo;s confirmed to attend and whose T-shirt is paid.</DialogDescription>
         </DialogHeader>
+        <div className="inline-flex w-fit overflow-hidden rounded-md border text-xs" role="radiogroup" data-testid="paid-list-reunion">
+          {([["jan2027", "Jan 2027 · Panama"], ["jul2027", "Jul 2027 · Orlando"]] as const).map(([code, label]) => (
+            <button key={code} type="button" role="radio" aria-checked={reunion === code} onClick={() => setReunion(code)}
+              className={reunion === code ? "bg-primary px-3 py-1 text-primary-foreground" : "px-3 py-1 hover:bg-muted"} data-testid={`paid-list-reunion-${code}`}>
+              {label}
+            </button>
+          ))}
+        </div>
         {!canView ? (
           <p className="py-4 text-sm" data-testid="text-paid-list-signin">Sign in with your class name to see this list.</p>
         ) : error ? (

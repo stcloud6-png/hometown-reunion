@@ -19,7 +19,7 @@ import { useOrganizer } from "@/lib/organizer";
 import { useTshirts } from "@/lib/tshirts";
 import { PaidListDialog } from "@/components/paid-list-dialog";
 import { ClipboardCheck } from "lucide-react";
-import { OrganizerNotices, OrganizerPanel } from "@/components/organizer-panel";
+import { OrganizerNotices, OrganizerPanel, OrganizerQuestions } from "@/components/organizer-panel";
 import { ShieldCheck } from "lucide-react";
 import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
@@ -442,6 +442,7 @@ export default function Home() {
         </div>
       )}
       <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
+      <OrganizerQuestions accessToken={data.accessToken} enabled={!STUB && org.status.is_organizer && !julyOpen} />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <OrganizerPanel org={org} tshirts={tshirts} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload} />

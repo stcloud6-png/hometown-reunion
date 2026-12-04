@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { supabaseRpc } from "@/lib/reunion";
 import {
   REUNIONS, describeChange, historyToChange,
   type Attending, type AttendanceRow, type HistoryRow, type OrganizerApi, type OrganizerChange, type OrganizerSearchRow, type PendingName, type ReunionCode,
@@ -278,15 +279,27 @@ function HistoryTab({ org }: { org: OrganizerApi }) {
 type AttFilter = "paid" | "undecided" | "decided" | "all";
 function AttendanceTab({ org }: { org: OrganizerApi }) {
   const { toast } = useToast();
-  const reunion: ReunionCode = "jan2027";
+  // January until it's over, then July (organizers can switch either way).
+  const [reunion, setReunion] = useState<ReunionCode>(() => org.reminder.reunion ?? (new Date() > new Date("2027-01-25T00:00:00") ? "jul2027" : "jan2027"));
   const [rows, setRows] = useState<AttendanceRow[] | null>(null);
   const [filter, setFilter] = useState<AttFilter>("paid");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const load = () => org.attendanceReview(reunion).then((r) => setRows(r ?? [])).catch(() => setRows([]));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void load(); }, []);
-  if (rows === null) return <p className="text-xs text-muted-foreground">Loading…</p>;
+  useEffect(() => { setRows(null); void load(); }, [reunion]);
+  const jul = reunion === "jul2027";
+  const switcher = (
+    <div className="inline-flex overflow-hidden rounded-md border text-xs" role="radiogroup" data-testid="attendance-reunion">
+      {REUNIONS.map((r) => (
+        <button key={r.code} type="button" role="radio" aria-checked={reunion === r.code} onClick={() => setReunion(r.code as ReunionCode)}
+          className={cn("px-3 py-1", reunion === r.code ? "bg-primary text-primary-foreground" : "hover:bg-muted")} data-testid={`attendance-reunion-${r.code}`}>
+          {r.label}
+        </button>
+      ))}
+    </div>
+  );
+  if (rows === null) return <div className="space-y-2">{switcher}<p className="text-xs text-muted-foreground">Loading…</p></div>;
   const paidUndecided = rows.filter((r) => r.on_paid_list && r.attending === null).length;
   const shown = rows.filter((r) =>
     (filter === "all" || (filter === "paid" && r.on_paid_list && r.attending === null) || (filter === "undecided" && r.attending === null) || (filter === "decided" && r.attending !== null))
@@ -301,10 +314,17 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
   const labels: Record<AttFilter, string> = { paid: `Paid list, not decided (${paidUndecided})`, undecided: "Everyone not decided", decided: "Decided", all: "All" };
   return (
     <div className="min-w-0 space-y-2">
+      {switcher}
       <p className="text-xs text-muted-foreground">
-        Jan 2027: mark who is really coming. The paid list (organizer list or Dinner/Dance paid on the site) and T-shirt orders don&rsquo;t
-        confirm attendance. Classmates registered on the site as attending count as attending unless you mark them Not attending.
-        Your answer sets the yearbook stamp.
+        {jul ? (
+          <>Jul 2027 (Orlando): mark who is really coming. The paid list is anyone who tapped &ldquo;I&rsquo;ve paid&rdquo; for the Class Special Night in the July planner
+          or whom the treasurer confirmed. Classmates with a Class Special Night answer count as registered (attending) unless you mark them Not attending.
+          Your answer sets the yearbook stamp.</>
+        ) : (
+          <>Jan 2027: mark who is really coming. The paid list (organizer list or Dinner/Dance paid on the site) and T-shirt orders don&rsquo;t
+          confirm attendance. Classmates registered on the site as attending count as attending unless you mark them Not attending.
+          Your answer sets the yearbook stamp.</>
+        )}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {(Object.keys(labels) as AttFilter[]).map((f) => (
@@ -321,7 +341,7 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="font-medium">{r.name}</span>
               {r.on_paid_list && <span className="rounded bg-emerald-100 px-1.5 text-[10px] font-semibold text-emerald-900">Paid list</span>}
-              {r.dinner_paid && <span className="rounded bg-sky-100 px-1.5 text-[10px] font-semibold text-sky-900">Dinner paid on site</span>}
+              {r.dinner_paid && <span className="rounded bg-sky-100 px-1.5 text-[10px] font-semibold text-sky-900">{jul ? "Says paid (July planner)" : "Dinner paid on site"}</span>}
               {r.registered && <span className="rounded bg-violet-100 px-1.5 text-[10px] font-semibold text-violet-900" title="Registered on bhs87.com as attending">Registered on site</span>}
               {r.honorary && <span className="rounded bg-zinc-200 px-1.5 text-[10px] font-semibold text-zinc-800">Honorary &rsquo;87</span>}
               {r.shirt_only && <span className="rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900">Shirt only</span>}
@@ -378,6 +398,57 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab }:
             ))}
           </Tabs>
         )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * One-time questions for an organizer, asked at sign-in (e.g. the treasurer: how to track July T-shirts).
+ * Questions and answers live in the database (`org_my_questions` / `org_answer_question`).
+ */
+export function OrganizerQuestions({ accessToken, enabled }: { accessToken: string | null; enabled: boolean }) {
+  const { toast } = useToast();
+  const [qs, setQs] = useState<{ key: string; question: string; options: string[] }[]>([]);
+  const [pick, setPick] = useState<string>("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [later, setLater] = useState(false);
+  useEffect(() => {
+    if (!enabled || !accessToken) { setQs([]); return; }
+    supabaseRpc<{ key: string; question: string; options: string[] }[]>("org_my_questions", {}, accessToken).then((r) => setQs(r ?? [])).catch(() => setQs([]));
+  }, [enabled, accessToken]);
+  const q = qs[0];
+  if (!q || later) return null;
+  const save = async () => {
+    setBusy(true);
+    try {
+      await supabaseRpc("org_answer_question", { p_key: q.key, p_answer: pick, p_note: note || null }, accessToken);
+      toast({ title: "Thanks! Your answer was saved." });
+      setQs((x) => x.slice(1)); setPick(""); setNote("");
+    } catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) setLater(true); }}>
+      <DialogContent className="w-[calc(100vw-1rem)] max-w-md p-4 sm:p-6" data-testid="dialog-organizer-question">
+        <DialogHeader>
+          <DialogTitle>Quick question for you</DialogTitle>
+          <DialogDescription>{q.question}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2" role="radiogroup">
+          {q.options.map((o) => (
+            <label key={o} className="flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm hover:bg-muted">
+              <input type="radio" name="orgq" className="mt-1" checked={pick === o} onChange={() => setPick(o)} />
+              <span>{o}</span>
+            </label>
+          ))}
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything to add? (optional)" className="text-sm" maxLength={500} />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setLater(true)}>Ask me later</Button>
+          <Button disabled={!pick || busy} onClick={() => void save()} data-testid="button-organizer-question-save">Save answer</Button>
+        </div>
       </DialogContent>
     </Dialog>
   );
