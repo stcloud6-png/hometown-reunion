@@ -118,10 +118,16 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static heading for search engines and the first paint; React replaces everything inside #root when the app loads. -->
+      <header style="max-width:720px;margin:48px auto 0;padding:0 20px;text-align:center;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#26211d">
+        <img src="/reunion-logo.jpg" alt="Balboa High School, The Class of 1987, 40th Reunion logo" width="96" height="95" style="border-radius:50%" />
+        <h1 style="font-family:Georgia,serif;font-size:30px;line-height:1.2;margin:16px 0 8px">BHS 87 Reunion: Balboa High School Class of 1987, Canal Zone</h1>
+        <p style="margin:0;color:#6b625a">40th reunion planner &middot; Canal Zone Reunion, Panama City, Jan 17&ndash;24, 2027 &middot; Orlando, July 14&ndash;18, 2027</p>
+      </header>
+    </div>
     <noscript>
       <div style="max-width:720px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif;line-height:1.6">
-        <h1>BHS 87 Reunion: Balboa High School Class of 1987, Canal Zone</h1>
         <p>bhs87.com is the Balboa High School Class of '87's own site for our 40th reunion at the Canal Zone Reunion (CZR) in Panama City, Panama, January 17&ndash;24, 2027.</p>
         <h2>Why sign up</h2>
         <ul>
