@@ -407,16 +407,17 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab }:
  * One-time questions for an organizer, asked at sign-in (e.g. the treasurer: how to track July T-shirts).
  * Questions and answers live in the database (`org_my_questions` / `org_answer_question`).
  */
-export function OrganizerQuestions({ accessToken, enabled }: { accessToken: string | null; enabled: boolean }) {
+type OrgQuestion = { key: string; intro?: string | null; question: string; options: string[]; actions?: { kind: string; label: string }[] };
+export function OrganizerQuestions({ accessToken, enabled, onAction }: { accessToken: string | null; enabled: boolean; onAction?: (kind: string) => void }) {
   const { toast } = useToast();
-  const [qs, setQs] = useState<{ key: string; question: string; options: string[] }[]>([]);
+  const [qs, setQs] = useState<OrgQuestion[]>([]);
   const [pick, setPick] = useState<string>("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [later, setLater] = useState(false);
   useEffect(() => {
     if (!enabled || !accessToken) { setQs([]); return; }
-    supabaseRpc<{ key: string; question: string; options: string[] }[]>("org_my_questions", {}, accessToken).then((r) => setQs(r ?? [])).catch(() => setQs([]));
+    supabaseRpc<OrgQuestion[]>("org_my_questions", {}, accessToken).then((r) => setQs(r ?? [])).catch(() => setQs([]));
   }, [enabled, accessToken]);
   const q = qs[0];
   if (!q || later) return null;
@@ -433,9 +434,19 @@ export function OrganizerQuestions({ accessToken, enabled }: { accessToken: stri
     <Dialog open onOpenChange={(v) => { if (!v) setLater(true); }}>
       <DialogContent className="w-[calc(100vw-1rem)] max-w-md p-4 sm:p-6" data-testid="dialog-organizer-question">
         <DialogHeader>
-          <DialogTitle>Quick question for you</DialogTitle>
-          <DialogDescription>{q.question}</DialogDescription>
+          <DialogTitle>{q.intro ? "When you have a few minutes" : "Quick question for you"}</DialogTitle>
+          <DialogDescription>{q.intro ?? q.question}</DialogDescription>
         </DialogHeader>
+        {q.actions && q.actions.length > 0 && (
+          <div className="flex flex-wrap gap-2" data-testid="organizer-question-actions">
+            {q.actions.map((a) => (
+              <Button key={a.kind} size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setLater(true); onAction?.(a.kind); }} data-testid={`organizer-question-action-${a.kind}`}>
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        )}
+        {q.intro && <p className="text-sm font-medium">{q.question}</p>}
         <div className="space-y-2" role="radiogroup">
           {q.options.map((o) => (
             <label key={o} className="flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm hover:bg-muted">
