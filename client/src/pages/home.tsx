@@ -261,9 +261,10 @@ export default function Home() {
                 data-testid="link-orlando-teaser"
               >
                 <img src={`${import.meta.env.BASE_URL}pcs-logo.png`} alt="" className="h-12 w-12 shrink-0 rounded-full object-contain" />
+                <img src={`${import.meta.env.BASE_URL}orlando-2027-flyer-thumb.jpg`} alt="BHS Class of 1987 40th Reunion flyer, Orlando" width={40} height={60} className="h-[60px] w-10 shrink-0 rounded-sm object-cover shadow-sm ring-1 ring-border" data-testid="img-orlando-flyer-thumb" />
                 <span className="text-sm">
                   <span className="block font-semibold">Next: our 40th in Orlando</span>
-                  <span className="block text-xs text-muted-foreground">July 15&ndash;18, 2027 &middot; Panama Canal Society reunion &middot; See the schedule &rarr;</span>
+                  <span className="block text-xs text-muted-foreground">July 14&ndash;18, 2027 &middot; Panama Canal Society reunion &middot; See the schedule &rarr;</span>
                 </span>
               </a>
             </div>
