@@ -105,6 +105,9 @@ interface YearbookViewerProps {
   searchYearbook?: (q: string) => Promise<YearbookSearchHit[]>;
   /** Bump to load the stamps again (e.g. after an organizer change). */
   reloadKey?: number;
+  /** Class Directory (signed-in only): portrait boxes that have contact details, and what to do on tap. */
+  contacts?: { page: number; box: [number, number, number, number]; roster_id: string }[];
+  onContact?: (rosterId: string) => void;
 }
 
 /**
@@ -129,7 +132,7 @@ const MISSING_LINK_BOX = { left: 74.8, top: 12.46 + 18.53 + 4.6, width: 17.14 };
 
 /** A single flip-able page — react-pageflip clones this as a forwardRef so the
  * page element itself is what gets the flip transform applied. */
-const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; onMissingPhotos?: () => void }>(({ pageNumber, overlays, onMissingPhotos }, ref) => {
+const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; onMissingPhotos?: () => void; contacts?: { box: [number, number, number, number]; roster_id: string }[]; onContact?: (rosterId: string) => void }>(({ pageNumber, overlays, onMissingPhotos, contacts, onContact }, ref) => {
   return (
     <div className="yearbook-page flex items-center justify-center bg-[#f4ecd8]" ref={ref}>
       {/* Same aspect as the scans, so overlay boxes (in % of the page) line up. */}
@@ -229,6 +232,23 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
             </div>
           );
         })}
+        {/* Class Directory (signed-in classmates): a small Contact button on each portrait that has details. */}
+        {onContact && contacts?.map((c) => (
+          <button
+            key={c.roster_id}
+            type="button"
+            className="absolute z-10 flex items-center justify-center rounded-full border border-white/80 bg-[#2d5242]/90 text-white shadow hover:bg-[#2d5242]"
+            style={{ left: `calc(${c.box[0]}% + 2px)`, top: `calc(${c.box[1]}% + 2px)`, width: "clamp(14px, 2.4vh, 22px)", height: "clamp(14px, 2.4vh, 22px)" }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onContact(c.roster_id); }}
+            title="Contact (Class Directory)"
+            aria-label="Contact details"
+            data-testid="yearbook-contact"
+          >
+            <Users className="h-[60%] w-[60%]" />
+          </button>
+        ))}
         {pageNumber === MISSING_LINK_PAGE && onMissingPhotos && (
           <button
             type="button"
@@ -253,7 +273,12 @@ Page.displayName = "Page";
  * flipbook (react-pageflip) over the 163 pre-rendered page images in
  * /public/yearbook/. Opened from the Yearbook logo in the sticky header.
  */
-export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0 }: YearbookViewerProps) {
+export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact }: YearbookViewerProps) {
+  const contactsByPage = useMemo(() => {
+    const m = new Map<number, { box: [number, number, number, number]; roster_id: string }[]>();
+    for (const c of contacts ?? []) m.set(c.page, [...(m.get(c.page) ?? []), c]);
+    return m;
+  }, [contacts]);
   const [missingOpen, setMissingOpen] = useState(initialMissingOpen);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -574,7 +599,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             onFlip={(e: any) => setCurrentPage(e.data)}
           >
             {pages.map((p) => (
-              <Page key={p} pageNumber={p} overlays={byPage.get(p)} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} />
+              <Page key={p} pageNumber={p} overlays={byPage.get(p)} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
             ))}
           </HTMLFlipBook>
           </div>

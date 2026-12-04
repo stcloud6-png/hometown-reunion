@@ -23,6 +23,8 @@ import { OrganizerNotices, OrganizerPanel, OrganizerQuestions } from "@/componen
 import { ShieldCheck } from "lucide-react";
 import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
+import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
+import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
 import { fetchJulPlan, isJulSlot, needsPayReminder, dinnerTotal, treasurerName, type JulPlan, type JulSlot } from "@/lib/july-plan";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
@@ -31,10 +33,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" ? value : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -43,7 +45,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -89,6 +91,37 @@ export default function Home() {
     if (!canSeePaidList) { setJulyPlan(null); return; }
     fetchJulPlan({ stub: STUB, accessToken: data.accessToken }).then(setJulyPlan).catch(() => setJulyPlan(null));
   }, [canSeePaidList, data.accessToken]);
+  // Class Directory (2026-12-04): signed-in classmates; one-time sign-in popup, then weekly while incomplete.
+  const [directoryOpen, setDirectoryOpen] = useState(() => tabParamFromUrl() === "directory");
+  const [myInfoOpen, setMyInfoOpen] = useState(false);
+  const [myInfoPrompt, setMyInfoPrompt] = useState(false);
+  const [orgQuestionShowing, setOrgQuestionShowing] = useState(false);
+  const [dirPromptDue, setDirPromptDue] = useState(false);
+  const [dirEntries, setDirEntries] = useState<Map<string, DirEntry>>(new Map());
+  const [dirLinks, setDirLinks] = useState<YearbookLink[]>([]);
+  const [contactEntry, setContactEntry] = useState<DirEntry | null>(null);
+  const dirOpts = { stub: STUB, accessToken: data.accessToken };
+  useEffect(() => {
+    if (!canSeePaidList) { setDirPromptDue(false); return; }
+    fetchDirMe(dirOpts).then((m) => setDirPromptDue(m.prompt_due)).catch(() => setDirPromptDue(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSeePaidList, data.accessToken]);
+  const otherPopupOpen = organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || orgQuestionShowing
+    || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
+  useEffect(() => {
+    if (!dirPromptDue || otherPopupOpen || myInfoOpen) return;
+    const t = window.setTimeout(() => { setMyInfoPrompt(true); setMyInfoOpen(true); setDirPromptDue(false); }, 1200);
+    return () => window.clearTimeout(t);
+  }, [dirPromptDue, otherPopupOpen, myInfoOpen]);
+  useEffect(() => {
+    if (!yearbookOpen || !canSeePaidList) return;
+    Promise.all([fetchDirYearbook(dirOpts), fetchDirectory(dirOpts)]).then(([links, list]) => {
+      const byId = new Map(list.map((e) => [e.roster_id, e]));
+      setDirEntries(byId);
+      setDirLinks(links.filter((l) => { const e = byId.get(l.roster_id); return !!(e && (e.email || e.phone)); }));
+    }).catch(() => setDirLinks([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yearbookOpen, canSeePaidList, data.accessToken]);
   const goSignIn = () => { setTab("entry"); setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
 
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
@@ -162,6 +195,9 @@ export default function Home() {
             <Button variant="outline" size="sm" className="gap-1.5 border-amber-400" onClick={() => setJulyOpen(true)} data-testid="nav-july">
               Plan July
             </Button>
+            {canSeePaidList && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDirectoryOpen(true)} data-testid="nav-directory">Directory</Button>
+            )}
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPaidListOpen(true)} data-testid="nav-paid-list">
                 <ClipboardCheck className="h-4 w-4" /> Classmate Status
@@ -444,7 +480,12 @@ export default function Home() {
         </div>
       )}
       <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
+      <DirectoryDialog open={directoryOpen} onOpenChange={setDirectoryOpen} opts={dirOpts} canView={canSeePaidList}
+        onSignIn={() => { setDirectoryOpen(false); goSignIn(); }} onEditMine={() => { setMyInfoPrompt(false); setMyInfoOpen(true); }} />
+      <MyInfoDialog open={myInfoOpen} onOpenChange={setMyInfoOpen} opts={dirOpts} asPrompt={myInfoPrompt} />
+      <ContactCardDialog entry={contactEntry} onOpenChange={(v) => { if (!v) setContactEntry(null); }} />
       <OrganizerQuestions
+        onActive={setOrgQuestionShowing}
         accessToken={data.accessToken}
         // wait until the welcome, "since your last visit" and attendance notices are closed
         enabled={!STUB && org.status.is_organizer && !org.status.welcome_due && !(org.status.unseen?.length) && !org.reminder.due && !organizerOpen && !julyOpen && !yearbookOpen}
@@ -454,8 +495,9 @@ export default function Home() {
         }}
       />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
-      <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
-      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload} />
+      <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
+      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
+        contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { supabaseRpc } from "@/lib/reunion";
+import { OrgDirectoryTab } from "@/components/directory";
 import { EVENT_KEYS, fetchEventDetails, setEventDetail, type EventDetails, type EventKey } from "@/lib/event-details";
 import {
   REUNIONS, describeChange, historyToChange,
@@ -364,7 +365,7 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
  * The Organizers window: Classmates (attendance, RIP, Honorary), New names, History, and T-shirts
  * for the reunion shirt manager(s). Each tab shows only for those allowed to use it.
  */
-export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null }) {
+export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken, stub }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null; stub?: boolean }) {
   const p = org.status.powers;
   const isOrg = org.status.is_organizer;
   const shirtReunions = tshirts?.reunions ?? [];
@@ -383,6 +384,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
               {isOrg && p?.attendance && <TabsTrigger value="attendance" data-testid="tab-organizer-attendance">Attendance check</TabsTrigger>}
               {isOrg && <TabsTrigger value="classmates" data-testid="tab-organizer-classmates">Classmates</TabsTrigger>}
               {isOrg && p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
+              {isOrg && <TabsTrigger value="directory" data-testid="tab-organizer-directory">Directory</TabsTrigger>}
               {isOrg && <TabsTrigger value="july-details" data-testid="tab-organizer-july-details">July details</TabsTrigger>}
               {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
               {shirtReunions.map((r) => (
@@ -394,6 +396,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
             {isOrg && p?.attendance && <TabsContent value="attendance" className="min-w-0"><AttendanceTab org={org} /></TabsContent>}
             {isOrg && <TabsContent value="classmates"><ClassmatesTab org={org} /></TabsContent>}
             {isOrg && p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
+            {isOrg && <TabsContent value="directory"><OrgDirectoryTabWrap accessToken={accessToken ?? null} stub={!!stub} /></TabsContent>}
             {isOrg && <TabsContent value="july-details"><JulyDetailsTab accessToken={accessToken ?? null} /></TabsContent>}
             {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
             {tshirts && shirtReunions.map((r) => (
@@ -411,7 +414,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
  * Questions and answers live in the database (`org_my_questions` / `org_answer_question`).
  */
 type OrgQuestion = { key: string; intro?: string | null; question: string; options: string[]; actions?: { kind: string; label: string }[]; input_label?: string | null };
-export function OrganizerQuestions({ accessToken, enabled, onAction }: { accessToken: string | null; enabled: boolean; onAction?: (kind: string) => void }) {
+export function OrganizerQuestions({ accessToken, enabled, onAction, onActive }: { accessToken: string | null; enabled: boolean; onAction?: (kind: string) => void; onActive?: (showing: boolean) => void }) {
   const { toast } = useToast();
   const [qs, setQs] = useState<OrgQuestion[]>([]);
   const [pick, setPick] = useState<string>("");
@@ -424,6 +427,9 @@ export function OrganizerQuestions({ accessToken, enabled, onAction }: { accessT
     supabaseRpc<OrgQuestion[]>("org_my_questions", {}, accessToken).then((r) => setQs(r ?? [])).catch(() => setQs([]));
   }, [enabled, accessToken]);
   const q = qs.find((x) => !skipped.includes(x.key));
+  const showing = !!q && enabled;
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffect(() => { onActive?.(showing); }, [showing, onActive]);
   if (!q) return null;
   const later = () => { setSkipped((x) => [...x, q.key]); setPick(""); setNote(""); };
   const isInput = !!q.input_label;
@@ -524,4 +530,9 @@ function JulyDetailsTab({ accessToken }: { accessToken: string | null }) {
       ))}
     </div>
   );
+}
+
+function OrgDirectoryTabWrap({ accessToken, stub }: { accessToken: string | null; stub: boolean }) {
+  const { toast } = useToast();
+  return <OrgDirectoryTab opts={{ stub, accessToken }} toast={toast} />;
 }
