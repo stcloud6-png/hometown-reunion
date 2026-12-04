@@ -81,8 +81,20 @@
     body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 "Switzer", system-ui, -apple-system, "Segoe UI", sans-serif; }
     a { color: var(--primary); }
     .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
-    header.top { border-bottom: 1px solid var(--border); }
-    header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+    header.top { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    header.top .wrap { max-width: 1024px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding-top: 16px; padding-bottom: 16px; }
+    .hleft { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .hlogo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+    .htitle { text-decoration: none; color: var(--fg); line-height: 1.25; }
+    .htitle .t1 { display: block; font-size: 14px; font-weight: 600; }
+    .htitle .t2 { display: block; font-size: 12px; color: var(--muted); }
+    .hlogos { display: flex; align-items: center; gap: 6px; border-left: 1px solid var(--border); padding-left: 10px; }
+    .hlogos a { display: block; width: 32px; height: 32px; overflow: hidden; border-radius: 6px; background: var(--bg); box-shadow: 0 0 0 1px var(--border); transition: transform .15s; }
+    .hlogos a:hover { transform: scale(1.05); }
+    .hlogos img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .hlogos img.cover { object-fit: cover; }
+    .hnav { display: flex; gap: 8px; }
+    .btn.ghost { background: transparent; color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); }
     .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-weight: 600; font-size: 14px; }
     .brand img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
     .btn { display: inline-block; background: var(--primary); color: var(--primary-fg); text-decoration: none; font-weight: 600; border-radius: 999px; padding: 12px 28px; }
@@ -129,8 +141,21 @@
 <body>
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="/"><img src="/reunion-logo.jpg" alt="" width="36" height="36" />BHS87 · Class of 1987</a>
-      <a class="btn small" href="/#/?tab=orlando-pay">How to pay</a>
+      <div class="hleft">
+        <img class="hlogo" src="/reunion-logo.jpg" alt="Orlando BHS87 Reunion" width="40" height="40" />
+        <a class="htitle" href="/orlando-2027" title="$40 per classmate, $30 per guest for the Class Special Night. Sign in to see how to pay.">
+          <span class="t1">Orlando BHS87 Reunion</span>
+          <span class="t2">Jul 14 – 18, 2027</span>
+        </a>
+        <div class="hlogos">
+          <a href="https://pancanalsociety.org/reunion/" target="_blank" rel="noopener noreferrer" title="Panama Canal Society reunion site"><img src="/pcs-logo.png" alt="Panama Canal Society" /></a>
+          <a href="/yearbook" title="BHS '87 Yearbook"><img src="/yearbook-logo.jpg" alt="Yearbook" class="cover" /></a>
+        </div>
+      </div>
+      <nav class="hnav">
+        <a class="btn small" href="/#/?tab=july">Plan July</a>
+        <a class="btn small ghost" href="/#/?tab=orlando-pay">How to pay</a>
+      </nav>
     </div>
   </header>
 
