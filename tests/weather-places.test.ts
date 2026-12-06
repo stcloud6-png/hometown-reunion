@@ -13,13 +13,13 @@ const inGroups = (...g: number[]) => new Set(DEMO_PLACES.filter((p) => g.include
 
 t("groups match the owner's buttons", () => {
   const g = (k: number) => DEMO_PLACES.filter((p) => p.geo_group === k).map((p) => p.code).join(",");
-  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca,De"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
+  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca,De,Bi,St"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
 });
 t("periods match the owner's list", () => {
   const s = (id: Season) => DEMO_PLACES.filter((p) => p.seasons.includes(id)).map((p) => p.code).sort().join(",");
   assert.equal(s("spring"), "B,Ca,E,Ma,O,Po1,Se");
   assert.equal(s("summer"), "Bu,En,I,N1,Po2,Pu,Qu,Sa,Sc,Ta");
-  assert.equal(s("fall"), "Al,De,Gd,N2,O,Po2,Ri");
+  assert.equal(s("fall"), "Al,Bi,De,Gd,N2,O,Po2,Ri,St");
 });
 t("O shows in two separate windows; Po2 summer+fall merge into one", () => {
   assert.equal(windowsFor(P("O"), all).length, 2);
@@ -75,7 +75,7 @@ t("checking one box shows just that location", () => {
   assert.deepEqual(v.map((x) => x.place.code), ["Po2"]);
 });
 t("trail letters run A–H, J–N, P, Q in display order; favourites A–F", () => {
-  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q"]);
+  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q", "R"]);
   assert.deepEqual(TRAILS.filter((t) => t.group === "fav").map((t) => t.id), ["A", "B", "C", "D", "E", "F"]);
   assert.ok(TRAILS.every((t) => t.label === `Option ${t.id}`));
   const b = TRAILS.find((t) => t.id === "G")!;
@@ -241,7 +241,7 @@ t("sorting: by key ascending, unknown last, ties keep list order", () => {
 
 
 // Schengen days of a trail: every day at a Schengen stop, plus the flight-out day when the next stop is outside.
-const SCHENGEN = new Set(["Ma", "Po1", "Po2", "Ta", "Ri", "Gd", "Se", "Al", "Ca"].filter((c) => c !== "Al"));
+const SCHENGEN = new Set(["Ma", "Po1", "Po2", "Ta", "Ri", "Gd", "Se", "Al", "Ca", "De", "Bi", "St"].filter((c) => c !== "Al"));
 function schengenMax(id: string) {
   const tr = TRAILS.find((t) => t.id === id)!;
   const days = new Set<number>();
@@ -277,5 +277,11 @@ t("Q drops Santiago and the Baltic spring; P has no early-March Po2", () => {
   assert.deepEqual(q.stops.find((s) => s.code === "Bu")!.to, "08-01");
   const p = TRAILS.find((t) => t.id === "P")!;
   assert.deepEqual(p.stops.filter((s) => s.code.startsWith("Po")).map((s) => `${s.code} ${s.from}`), ["Po1 03-03", "Po2 05-01"]);
+});
+
+t("R: overlays Ma and St are shown but not costed; Bi → De is exactly 90 Schengen days", () => {
+  const r = TRAILS.find((t) => t.id === "R")!;
+  assert.deepEqual(r.stops.filter((s) => s.displayOnly).map((s) => s.code), ["Ma", "St"]);
+  assert.equal(schengenMax("R"), 90);
 });
 console.log(`weather-places: ${n} passed`);
