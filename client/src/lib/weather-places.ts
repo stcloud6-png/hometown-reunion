@@ -48,6 +48,8 @@ export const MONTH_WINDOWS: Record<string, [string, string][]> = {
   Gd: [["10-01", "10-30"]],
   Ca: [["02-01", "05-01"]], // Q (owner, 2026-12-06)
   De: [["12-01", "12-31"]], // H (owner, 2026-12-06)
+  Bi: [["09-17", "10-15"]], // R (owner, 2026-12-06)
+  St: [["09-17", "10-15"]], // R overlay
   Po1: [["01-01", "12-31"]],
   Bu: [["03-15", "06-19"], ["08-25", "11-07"]], // 15 Mar – 7 Nov, none 20 Jun – 24 Aug (11-22)
   Qu: [["01-01", "12-31"]],
@@ -152,6 +154,7 @@ export const DEMO_PLACES: WeatherPlace[] = [
   ["I", 2, ["summer"]], ["Al", 2, ["fall"]], ["Se", 2, ["spring"]], ["Po1", 2, ["spring"]], ["Po2", 2, ["summer", "fall"]], ["Ma", 2, ["spring"]],
   ["Sc", 2, ["summer"]], ["En", 2, ["summer"]], ["Ta", 2, ["summer"]], ["Ri", 2, ["fall"]], ["Gd", 2, ["fall"]],
   ["Ca", 2, ["spring"]], ["De", 2, ["fall"]],
+  ["Bi", 2, ["fall"]], ["St", 2, ["fall"]],
   ["O", 3, ["spring", "fall"]], ["N1", 3, ["summer"]], ["N2", 3, ["fall"]],
   ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]],
 ].map(([code, g, seasons], i) => ({
@@ -185,7 +188,7 @@ export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
 ];
 
 export const TRAILS: Trail[] = [
-  // Owner's favourites first, then the others; lettered A–H, J–N, P, Q in display order (I and O are location codes) (2026-11-23; no "I",
+  // Owner's favourites first, then the others; lettered A–H, J–N, P–R in display order (I and O are location codes) (2026-11-23; no "I",
   // to avoid confusion with location code I). Titles come from weather_trail_titles(pin).
   // A (owner, 2026-12-06): O 30 Aug – 26 Sep and Orlando from 26 Sep replace Bu + Sa (fewer high pollen days).
   {
@@ -388,6 +391,25 @@ export const TRAILS: Trail[] = [
       { code: "Po2", from: "09-01", to: "10-28" },
       { code: "N2", from: "10-28", to: "11-14" },
       { code: "Orlando", from: "11-14", to: "12-31" },
+    ],
+  },
+  // R (owner, 2026-12-06): like N. Orlando, B 7 Feb – 15 Apr, Orlando, O 15 Jun – 17 Sep, Bi, Po1 + Po2,
+  // De, Orlando from 15 Dec. Overlays (shown, not costed): Ma 15 Mar – 15 May, St beside Bi.
+  // Bi starts 17 Sep so Bi → De is exactly 90 Schengen days.
+  {
+    id: "R", label: "Option R", group: "more",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-07" },
+      { code: "B", from: "02-07", to: "04-15" },
+      { code: "Ma", from: "03-15", to: "05-15", displayOnly: true },
+      { code: "Orlando", from: "04-15", to: "06-15" },
+      { code: "O", from: "06-15", to: "09-17" },
+      { code: "Bi", from: "09-17", to: "10-15" },
+      { code: "St", from: "09-17", to: "10-15", displayOnly: true },
+      { code: "Po1", from: "10-15", to: "11-15" },
+      { code: "Po2", from: "10-15", to: "11-15" },
+      { code: "De", from: "11-15", to: "12-15" },
+      { code: "Orlando", from: "12-15", to: "12-31" },
     ],
   },
 ];
