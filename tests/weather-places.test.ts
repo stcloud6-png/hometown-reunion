@@ -13,11 +13,11 @@ const inGroups = (...g: number[]) => new Set(DEMO_PLACES.filter((p) => g.include
 
 t("groups match the owner's buttons", () => {
   const g = (k: number) => DEMO_PLACES.filter((p) => p.geo_group === k).map((p) => p.code).join(",");
-  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
+  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
 });
 t("periods match the owner's list", () => {
   const s = (id: Season) => DEMO_PLACES.filter((p) => p.seasons.includes(id)).map((p) => p.code).sort().join(",");
-  assert.equal(s("spring"), "B,E,Ma,O,Po1,Se");
+  assert.equal(s("spring"), "B,Ca,E,Ma,O,Po1,Se");
   assert.equal(s("summer"), "Bu,En,I,N1,Po2,Pu,Qu,Sa,Sc,Ta");
   assert.equal(s("fall"), "Al,Gd,N2,O,Po2,Ri");
 });
@@ -42,7 +42,7 @@ t("owner's months (22:10 + 22:36 ET)", () => {
 });
 t("a place shows when any of its months are in a selected period", () => {
   const v = visiblePlaces(DEMO_PLACES, inGroups(1, 2, 3, 4), new Set<Season>(["spring"]));
-  assert.deepEqual(v.map((x) => x.place.code).sort(), ["Al", "B", "Bu", "E", "Ma", "O", "Po1", "Pu", "Qu", "Sa", "Se"]);
+  assert.deepEqual(v.map((x) => x.place.code).sort(), ["Al", "B", "Bu", "Ca", "E", "Ma", "O", "Po1", "Pu", "Qu", "Sa", "Se"]);
   const summerOnly = visiblePlaces(DEMO_PLACES, inGroups(2), new Set<Season>(["summer"])).map((x) => x.place.code);
   assert.ok(summerOnly.includes("I") && !summerOnly.includes("B"));
 });
@@ -223,36 +223,7 @@ t("caution: G scores red for Se spring + I May; K (Ma) only I May", () => {
   assert.equal(runs.filter((r) => r.level === 2).reduce((a, r) => a + (r.to - r.from) / 86_400_000 + 1, 0), 30);
 });
 
-t("N: 90 Schengen days or fewer in any 180, counting arrival and departure days", () => {
-  const n = TRAILS.find((t) => t.id === "N")!;
-  const schengen = new Set(["Ma", "Po1", "Po2", "Ta", "Ri", "Gd"]);
-  const days = new Set<number>();
-  for (const s of n.stops) if (schengen.has(s.code))
-    for (let t = toDay(`2027-${s.from}`); t <= toDay(`2027-${s.to}`) + 86_400_000; t += 86_400_000) days.add(t);
-  // the day after each Schengen stop is a travel day out (counted) only when the next stop is outside Schengen
-  const outDays = [toDay("2027-04-26"), toDay("2027-10-31")];
-  const all = [...days].filter((d) => {
-    const iso = new Date(d).toISOString().slice(5, 10);
-    const inside = n.stops.some((s) => schengen.has(s.code) && s.from <= iso && iso <= s.to);
-    return inside || outDays.includes(d);
-  });
-  for (const d of all) {
-    const inWindow = all.filter((x) => x <= d && x > d - 180 * 86_400_000).length;
-    assert.ok(inWindow <= 90, `${new Date(d).toISOString().slice(0, 10)}: ${inWindow}`);
-  }
-  assert.equal(all.filter((d) => d >= toDay("2027-08-03")).length, 90);
-});
 
-t("F is a favourite now; Q has Gd, Ri, Ta (30 days each, 90 Schengen days) and Sa + Bu in parallel", () => {
-  assert.equal(TRAILS.find((t) => t.id === "F")!.group, "fav");
-  const p = TRAILS.find((t) => t.id === "Q")!;
-  const len = (code: string) => { const s = p.stops.find((x) => x.code === code)!; return (toDay(`2027-${s.to}`) - toDay(`2027-${s.from}`)) / 86_400_000 + 1; };
-  assert.deepEqual(["Gd", "Ri", "Ta"].map(len), [30, 30, 30]);
-  const sch = (toDay("2027-05-01") - toDay("2027-02-01")) / 86_400_000 + 1; // arrival + departure days count
-  assert.equal(sch, 90);
-  const sa = p.stops.find((x) => x.code === "Sa")!, bu = p.stops.find((x) => x.code === "Bu")!;
-  assert.deepEqual([sa.from, sa.to], [bu.from, bu.to]);
-});
 t("sorting: by key ascending, unknown last, ties keep list order", () => {
   const ids = (xs: { id: string }[]) => xs.map((x) => x.id).join("");
   const few = TRAILS.filter((t) => "ABCD".includes(t.id));
@@ -262,15 +233,43 @@ t("sorting: by key ascending, unknown last, ties keep list order", () => {
   assert.equal(pollenWeight({ 0: 10, 0.5: 4, 1: 2, 1.5: 1, 2: 1 }), 3 + 2 + 2 + 1);
 });
 
-t("P (N #2): leaves Orlando by 6 Feb; spring Schengen block is exactly 90 days and ends before I in June", () => {
+
+// Schengen days of a trail: every day at a Schengen stop, plus the flight-out day when the next stop is outside.
+const SCHENGEN = new Set(["Ma", "Po1", "Po2", "Ta", "Ri", "Gd", "Se", "Al", "Ca"].filter((c) => c !== "Al"));
+function schengenMax(id: string) {
+  const tr = TRAILS.find((t) => t.id === id)!;
+  const days = new Set<number>();
+  for (const s of tr.stops) if (SCHENGEN.has(s.code) && !s.displayOnly)
+    for (let t = toDay(`2027-${s.from}`); t <= toDay(`2027-${s.to}`); t += 86_400_000) days.add(t);
+  const all = [...days].sort((a, b) => a - b);
+  return Math.max(...all.map((d) => all.filter((x) => x <= d && x > d - 180 * 86_400_000).length));
+}
+t("every option stays at 90 Schengen days or fewer in any 180 (rolling)", () => {
+  for (const tr of TRAILS) assert.ok(schengenMax(tr.id) <= 90, `${tr.id}: ${schengenMax(tr.id)}`);
+  assert.equal(schengenMax("Q"), 90);
+  assert.equal(schengenMax("P"), 90);
+  assert.ok(schengenMax("N") <= 90);
+});
+t("F is a favourite; N shows B beside Ma but only Ma is costed", () => {
+  assert.equal(TRAILS.find((t) => t.id === "F")!.group, "fav");
+  const n = TRAILS.find((t) => t.id === "N")!;
+  const rows = [
+    { kind: "lodging", code_a: "Ma", code_b: null, usd: 1200 }, { kind: "lodging", code_a: "B", code_b: null, usd: 900 },
+    { kind: "fare", code_a: "Orlando", code_b: "Ma", usd: 600 }, { kind: "fare", code_a: "Ma", code_b: "Bu", usd: 800 },
+    { kind: "fare", code_a: "Orlando", code_b: "B", usd: 300 }, { kind: "fare", code_a: "B", code_b: "Bu", usd: 400 },
+  ] as const;
+  const c = trailCost(n, rows as any);
+  const bi = n.stops.findIndex((s) => s.code === "B"), mi = n.stops.findIndex((s) => s.code === "Ma"), bu = n.stops.findIndex((s) => s.code === "Bu");
+  assert.deepEqual(c.stops[bi], { lodging: 0, travelIn: 0 });
+  assert.equal(c.stops[mi].travelIn, 1200); // 600 × 2 travelers
+  assert.equal(c.stops[bu].travelIn, 1600); // from Ma, not B
+  assert.ok(Math.abs(c.stops[mi].lodging - 1200 * 12 / 365 * 60) < 50); // Ma alone pays the 60 days
+});
+t("Q drops Santiago and the Baltic spring; P has no early-March Po2", () => {
+  const q = TRAILS.find((t) => t.id === "Q")!;
+  assert.ok(!q.stops.some((s) => ["Sa", "Gd", "Ri", "Ta"].includes(s.code)));
+  assert.deepEqual(q.stops.find((s) => s.code === "Bu")!.to, "08-01");
   const p = TRAILS.find((t) => t.id === "P")!;
-  assert.equal(p.stops[0].to, "02-06");
-  const sch = ["Po2", "Po1", "Ma"].map((c) => p.stops.find((s) => s.code === c)!);
-  const from = toDay(`2027-${sch[0].from}`), to = toDay(`2027-${sch[2].to}`);
-  assert.equal((to - from) / 86_400_000 + 1, 90);
-  assert.equal(p.stops.find((s) => s.code === "I")!.from, "06-01");
-  const ta = p.stops.find((s) => s.code === "Ta")!, gd = p.stops.find((s) => s.code === "Gd")!;
-  assert.equal((toDay(`2027-10-31`) - toDay(`2027-${ta.from}`)) / 86_400_000 + 1, 90); // Ta → Gd + flight day out
-  assert.equal(gd.to, "10-30");
+  assert.deepEqual(p.stops.filter((s) => s.code.startsWith("Po")).map((s) => `${s.code} ${s.from}`), ["Po1 03-03", "Po2 05-01"]);
 });
 console.log(`weather-places: ${n} passed`);

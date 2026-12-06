@@ -252,7 +252,7 @@ export default function WeatherPage() {
           </svg>
         )}
         <span className="block text-muted-foreground">
-          {t.stops.map((st) => `${stopLabel(st.code)} ${stopRange(st)}`).join(" → ")}
+          {t.stops.map((st, k) => `${k === 0 ? "" : st.displayOnly ? " + " : " → "}${stopLabel(st.code)} ${stopRange(st)}${st.displayOnly ? " (not costed)" : ""}`).join("")}
         </span>
       </span>
     </Label>
