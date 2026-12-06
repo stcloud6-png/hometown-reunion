@@ -47,6 +47,7 @@ export const MONTH_WINDOWS: Record<string, [string, string][]> = {
   Ri: [["09-01", "09-30"]],
   Gd: [["10-01", "10-30"]],
   Ca: [["02-01", "05-01"]], // Q (owner, 2026-12-06)
+  De: [["12-01", "12-31"]], // H (owner, 2026-12-06)
   Po1: [["01-01", "12-31"]],
   Bu: [["03-15", "06-19"], ["08-25", "11-07"]], // 15 Mar – 7 Nov, none 20 Jun – 24 Aug (11-22)
   Qu: [["01-01", "12-31"]],
@@ -150,7 +151,7 @@ export const DEMO_PLACES: WeatherPlace[] = [
   ["B", 1, ["spring"]], ["E", 1, ["spring"]],
   ["I", 2, ["summer"]], ["Al", 2, ["fall"]], ["Se", 2, ["spring"]], ["Po1", 2, ["spring"]], ["Po2", 2, ["summer", "fall"]], ["Ma", 2, ["spring"]],
   ["Sc", 2, ["summer"]], ["En", 2, ["summer"]], ["Ta", 2, ["summer"]], ["Ri", 2, ["fall"]], ["Gd", 2, ["fall"]],
-  ["Ca", 2, ["spring"]],
+  ["Ca", 2, ["spring"]], ["De", 2, ["fall"]],
   ["O", 3, ["spring", "fall"]], ["N1", 3, ["summer"]], ["N2", 3, ["fall"]],
   ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]],
 ].map(([code, g, seasons], i) => ({
@@ -186,6 +187,7 @@ export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
 export const TRAILS: Trail[] = [
   // Owner's favourites first, then the others; lettered A–H, J–N, P, Q in display order (I and O are location codes) (2026-11-23; no "I",
   // to avoid confusion with location code I). Titles come from weather_trail_titles(pin).
+  // A (owner, 2026-12-06): O 30 Aug – 26 Sep and Orlando from 26 Sep replace Bu + Sa (fewer high pollen days).
   {
     id: "A", label: "Option A", group: "fav",
     stops: [
@@ -193,9 +195,8 @@ export const TRAILS: Trail[] = [
       { code: "B", from: "02-01", to: "04-15" },
       { code: "Orlando", from: "04-15", to: "06-01" },
       { code: "Qu", from: "06-01", to: "08-29" },
-      { code: "Bu", from: "08-30", to: "11-07" },
-      { code: "Sa", from: "10-01", to: "11-07" },
-      { code: "Orlando", from: "11-07", to: "12-31" },
+      { code: "O", from: "08-30", to: "09-26" },
+      { code: "Orlando", from: "09-26", to: "12-31" },
     ],
   },
   {
@@ -259,34 +260,38 @@ export const TRAILS: Trail[] = [
       { code: "Orlando", from: "11-15", to: "12-31" },
     ],
   },
+  // G (owner, 2026-12-06): Se only in February; Bu Mar–May; I from 1 Jun (fewer high pollen days).
   {
     id: "G", label: "Option G", group: "more",
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
-      { code: "Se", from: "02-01", to: "05-01" },
-      { code: "I", from: "05-02", to: "07-30" },
+      { code: "Se", from: "02-01", to: "03-01" },
+      { code: "Bu", from: "03-01", to: "05-31" },
+      { code: "I", from: "06-01", to: "07-30" },
       { code: "Po1", from: "07-31", to: "10-28" },
       { code: "Po2", from: "07-31", to: "10-28" },
       { code: "Orlando", from: "10-29", to: "12-31" },
     ],
   },
+  // H (owner, 2026-12-06): Se only in February; B Mar–May; Po2 1 Jun – 29 Aug (90 Schengen days); Al; De in December.
   {
     id: "H", label: "Option H", group: "more",
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
-      { code: "Se", from: "02-01", to: "05-01" },
-      { code: "I", from: "05-02", to: "07-30" },
-      { code: "Po2", from: "08-01", to: "08-31" },
-      { code: "Al", from: "09-02", to: "11-30" },
-      { code: "Orlando", from: "12-01", to: "12-31" },
+      { code: "Se", from: "02-01", to: "03-01" },
+      { code: "B", from: "03-01", to: "05-31" },
+      { code: "Po2", from: "06-01", to: "08-29" },
+      { code: "Al", from: "08-30", to: "11-30" },
+      { code: "De", from: "12-01", to: "12-31" },
     ],
   },
+  // J (owner, 2026-12-06): Ca 15 Mar – 14 May in place of Se.
   {
     id: "J", label: "Option J", group: "more",
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
       { code: "B", from: "02-01", to: "03-14" },
-      { code: "Se", from: "03-15", to: "05-14" },
+      { code: "Ca", from: "03-15", to: "05-14" },
       { code: "Po2", from: "05-15", to: "05-31" },
       { code: "I", from: "06-01", to: "08-29" },
       { code: "Al", from: "09-02", to: "10-31" },
@@ -299,7 +304,8 @@ export const TRAILS: Trail[] = [
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
       { code: "Ma", from: "02-01", to: "05-01" },
-      { code: "I", from: "05-02", to: "07-30" },
+      { code: "Orlando", from: "05-02", to: "05-31" },
+      { code: "I", from: "06-01", to: "07-30" },
       { code: "Po1", from: "07-31", to: "10-28" },
       { code: "Po2", from: "07-31", to: "10-28" },
       { code: "Orlando", from: "10-29", to: "12-31" },
@@ -310,7 +316,8 @@ export const TRAILS: Trail[] = [
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
       { code: "Ma", from: "02-01", to: "05-01" },
-      { code: "I", from: "05-02", to: "07-30" },
+      { code: "Orlando", from: "05-02", to: "05-31" },
+      { code: "I", from: "06-01", to: "07-30" },
       { code: "Po2", from: "08-01", to: "08-31" },
       { code: "Al", from: "09-02", to: "11-30" },
       { code: "Orlando", from: "12-01", to: "12-31" },
