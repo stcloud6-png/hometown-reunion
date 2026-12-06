@@ -40,6 +40,12 @@ export const MONTH_WINDOWS: Record<string, [string, string][]> = {
   I: [["06-01", "09-30"]],
   Se: [["01-01", "05-14"], ["10-02", "12-31"]], // none 15 May – 1 Oct (22:36 ET)
   Ma: [["01-01", "05-14"], ["10-02", "12-31"]], // same months as Se (2026-12-03)
+  // Option N stops (owner, 2026-12-05): one month each.
+  Sc: [["06-01", "06-30"]],
+  En: [["07-01", "08-02"]],
+  Ta: [["08-03", "08-31"]],
+  Ri: [["09-01", "09-30"]],
+  Gd: [["10-01", "10-30"]],
   Po1: [["01-01", "12-31"]],
   Bu: [["03-15", "06-19"], ["08-25", "11-07"]], // 15 Mar – 7 Nov, none 20 Jun – 24 Aug (11-22)
   Qu: [["01-01", "12-31"]],
@@ -142,6 +148,7 @@ export function monthlyRows(visible: ReturnType<typeof visiblePlaces>) {
 export const DEMO_PLACES: WeatherPlace[] = [
   ["B", 1, ["spring"]], ["E", 1, ["spring"]],
   ["I", 2, ["summer"]], ["Al", 2, ["fall"]], ["Se", 2, ["spring"]], ["Po1", 2, ["spring"]], ["Po2", 2, ["summer", "fall"]], ["Ma", 2, ["spring"]],
+  ["Sc", 2, ["summer"]], ["En", 2, ["summer"]], ["Ta", 2, ["summer"]], ["Ri", 2, ["fall"]], ["Gd", 2, ["fall"]],
   ["O", 3, ["spring", "fall"]], ["N1", 3, ["summer"]], ["N2", 3, ["fall"]],
   ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]],
 ].map(([code, g, seasons], i) => ({
@@ -171,7 +178,7 @@ export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
 ];
 
 export const TRAILS: Trail[] = [
-  // Owner's favourites first, then the others; lettered A–H, J–M in display order (2026-11-23; no "I",
+  // Owner's favourites first, then the others; lettered A–H, J–N in display order (2026-11-23; no "I",
   // to avoid confusion with location code I). Titles come from weather_trail_titles(pin).
   {
     id: "A", label: "Option A", group: "fav",
@@ -313,6 +320,24 @@ export const TRAILS: Trail[] = [
       { code: "I", from: "06-01", to: "08-29" },
       { code: "Al", from: "09-02", to: "10-31" },
       { code: "Orlando", from: "11-01", to: "12-31" },
+    ],
+  },
+  // N (owner, 2026-12-05): like K, with a longer Orlando start, shorter island/Iberia stops,
+  // I earlier and shorter, two UK months, then three one-month stops (exactly 90 Schengen days).
+  {
+    id: "N", label: "Option N", group: "more",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-15" },
+      { code: "Ma", from: "02-15", to: "03-07" },
+      { code: "Po1", from: "03-08", to: "03-28" },
+      { code: "Po2", from: "03-29", to: "04-25" },
+      { code: "I", from: "04-26", to: "05-31" },
+      { code: "Sc", from: "06-01", to: "06-30" },
+      { code: "En", from: "07-01", to: "08-02" },
+      { code: "Ta", from: "08-03", to: "08-31" },
+      { code: "Ri", from: "09-01", to: "09-30" },
+      { code: "Gd", from: "10-01", to: "10-30" },
+      { code: "Orlando", from: "10-31", to: "12-31" },
     ],
   },
 ];
