@@ -20,6 +20,7 @@ import {
   type HiLo, type Season, type WeatherPlace,
   addReportedToChart, indexActuals, reportedKey, reportedSummary, signed, type ActualIndex, type ActualRow,
   CAUTION_LABEL, CAUTION_LEVELS, cautionDay, cautionRuns, cautionScore, type CautionData, type CautionLevel,
+  pollenWeight, sortTrails, type TrailSort,
 } from "@/lib/weather-places";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
@@ -137,6 +138,8 @@ export default function WeatherPage() {
   // Seasonal caution band for #5 ("Companion #5"): fetched with the PIN, memory only; off by default.
   const [caution, setCaution] = useState<CautionData | null>(null);
   const [companion, setCompanion] = useState(false);
+  // #5 list order (owner, 2026-12-05): as listed, by pollen severity, or by estimated cost.
+  const [trailSort, setTrailSort] = useState<TrailSort>("default");
   const trailTitle = (t: { id: string; label: string }) => (titles?.[t.id] ? `${t.label} - ${titles[t.id]}` : t.label);
   const trailAllowed = names !== null;
   const trail = trailAllowed ? TRAILS.find((t) => t.id === trailId) ?? null : null;
@@ -215,6 +218,45 @@ export default function WeatherPage() {
     if (caution) for (const t of TRAILS) m.set(t.id, cautionScore(caution, t));
     return m;
   }, [caution]);
+  // Small pollen strip per option in the #5 list (shown once the caution data is loaded).
+  const miniBands = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof cautionRuns>>();
+    if (caution) for (const t of TRAILS) m.set(t.id, cautionRuns(caution, t));
+    return m;
+  }, [caution]);
+  // One row in the #5 list (grouped or sorted).
+  const trailRow = (t: (typeof TRAILS)[number]) => (
+    <Label key={t.id} className="flex items-start gap-2 text-xs font-normal leading-snug">
+      <RadioGroupItem value={t.id} className="mt-0.5" data-testid={`radio-trail-${t.id}`} />
+      <span>
+        <span className="font-medium" data-testid={`trail-title-${t.id}`}>{trailTitle(t)}</span>
+        {trailSort !== "default" && t.group === "fav" && (
+          <span className="ml-1.5 rounded-full bg-muted px-1.5 py-px text-[10px] text-muted-foreground">favorite</span>
+        )}
+        {costByTrail.get(t.id) && (
+          <span className="ml-1.5 text-muted-foreground" data-testid={`trail-cost-${t.id}`}>
+            - ≈ {usd(costByTrail.get(t.id)!.total)}
+          </span>
+        )}
+        {companion && cautionByTrail.get(t.id) && (
+          <span className="block text-[11px] text-muted-foreground" data-testid={`trail-caution-${t.id}`}>
+            Pollen: {scoreText(cautionByTrail.get(t.id)!)}
+          </span>
+        )}
+        {miniBands.get(t.id) && (
+          <svg viewBox="0 0 365 6" preserveAspectRatio="none" className="mt-1 block h-1.5 w-40 overflow-hidden rounded-sm" aria-hidden="true" data-testid={`trail-miniband-${t.id}`}>
+            {miniBands.get(t.id)!.map((r, k) => {
+              const x = (r.from - Date.UTC(2027, 0, 1)) / 86_400_000;
+              return <rect key={k} x={x} y={0} width={(r.to - r.from) / 86_400_000 + 1} height={6} fill={CAUTION_COLORS[r.level]} opacity={r.thin ? 0.5 : 1} />;
+            })}
+          </svg>
+        )}
+        <span className="block text-muted-foreground">
+          {t.stops.map((st) => `${stopLabel(st.code)} ${stopRange(st)}`).join(" → ")}
+        </span>
+      </span>
+    </Label>
+  );
   const scoreText = (n: Record<CautionLevel, number>) =>
     [`${n[2]} high`, ...(n[1.5] ? [`${n[1.5]} elevated`] : []), `${n[1]} caution days`].join(" · ");
   const cautionAt = (t: number) => {
@@ -236,6 +278,14 @@ export default function WeatherPage() {
     if (costs) for (const t of TRAILS) m.set(t.id, trailCost(t, costs));
     return m;
   }, [costs]);
+  const sortedTrails = useMemo(
+    () => sortTrails(
+      TRAILS, trailSort,
+      (id) => costByTrail.get(id)?.total ?? null,
+      (id) => (cautionByTrail.get(id) ? pollenWeight(cautionByTrail.get(id)!) : null),
+    ),
+    [trailSort, costByTrail, cautionByTrail],
+  );
   const trailCostNow = trail ? costByTrail.get(trail.id) ?? null : null;
   const trailTable = useMemo(() => (trail ? trailRows(trail, places, cityNormals) : []), [trail, places, cityNormals]);
   const stopLabel = (code: string) => (code === "Orlando" || code === "Panama" ? code : placeLabel(code));
@@ -387,37 +437,44 @@ export default function WeatherPage() {
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="start" collisionPadding={8} className="max-h-[var(--radix-popover-content-available-height,70vh)] w-80 overflow-y-auto p-3" data-testid="popover-geo-5">
-                    <p className="pb-2 text-xs font-medium">Year trail</p>
+                    <div className="flex items-center justify-between gap-2 pb-2">
+                      <p className="text-xs font-medium">Year trail</p>
+                      {(costs || caution) && (
+                        <div className="inline-flex rounded-full border p-0.5" role="group" aria-label="Sort options" data-testid="trail-sort">
+                          {(["default", "pollen", "cost"] as const).map((v) => {
+                            const off = (v === "pollen" && !caution) || (v === "cost" && !costs);
+                            return (
+                              <button
+                                key={v} type="button" disabled={off} aria-pressed={trailSort === v} onClick={() => setTrailSort(v)}
+                                className={cn("rounded-full px-2 py-0.5 text-[11px] disabled:opacity-40", trailSort === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                                data-testid={`button-trail-sort-${v}`}
+                              >
+                                {v === "default" ? "Listed" : v === "pollen" ? "Pollen" : "Cost"}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                     <RadioGroup value={trailId} onValueChange={setTrailId} className="gap-2">
                       <Label className="flex items-center gap-2 text-xs font-normal">
                         <RadioGroupItem value="none" data-testid="radio-trail-none" /> None
                       </Label>
-                      {TRAIL_GROUPS.map((g) => (
-                        <div key={g.id} className="space-y-2">
-                          <p className="pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.label}</p>
-                          {TRAILS.filter((t) => t.group === g.id).map((t) => (
-                            <Label key={t.id} className="flex items-start gap-2 text-xs font-normal leading-snug">
-                              <RadioGroupItem value={t.id} className="mt-0.5" data-testid={`radio-trail-${t.id}`} />
-                              <span>
-                                <span className="font-medium" data-testid={`trail-title-${t.id}`}>{trailTitle(t)}</span>
-                                {costByTrail.get(t.id) && (
-                                  <span className="ml-1.5 text-muted-foreground" data-testid={`trail-cost-${t.id}`}>
-                                    - ≈ {usd(costByTrail.get(t.id)!.total)}
-                                  </span>
-                                )}
-                                {companion && cautionByTrail.get(t.id) && (
-                                  <span className="block text-[11px] text-muted-foreground" data-testid={`trail-caution-${t.id}`}>
-                                    Pollen: {scoreText(cautionByTrail.get(t.id)!)}
-                                  </span>
-                                )}
-                                <span className="block text-muted-foreground">
-                                  {t.stops.map((st) => `${stopLabel(st.code)} ${stopRange(st)}`).join(" → ")}
-                                </span>
-                              </span>
-                            </Label>
-                          ))}
-                        </div>
-                      ))}
+                      {trailSort === "default"
+                        ? TRAIL_GROUPS.map((g) => (
+                          <div key={g.id} className="space-y-2">
+                            <p className="pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.label}</p>
+                            {TRAILS.filter((t) => t.group === g.id).map(trailRow)}
+                          </div>
+                        ))
+                        : (
+                          <div className="space-y-2">
+                            <p className="pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                              {trailSort === "pollen" ? "Lowest pollen first" : "Lowest cost first"}
+                            </p>
+                            {sortedTrails.map(trailRow)}
+                          </div>
+                        )}
                     </RadioGroup>
                   </PopoverContent>
                 </Popover>
