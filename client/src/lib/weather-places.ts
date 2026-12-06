@@ -178,7 +178,7 @@ export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
 ];
 
 export const TRAILS: Trail[] = [
-  // Owner's favourites first, then the others; lettered A–H, J–N, P in display order (I and O are location codes) (2026-11-23; no "I",
+  // Owner's favourites first, then the others; lettered A–H, J–N, P, Q in display order (I and O are location codes) (2026-11-23; no "I",
   // to avoid confusion with location code I). Titles come from weather_trail_titles(pin).
   {
     id: "A", label: "Option A", group: "fav",
@@ -340,11 +340,32 @@ export const TRAILS: Trail[] = [
       { code: "Orlando", from: "10-31", to: "12-31" },
     ],
   },
-  // P (owner, 2026-12-05): like F, with Gd, Ri, Ta (30 days each) in place of B, then Orlando,
-  // then Sa + Bu in parallel Jun–Aug in place of O/N1, then F's O, N2, Orlando. Letter O is skipped
-  // because O is a location code. Schengen: Gd–Ta is exactly 90 days.
+  // P (owner, 2026-12-05, "N #2"): N reworked for pollen — leave Orlando by 6 Feb, B until the
+  // Schengen block, Po2 early March then Po1, Ma through the spring peak (Mar 3 – May 31 = exactly
+  // 90 Schengen days), I in June, Sc and En to 2 Aug, then N's Ta, Ri, Gd. Letter O is skipped
+  // because O is a location code.
   {
     id: "P", label: "Option P", group: "more",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-06" },
+      { code: "B", from: "02-06", to: "03-02" },
+      { code: "Po2", from: "03-03", to: "03-21" },
+      { code: "Po1", from: "03-22", to: "04-11" },
+      { code: "Ma", from: "04-12", to: "05-31" },
+      { code: "I", from: "06-01", to: "06-30" },
+      { code: "Sc", from: "07-01", to: "07-15" },
+      { code: "En", from: "07-16", to: "08-02" },
+      { code: "Ta", from: "08-03", to: "08-31" },
+      { code: "Ri", from: "09-01", to: "09-30" },
+      { code: "Gd", from: "10-01", to: "10-30" },
+      { code: "Orlando", from: "10-31", to: "12-31" },
+    ],
+  },
+  // Q (was P until 2026-12-05): like F, with Gd, Ri, Ta (30 days each) in place of B, then Orlando,
+  // then Sa + Bu in parallel Jun–Aug in place of O/N1, then F's O, N2, Orlando.
+  // Schengen: Gd–Ta is exactly 90 days.
+  {
+    id: "Q", label: "Option Q", group: "more",
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
       { code: "Gd", from: "02-01", to: "03-02" },

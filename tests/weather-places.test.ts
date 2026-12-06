@@ -74,8 +74,8 @@ t("checking one box shows just that location", () => {
   const v = visiblePlaces(DEMO_PLACES, new Set(["Po2"]), all);
   assert.deepEqual(v.map((x) => x.place.code), ["Po2"]);
 });
-t("trail letters run A–H, J–N, P in display order; favourites A–F", () => {
-  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P"]);
+t("trail letters run A–H, J–N, P, Q in display order; favourites A–F", () => {
+  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q"]);
   assert.deepEqual(TRAILS.filter((t) => t.group === "fav").map((t) => t.id), ["A", "B", "C", "D", "E", "F"]);
   assert.ok(TRAILS.every((t) => t.label === `Option ${t.id}`));
   const b = TRAILS.find((t) => t.id === "G")!;
@@ -243,9 +243,9 @@ t("N: 90 Schengen days or fewer in any 180, counting arrival and departure days"
   assert.equal(all.filter((d) => d >= toDay("2027-08-03")).length, 90);
 });
 
-t("F is a favourite now; P has Gd, Ri, Ta (30 days each, 90 Schengen days) and Sa + Bu in parallel", () => {
+t("F is a favourite now; Q has Gd, Ri, Ta (30 days each, 90 Schengen days) and Sa + Bu in parallel", () => {
   assert.equal(TRAILS.find((t) => t.id === "F")!.group, "fav");
-  const p = TRAILS.find((t) => t.id === "P")!;
+  const p = TRAILS.find((t) => t.id === "Q")!;
   const len = (code: string) => { const s = p.stops.find((x) => x.code === code)!; return (toDay(`2027-${s.to}`) - toDay(`2027-${s.from}`)) / 86_400_000 + 1; };
   assert.deepEqual(["Gd", "Ri", "Ta"].map(len), [30, 30, 30]);
   const sch = (toDay("2027-05-01") - toDay("2027-02-01")) / 86_400_000 + 1; // arrival + departure days count
@@ -260,5 +260,17 @@ t("sorting: by key ascending, unknown last, ties keep list order", () => {
   assert.equal(ids(sortTrails(few, "cost", (id) => k[id], () => 0)), "BDAC");
   assert.equal(ids(sortTrails(few, "default", () => 0, () => 0)), "ABCD");
   assert.equal(pollenWeight({ 0: 10, 0.5: 4, 1: 2, 1.5: 1, 2: 1 }), 3 + 2 + 2 + 1);
+});
+
+t("P (N #2): leaves Orlando by 6 Feb; spring Schengen block is exactly 90 days and ends before I in June", () => {
+  const p = TRAILS.find((t) => t.id === "P")!;
+  assert.equal(p.stops[0].to, "02-06");
+  const sch = ["Po2", "Po1", "Ma"].map((c) => p.stops.find((s) => s.code === c)!);
+  const from = toDay(`2027-${sch[0].from}`), to = toDay(`2027-${sch[2].to}`);
+  assert.equal((to - from) / 86_400_000 + 1, 90);
+  assert.equal(p.stops.find((s) => s.code === "I")!.from, "06-01");
+  const ta = p.stops.find((s) => s.code === "Ta")!, gd = p.stops.find((s) => s.code === "Gd")!;
+  assert.equal((toDay(`2027-10-31`) - toDay(`2027-${ta.from}`)) / 86_400_000 + 1, 90); // Ta → Gd + flight day out
+  assert.equal(gd.to, "10-30");
 });
 console.log(`weather-places: ${n} passed`);
