@@ -13,13 +13,13 @@ const inGroups = (...g: number[]) => new Set(DEMO_PLACES.filter((p) => g.include
 
 t("groups match the owner's buttons", () => {
   const g = (k: number) => DEMO_PLACES.filter((p) => p.geo_group === k).map((p) => p.code).join(",");
-  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
+  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca,De"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
 });
 t("periods match the owner's list", () => {
   const s = (id: Season) => DEMO_PLACES.filter((p) => p.seasons.includes(id)).map((p) => p.code).sort().join(",");
   assert.equal(s("spring"), "B,Ca,E,Ma,O,Po1,Se");
   assert.equal(s("summer"), "Bu,En,I,N1,Po2,Pu,Qu,Sa,Sc,Ta");
-  assert.equal(s("fall"), "Al,Gd,N2,O,Po2,Ri");
+  assert.equal(s("fall"), "Al,De,Gd,N2,O,Po2,Ri");
 });
 t("O shows in two separate windows; Po2 summer+fall merge into one", () => {
   assert.equal(windowsFor(P("O"), all).length, 2);
@@ -142,12 +142,13 @@ t("cost never changes the trail order", () => {
 });
 
 
-t("K, L, M copy G, H, J with Ma in place of Se (same dates)", () => {
-  for (const [nw, old] of [["K", "G"], ["L", "H"], ["M", "J"]]) {
-    const a = TRAILS.find((t) => t.id === nw)!, b = TRAILS.find((t) => t.id === old)!;
-    assert.deepEqual(a.stops.map((s) => ({ ...s, code: s.code === "Ma" ? "Se" : s.code })), b.stops);
-    assert.ok(a.stops.some((s) => s.code === "Ma") && !a.stops.some((s) => s.code === "Se"));
-  }
+t("2026-12-06 pollen clean-up: K/L Orlando in May, A ends with O then Orlando, H ends in De, J uses Ca", () => {
+  const st = (id: string) => TRAILS.find((t) => t.id === id)!.stops.map((s) => `${s.code} ${s.from}`);
+  for (const id of ["K", "L"]) assert.ok(st(id).includes("Orlando 05-02") && st(id).includes("I 06-01"));
+  assert.deepEqual(st("A").slice(-2), ["O 08-30", "Orlando 09-26"]);
+  assert.deepEqual(st("H").slice(1), ["Se 02-01", "B 03-01", "Po2 06-01", "Al 08-30", "De 12-01"]);
+  assert.ok(st("J").includes("Ca 03-15") && !st("J").some((x) => x.startsWith("Se")));
+  assert.ok(st("G").includes("Bu 03-01"));
 });
 t("reported weather: own day first, else same date a year earlier", () => {
   const idx = indexActuals([
@@ -206,19 +207,24 @@ t("caution: date windows beat months; months used otherwise", () => {
   assert.equal(cautionFor(fakeCaution, "Se", "2027-04-10")!.level, 2);
   assert.equal(cautionFor(fakeCaution, "Zz", "2027-04-10"), null);
 });
+// Fixed sample routes for the caution tests (the shapes of G and K on 2026-12-03).
+const G0 = { id: "G0", label: "G0", group: "more" as const, stops: [
+  { code: "Orlando", from: "01-01", to: "02-01" }, { code: "Se", from: "02-01", to: "05-01" }, { code: "I", from: "05-02", to: "07-30" },
+  { code: "Po1", from: "07-31", to: "10-28" }, { code: "Po2", from: "07-31", to: "10-28" }, { code: "Orlando", from: "10-29", to: "12-31" } ] };
+const K0 = { ...G0, id: "K0", label: "K0", stops: G0.stops.map((s) => ({ ...s, code: s.code === "Se" ? "Ma" : s.code })) };
 t("caution: a day takes the highest stop; hand-over days merge equal levels", () => {
-  const g = TRAILS.find((t) => t.id === "G")!;
+  const g = G0;
   const may1 = cautionDay(fakeCaution, g, toDay("2027-05-01"))!; // Se (2) only
   assert.equal(may1.level, 2);
   const may10 = cautionDay(fakeCaution, g, toDay("2027-05-10"))!; // I in May
   assert.deepEqual([may10.level, may10.causes, may10.indoor], [2, ["Tree B"], ["Mites"]]);
 });
 t("caution: G scores red for Se spring + I May; K (Ma) only I May", () => {
-  const g = cautionScore(fakeCaution, TRAILS.find((t) => t.id === "G")!);
-  const k = cautionScore(fakeCaution, TRAILS.find((t) => t.id === "K")!);
+  const g = cautionScore(fakeCaution, G0);
+  const k = cautionScore(fakeCaution, K0);
   assert.equal(k[2], 30); // May 2–31 in I
   assert.ok(g[2] > k[2]);
-  const runs = cautionRuns(fakeCaution, TRAILS.find((t) => t.id === "K")!);
+  const runs = cautionRuns(fakeCaution, K0);
   assert.ok(runs.every((r, i) => i === 0 || r.from > runs[i - 1].to));
   assert.equal(runs.filter((r) => r.level === 2).reduce((a, r) => a + (r.to - r.from) / 86_400_000 + 1, 0), 30);
 });
