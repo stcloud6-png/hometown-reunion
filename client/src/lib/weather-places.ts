@@ -178,7 +178,7 @@ export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
 ];
 
 export const TRAILS: Trail[] = [
-  // Owner's favourites first, then the others; lettered A–H, J–N in display order (2026-11-23; no "I",
+  // Owner's favourites first, then the others; lettered A–H, J–N, P in display order (I and O are location codes) (2026-11-23; no "I",
   // to avoid confusion with location code I). Titles come from weather_trail_titles(pin).
   {
     id: "A", label: "Option A", group: "fav",
@@ -241,7 +241,7 @@ export const TRAILS: Trail[] = [
     ],
   },
   {
-    id: "F", label: "Option F", group: "more",
+    id: "F", label: "Option F", group: "fav", // moved up to Favorites (owner, 2026-12-05)
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
       { code: "B", from: "02-01", to: "04-15" },
@@ -338,6 +338,24 @@ export const TRAILS: Trail[] = [
       { code: "Ri", from: "09-01", to: "09-30" },
       { code: "Gd", from: "10-01", to: "10-30" },
       { code: "Orlando", from: "10-31", to: "12-31" },
+    ],
+  },
+  // P (owner, 2026-12-05): like F, with Gd, Ri, Ta (30 days each) in place of B, then Orlando,
+  // then Sa + Bu in parallel Jun–Aug in place of O/N1, then F's O, N2, Orlando. Letter O is skipped
+  // because O is a location code. Schengen: Gd–Ta is exactly 90 days.
+  {
+    id: "P", label: "Option P", group: "more",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-01" },
+      { code: "Gd", from: "02-01", to: "03-02" },
+      { code: "Ri", from: "03-03", to: "04-01" },
+      { code: "Ta", from: "04-02", to: "05-01" },
+      { code: "Orlando", from: "05-02", to: "05-31" },
+      { code: "Sa", from: "06-01", to: "08-31" },
+      { code: "Bu", from: "06-01", to: "08-31" },
+      { code: "O", from: "09-01", to: "10-27" },
+      { code: "N2", from: "10-28", to: "11-14" },
+      { code: "Orlando", from: "11-15", to: "12-31" },
     ],
   },
 ];
@@ -594,4 +612,23 @@ export function cautionScore(data: CautionData, trail: Trail) {
     if (c) n[c.level]++;
   }
   return n;
+}
+
+/* ------------------------------------------------------------------------ */
+/* #5 list sorting (owner, 2026-12-05): by pollen severity or by cost.      */
+/* ------------------------------------------------------------------------ */
+export type TrailSort = "default" | "pollen" | "cost";
+/** One number per option for sorting: high days weigh 3, elevated 2, caution 1, mild 0.25. */
+export const pollenWeight = (n: Record<CautionLevel, number>) => n[2] * 3 + n[1.5] * 2 + n[1] + n[0.5] * 0.25;
+
+export function sortTrails(
+  trails: Trail[], mode: TrailSort,
+  cost: (id: string) => number | null, pollen: (id: string) => number | null,
+): Trail[] {
+  if (mode === "default") return trails;
+  const key = mode === "cost" ? cost : pollen;
+  return trails
+    .map((t, i) => ({ t, i, k: key(t.id) }))
+    .sort((a, b) => (a.k ?? Infinity) - (b.k ?? Infinity) || a.i - b.i)
+    .map((x) => x.t);
 }

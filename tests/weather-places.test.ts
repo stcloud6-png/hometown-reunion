@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { cautionDay, cautionFor, cautionRuns, cautionScore, type CautionData } from "../client/src/lib/weather-places";
+import { pollenWeight, sortTrails } from "../client/src/lib/weather-places";
 import { addReportedToChart, indexActuals, reportedFor, reportedKey, reportedSummary, signed } from "../client/src/lib/weather-places";
 import { addPlacesToChart, addTrailToChart, DEMO_PLACES, monthlyRows, placeKey, placeWindows, trailCost, trailKey, trailRows, TRAILS, type CostRow, visiblePlaces, windowsFor, type Season } from "../client/src/lib/weather-places";
 import { buildChart, toDay } from "../client/src/lib/weather-estimate";
@@ -73,9 +74,9 @@ t("checking one box shows just that location", () => {
   const v = visiblePlaces(DEMO_PLACES, new Set(["Po2"]), all);
   assert.deepEqual(v.map((x) => x.place.code), ["Po2"]);
 });
-t("trail letters run A–H, J–N in display order; favourites A–E", () => {
-  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N"]);
-  assert.deepEqual(TRAILS.filter((t) => t.group === "fav").map((t) => t.id), ["A", "B", "C", "D", "E"]);
+t("trail letters run A–H, J–N, P in display order; favourites A–F", () => {
+  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P"]);
+  assert.deepEqual(TRAILS.filter((t) => t.group === "fav").map((t) => t.id), ["A", "B", "C", "D", "E", "F"]);
   assert.ok(TRAILS.every((t) => t.label === `Option ${t.id}`));
   const b = TRAILS.find((t) => t.id === "G")!;
   assert.ok(b.stops.some((s) => s.code === "Po1" && s.from === "07-31" && s.to === "10-28"));
@@ -240,5 +241,24 @@ t("N: 90 Schengen days or fewer in any 180, counting arrival and departure days"
     assert.ok(inWindow <= 90, `${new Date(d).toISOString().slice(0, 10)}: ${inWindow}`);
   }
   assert.equal(all.filter((d) => d >= toDay("2027-08-03")).length, 90);
+});
+
+t("F is a favourite now; P has Gd, Ri, Ta (30 days each, 90 Schengen days) and Sa + Bu in parallel", () => {
+  assert.equal(TRAILS.find((t) => t.id === "F")!.group, "fav");
+  const p = TRAILS.find((t) => t.id === "P")!;
+  const len = (code: string) => { const s = p.stops.find((x) => x.code === code)!; return (toDay(`2027-${s.to}`) - toDay(`2027-${s.from}`)) / 86_400_000 + 1; };
+  assert.deepEqual(["Gd", "Ri", "Ta"].map(len), [30, 30, 30]);
+  const sch = (toDay("2027-05-01") - toDay("2027-02-01")) / 86_400_000 + 1; // arrival + departure days count
+  assert.equal(sch, 90);
+  const sa = p.stops.find((x) => x.code === "Sa")!, bu = p.stops.find((x) => x.code === "Bu")!;
+  assert.deepEqual([sa.from, sa.to], [bu.from, bu.to]);
+});
+t("sorting: by key ascending, unknown last, ties keep list order", () => {
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id).join("");
+  const few = TRAILS.filter((t) => "ABCD".includes(t.id));
+  const k: Record<string, number | null> = { A: 3, B: 1, C: null, D: 1 };
+  assert.equal(ids(sortTrails(few, "cost", (id) => k[id], () => 0)), "BDAC");
+  assert.equal(ids(sortTrails(few, "default", () => 0, () => 0)), "ABCD");
+  assert.equal(pollenWeight({ 0: 10, 0.5: 4, 1: 2, 1.5: 1, 2: 1 }), 3 + 2 + 2 + 1);
 });
 console.log(`weather-places: ${n} passed`);
