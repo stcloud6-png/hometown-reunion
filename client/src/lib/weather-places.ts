@@ -46,6 +46,7 @@ export const MONTH_WINDOWS: Record<string, [string, string][]> = {
   Ta: [["08-03", "08-31"]],
   Ri: [["09-01", "09-30"]],
   Gd: [["10-01", "10-30"]],
+  Ca: [["02-01", "05-01"]], // Q (owner, 2026-12-06)
   Po1: [["01-01", "12-31"]],
   Bu: [["03-15", "06-19"], ["08-25", "11-07"]], // 15 Mar – 7 Nov, none 20 Jun – 24 Aug (11-22)
   Qu: [["01-01", "12-31"]],
@@ -149,6 +150,7 @@ export const DEMO_PLACES: WeatherPlace[] = [
   ["B", 1, ["spring"]], ["E", 1, ["spring"]],
   ["I", 2, ["summer"]], ["Al", 2, ["fall"]], ["Se", 2, ["spring"]], ["Po1", 2, ["spring"]], ["Po2", 2, ["summer", "fall"]], ["Ma", 2, ["spring"]],
   ["Sc", 2, ["summer"]], ["En", 2, ["summer"]], ["Ta", 2, ["summer"]], ["Ri", 2, ["fall"]], ["Gd", 2, ["fall"]],
+  ["Ca", 2, ["spring"]],
   ["O", 3, ["spring", "fall"]], ["N1", 3, ["summer"]], ["N2", 3, ["fall"]],
   ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]],
 ].map(([code, g, seasons], i) => ({
@@ -169,7 +171,11 @@ export const DEMO_PLACES: WeatherPlace[] = [
 /* ------------------------------------------------------------------------ */
 
 export type TrailStopCode = string; // a location code, or "Orlando" / "Panama"
-export interface TrailStop { code: TrailStopCode; from: string; to: string } // 2027 "MM-DD"
+export interface TrailStop {
+  code: TrailStopCode; from: string; to: string; // 2027 "MM-DD"
+  /** Shown on the chart and in the list, but no travel or lodging cost (owner, 2026-12-06). */
+  displayOnly?: boolean;
+}
 export interface Trail { id: string; label: string; group: "fav" | "more"; stops: TrailStop[] }
 
 export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
@@ -322,61 +328,59 @@ export const TRAILS: Trail[] = [
       { code: "Orlando", from: "11-01", to: "12-31" },
     ],
   },
-  // N (owner, 2026-12-05): like K, with a longer Orlando start, shorter island/Iberia stops,
-  // I earlier and shorter, two UK months, then three one-month stops (exactly 90 Schengen days).
+  // N (owner, 2026-12-06, overhaul): based on the new Q. B and Ma side by side 5 Feb – 5 Apr
+  // (only Ma is costed), Bu, Orlando, O, Ta, Gd, Po2, N2, Orlando. Schengen: Ma 60 days; Ta–Po2 87.
   {
     id: "N", label: "Option N", group: "more",
     stops: [
-      { code: "Orlando", from: "01-01", to: "02-15" },
-      { code: "Ma", from: "02-15", to: "03-07" },
-      { code: "Po1", from: "03-08", to: "03-28" },
-      { code: "Po2", from: "03-29", to: "04-25" },
-      { code: "I", from: "04-26", to: "05-31" },
-      { code: "Sc", from: "06-01", to: "06-30" },
-      { code: "En", from: "07-01", to: "08-02" },
+      { code: "Orlando", from: "01-01", to: "02-05" },
+      { code: "Ma", from: "02-05", to: "04-05" },
+      { code: "B", from: "02-05", to: "04-05", displayOnly: true },
+      { code: "Bu", from: "04-05", to: "05-15" },
+      { code: "Orlando", from: "05-15", to: "06-15" },
+      { code: "O", from: "06-15", to: "08-03" },
       { code: "Ta", from: "08-03", to: "08-31" },
-      { code: "Ri", from: "09-01", to: "09-30" },
-      { code: "Gd", from: "10-01", to: "10-30" },
-      { code: "Orlando", from: "10-31", to: "12-31" },
+      { code: "Gd", from: "08-31", to: "09-29" },
+      { code: "Po2", from: "09-29", to: "10-28" },
+      { code: "N2", from: "10-28", to: "11-14" },
+      { code: "Orlando", from: "11-14", to: "12-31" },
     ],
   },
-  // P (owner, 2026-12-05, "N #2"): N reworked for pollen — leave Orlando by 6 Feb, B until the
-  // Schengen block, Po2 early March then Po1, Ma through the spring peak (Mar 3 – May 31 = exactly
-  // 90 Schengen days), I in June, Sc and En to 2 Aug, then N's Ta, Ri, Gd. Letter O is skipped
-  // because O is a location code.
+  // P (owner, 2026-12-06): Orlando to 6 Feb, B, Po1 3 Mar – 1 Apr, Ma 1 Apr – 1 May, Po2 1–31 May
+  // (Schengen 3 Mar – 31 May = exactly 90 days), I in June, Sc July, En to 29 Aug, then Ta, Ri, Gd
+  // from 30 Aug (the first day the rolling 90/180 rule allows after 31 May), Orlando from 31 Oct.
+  // Letter O is skipped because O is a location code.
   {
     id: "P", label: "Option P", group: "more",
     stops: [
       { code: "Orlando", from: "01-01", to: "02-06" },
       { code: "B", from: "02-06", to: "03-02" },
-      { code: "Po2", from: "03-03", to: "03-21" },
-      { code: "Po1", from: "03-22", to: "04-11" },
-      { code: "Ma", from: "04-12", to: "05-31" },
+      { code: "Po1", from: "03-03", to: "04-01" },
+      { code: "Ma", from: "04-01", to: "05-01" },
+      { code: "Po2", from: "05-01", to: "05-31" },
       { code: "I", from: "06-01", to: "06-30" },
-      { code: "Sc", from: "07-01", to: "07-15" },
-      { code: "En", from: "07-16", to: "08-02" },
-      { code: "Ta", from: "08-03", to: "08-31" },
-      { code: "Ri", from: "09-01", to: "09-30" },
-      { code: "Gd", from: "10-01", to: "10-30" },
+      { code: "Sc", from: "07-01", to: "07-31" },
+      { code: "En", from: "08-01", to: "08-29" },
+      { code: "Ta", from: "08-30", to: "09-19" },
+      { code: "Ri", from: "09-20", to: "10-10" },
+      { code: "Gd", from: "10-11", to: "10-30" },
       { code: "Orlando", from: "10-31", to: "12-31" },
     ],
   },
-  // Q (was P until 2026-12-05): like F, with Gd, Ri, Ta (30 days each) in place of B, then Orlando,
-  // then Sa + Bu in parallel Jun–Aug in place of O/N1, then F's O, N2, Orlando.
-  // Schengen: Gd–Ta is exactly 90 days.
+  // Q (owner, 2026-12-06): Ca in place of the Baltic spring (Schengen 1 Feb – 1 May = 90 days),
+  // Orlando in May, Bu to 1 Aug, O in August, Po1 + Po2 1 Sep – 28 Oct, N2, Orlando.
   {
     id: "Q", label: "Option Q", group: "more",
     stops: [
       { code: "Orlando", from: "01-01", to: "02-01" },
-      { code: "Gd", from: "02-01", to: "03-02" },
-      { code: "Ri", from: "03-03", to: "04-01" },
-      { code: "Ta", from: "04-02", to: "05-01" },
+      { code: "Ca", from: "02-01", to: "05-01" },
       { code: "Orlando", from: "05-02", to: "05-31" },
-      { code: "Sa", from: "06-01", to: "08-31" },
-      { code: "Bu", from: "06-01", to: "08-31" },
-      { code: "O", from: "09-01", to: "10-27" },
+      { code: "Bu", from: "06-01", to: "08-01" },
+      { code: "O", from: "08-01", to: "09-01" },
+      { code: "Po1", from: "09-01", to: "10-28" },
+      { code: "Po2", from: "09-01", to: "10-28" },
       { code: "N2", from: "10-28", to: "11-14" },
-      { code: "Orlando", from: "11-15", to: "12-31" },
+      { code: "Orlando", from: "11-14", to: "12-31" },
     ],
   },
 ];
@@ -451,7 +455,7 @@ export interface TrailCost {
   missing: string[];
 }
 
-export function trailCost(trail: Trail, rows: CostRow[]): TrailCost {
+function trailCostCounted(trail: Trail, rows: CostRow[]): TrailCost {
   const rent = new Map<string, number>();
   const fares = new Map<string, number>();
   for (const r of rows) {
@@ -652,4 +656,13 @@ export function sortTrails(
     .map((t, i) => ({ t, i, k: key(t.id) }))
     .sort((a, b) => (a.k ?? Infinity) - (b.k ?? Infinity) || a.i - b.i)
     .map((x) => x.t);
+}
+
+/** Cost of a trail. Display-only stops are left out (no fare in or out, no lodging) and get $0 rows. */
+export function trailCost(trail: Trail, rows: CostRow[]): TrailCost {
+  const keep = trail.stops.map((s, i) => (s.displayOnly ? -1 : i)).filter((i) => i >= 0);
+  const c = trailCostCounted({ ...trail, stops: keep.map((i) => trail.stops[i]) }, rows);
+  const stops = trail.stops.map(() => ({ lodging: 0, travelIn: 0 as number | null }));
+  keep.forEach((orig, k) => { stops[orig] = c.stops[k]; });
+  return { ...c, stops };
 }
