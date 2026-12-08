@@ -29,6 +29,14 @@
       "destination": "/orlando-2027/index.html"
     },
     {
+      "source": "/poll",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/polls",
+      "destination": "/index.html"
+    },
+    {
       "source": "/yearbook",
       "destination": "/index.html"
     },

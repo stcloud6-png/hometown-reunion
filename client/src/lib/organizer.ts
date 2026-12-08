@@ -108,6 +108,17 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "rejected") return `turned down the new name ${who}`;
       if (c.new?.startsWith("approved: ")) return `approved the new name ${who} (yearbook: ${c.new.slice(10)})`;
       return `approved the new name ${who}`;
+    case "poll": {
+      const t = c.name ? `the poll "${c.name}"` : "a poll";
+      if (c.new === "pending") return `sent ${t} for approval`;
+      if (c.new === "live") return `posted ${t}`;
+      if (c.new === "declined") return `sent ${t} back with a note`;
+      if (c.new === "closed") return `closed ${t}`;
+      if (c.new === "deleted") return `deleted ${t}`;
+      return `started ${t}`;
+    }
+    case "event_detail":
+      return `set the ${c.name ?? "event"} location to ${c.new ?? ""}`;
     default:
       return `changed ${who}`;
   }

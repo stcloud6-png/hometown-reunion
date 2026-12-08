@@ -43,7 +43,7 @@ async function resolveAuthRedirect() {
 
 // Friendly direct links: bhs87.com/yearbook, /dashboard, /availability, ?tab=…,
 // #tab=…, #?tab=…, #/tab=… all become the canonical #/?tab=… hash route.
-const SHORT_TABS: Record<string, string> = { "missing-photos": "missing-photos", yearbook: "yearbook", dashboard: "dashboard", availability: "entry", entry: "entry" };
+const SHORT_TABS: Record<string, string> = { "missing-photos": "missing-photos", yearbook: "yearbook", dashboard: "dashboard", availability: "entry", entry: "entry", poll: "poll", polls: "poll" };
 function normalizeDirectLink() {
   const { pathname, search, hash } = window.location;
   if (hash.includes("access_token=") || hash.includes("token_hash=")) return; // auth redirects handled separately
@@ -57,7 +57,9 @@ function normalizeDirectLink() {
   const hashMatch = hash.match(/^#\/?\??tab=([a-z-]+)/i);
   const tab = pathTab ?? (searchTab && SHORT_TABS[searchTab.toLowerCase()]) ?? (hashMatch && SHORT_TABS[hashMatch[1].toLowerCase()]);
   if (!tab) return;
-  window.history.replaceState(null, "", `/#/?tab=${tab}`);
+  // keep a poll's code: bhs87.com/poll?p=abc123 -> #/?tab=poll&p=abc123
+  const code = tab === "poll" ? (new URLSearchParams(search).get("p") ?? new URLSearchParams(hash.split("?")[1] ?? "").get("p")) : null;
+  window.history.replaceState(null, "", `/#/?tab=${tab}${code && /^[a-z0-9]{4,12}$/i.test(code) ? `&p=${code.toLowerCase()}` : ""}`);
 }
 
 async function boot() {
