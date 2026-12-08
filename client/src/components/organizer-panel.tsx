@@ -9,6 +9,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { supabaseRpc } from "@/lib/reunion";
 import { OrgDirectoryTab } from "@/components/directory";
+import { OrgPollsTab } from "@/components/polls";
+import { FeedbackForm, MyPromptsTab } from "@/components/organizer-prompts";
 import { EVENT_KEYS, fetchEventDetails, setEventDetail, type EventDetails, type EventKey } from "@/lib/event-details";
 import {
   REUNIONS, describeChange, historyToChange,
@@ -365,7 +367,11 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
  * The Organizers window: Classmates (attendance, RIP, Honorary), New names, History, and T-shirts
  * for the reunion shirt manager(s). Each tab shows only for those allowed to use it.
  */
-export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken, stub }: { org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null; stub?: boolean }) {
+export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken, stub, pollStart, onPollStartUsed, onPromptAction }: {
+  org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null; stub?: boolean;
+  pollStart?: "paste" | "new" | null; onPollStartUsed?: () => void; onPromptAction?: (kind: string) => void;
+}) {
+  const popts = { stub: !!stub, accessToken: accessToken ?? null };
   const p = org.status.powers;
   const isOrg = org.status.is_organizer;
   const shirtReunions = tshirts?.reunions ?? [];
@@ -386,6 +392,8 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
               {isOrg && p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
               {isOrg && <TabsTrigger value="directory" data-testid="tab-organizer-directory">Directory</TabsTrigger>}
               {isOrg && <TabsTrigger value="july-details" data-testid="tab-organizer-july-details">July details</TabsTrigger>}
+              {isOrg && <TabsTrigger value="polls" data-testid="tab-organizer-polls">Polls</TabsTrigger>}
+              {isOrg && <TabsTrigger value="prompts" data-testid="tab-organizer-prompts">My prompts</TabsTrigger>}
               {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
               {shirtReunions.map((r) => (
                 <TabsTrigger key={r.code} value={`tshirts-${r.code}`} data-testid={`tab-tshirts-${r.code}`}>
@@ -398,6 +406,8 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
             {isOrg && p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
             {isOrg && <TabsContent value="directory"><OrgDirectoryTabWrap accessToken={accessToken ?? null} stub={!!stub} /></TabsContent>}
             {isOrg && <TabsContent value="july-details"><JulyDetailsTab accessToken={accessToken ?? null} /></TabsContent>}
+            {isOrg && <TabsContent value="polls"><OrgPollsTab opts={popts} start={pollStart} onStartUsed={onPollStartUsed} /></TabsContent>}
+            {isOrg && <TabsContent value="prompts"><MyPromptsTab opts={popts} onAction={onPromptAction} /></TabsContent>}
             {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
             {tshirts && shirtReunions.map((r) => (
               <TabsContent key={r.code} value={`tshirts-${r.code}`} className="min-w-0"><TshirtOrders api={tshirts} reunion={r.code} label={r.label} /></TabsContent>
@@ -413,7 +423,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
  * One-time questions for an organizer, asked at sign-in (e.g. the treasurer: how to track July T-shirts).
  * Questions and answers live in the database (`org_my_questions` / `org_answer_question`).
  */
-type OrgQuestion = { key: string; intro?: string | null; question: string; options: string[]; actions?: { kind: string; label: string }[]; input_label?: string | null };
+type OrgQuestion = { key: string; intro?: string | null; question: string; options: string[]; actions?: { kind: string; label: string }[]; input_label?: string | null; form?: "feedback" | null };
 export function OrganizerQuestions({ accessToken, enabled, onAction, onActive }: { accessToken: string | null; enabled: boolean; onAction?: (kind: string) => void; onActive?: (showing: boolean) => void }) {
   const { toast } = useToast();
   const [qs, setQs] = useState<OrgQuestion[]>([]);
@@ -459,7 +469,9 @@ export function OrganizerQuestions({ accessToken, enabled, onAction, onActive }:
           </div>
         )}
         {q.intro && <p className="text-sm font-medium">{q.question}</p>}
-        {isInput ? (
+        {q.form === "feedback" ? (
+          <FeedbackForm opts={{ stub: false, accessToken }} promptKey={q.key} onLater={later} onDone={() => { setQs((x) => x.slice(1)); setPick(""); setNote(""); }} />
+        ) : isInput ? (
           <div className="space-y-1">
             <label className="text-xs font-medium text-muted-foreground" htmlFor="orgq-input">{q.input_label}</label>
             <Input id="orgq-input" value={note} onChange={(e) => setNote(e.target.value)} className="text-sm" maxLength={160} data-testid="input-organizer-question" />
@@ -476,10 +488,13 @@ export function OrganizerQuestions({ accessToken, enabled, onAction, onActive }:
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Anything to add? (optional)" className="text-sm" maxLength={500} />
         </div>
         )}
+        {q.form !== "feedback" && (
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={later}>{isInput ? "Not yet, ask me later" : "Ask me later"}</Button>
           <Button disabled={(isInput ? note.trim().length < 2 : !pick) || busy} onClick={() => void save()} data-testid="button-organizer-question-save">Save answer</Button>
         </div>
+        )}
+        <p className="text-[11px] text-muted-foreground" data-testid="organizer-question-hint">Skipping is fine: this question and your answer stay in Organizers &rarr; My prompts, where you can act on it or change it any time.</p>
       </DialogContent>
     </Dialog>
   );

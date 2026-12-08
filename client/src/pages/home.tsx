@@ -25,6 +25,8 @@ import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
+import { PollApprovalNotice, PollHomeCard, PollsDialog } from "@/components/polls";
+import { fetchPolls, type Poll } from "@/lib/polls";
 import { fetchJulPlan, isJulSlot, needsPayReminder, dinnerTotal, treasurerName, type JulPlan, type JulSlot } from "@/lib/july-plan";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
@@ -33,10 +35,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" ? value : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -45,7 +47,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -56,6 +58,12 @@ function missingPhotosLinkFromUrl(): boolean {
 function julySlotFromUrl(): JulSlot | null {
   const v = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("slot");
   return isJulSlot(v) ? v : null;
+}
+
+// bhs87.com/poll?p=CODE (or #/?tab=poll&p=CODE) opens that class poll.
+function pollCodeFromUrl(): string | null {
+  const v = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("p");
+  return v && /^[a-z0-9]{4,12}$/i.test(v) ? v.toLowerCase() : null;
 }
 
 function initialYearbookOpenFromUrl(): boolean {
@@ -96,17 +104,36 @@ export default function Home() {
   const [myInfoOpen, setMyInfoOpen] = useState(false);
   const [myInfoPrompt, setMyInfoPrompt] = useState(false);
   const [orgQuestionShowing, setOrgQuestionShowing] = useState(false);
+  // Class polls (2026-12-08): header button + home card for signed-in classmates; organizers draft, approvers (database list) post.
+  const [pollsOpen, setPollsOpen] = useState(() => tabParamFromUrl() === "poll");
+  const [pollCode, setPollCode] = useState<string | null>(pollCodeFromUrl);
+  const [polls, setPolls] = useState<Poll[]>([]);
+  const [pollStart, setPollStart] = useState<"paste" | "new" | null>(null);
   const [dirPromptDue, setDirPromptDue] = useState(false);
   const [dirEntries, setDirEntries] = useState<Map<string, DirEntry>>(new Map());
   const [dirLinks, setDirLinks] = useState<YearbookLink[]>([]);
   const [contactEntry, setContactEntry] = useState<DirEntry | null>(null);
   const dirOpts = { stub: STUB, accessToken: data.accessToken };
   useEffect(() => {
+    if (!canSeePaidList) { setPolls([]); return; }
+    fetchPolls(dirOpts).then(setPolls).catch(() => setPolls([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSeePaidList, data.accessToken, pollsOpen, organizerOpen]);
+  // Sign-in prompts and "My prompts" buttons: open the right place (reopening the Organizers window on the right tab).
+  const promptAction = (kind: string) => {
+    if (kind === "missing-photos") { window.location.href = "/missing-photos"; return; }
+    if (kind === "poll-paste" || kind === "poll-new") { setPollStart(kind === "poll-paste" ? "paste" : "new"); setOrganizerTab("polls"); }
+    else if (kind === "classmates") setOrganizerTab("classmates");
+    else return;
+    setOrganizerOpen(false);
+    window.setTimeout(() => setOrganizerOpen(true), 60);
+  };
+  useEffect(() => {
     if (!canSeePaidList) { setDirPromptDue(false); return; }
     fetchDirMe(dirOpts).then((m) => setDirPromptDue(m.prompt_due)).catch(() => setDirPromptDue(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSeePaidList, data.accessToken]);
-  const otherPopupOpen = organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || orgQuestionShowing
+  const otherPopupOpen = organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
     || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
   useEffect(() => {
     if (!dirPromptDue || otherPopupOpen || myInfoOpen) return;
@@ -197,6 +224,12 @@ export default function Home() {
             </Button>
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDirectoryOpen(true)} data-testid="nav-directory">Directory</Button>
+            )}
+            {canSeePaidList && polls.length > 0 && (
+              <Button variant="outline" size="sm" className="relative gap-1.5" onClick={() => { setPollCode(null); setPollsOpen(true); }} data-testid="nav-polls">
+                Polls
+                {polls.some((p) => p.status === "live" && !p.answered) && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500" aria-label="New poll" />}
+              </Button>
             )}
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPaidListOpen(true)} data-testid="nav-paid-list">
@@ -325,6 +358,7 @@ export default function Home() {
                   <span className="block text-xs text-muted-foreground">July 14&ndash;18, 2027 &middot; Panama Canal Society reunion &middot; See the schedule &rarr;</span>
                 </span>
               </a>
+              {canSeePaidList && <PollHomeCard polls={polls} onOpen={(c) => { setPollCode(c); setPollsOpen(true); }} />}
             </div>
             {data.tickets.length > 0 && (
               <aside className="hidden lg:relative lg:block" data-testid="aside-ticket-watch">
@@ -489,13 +523,15 @@ export default function Home() {
         accessToken={data.accessToken}
         // wait until the welcome, "since your last visit" and attendance notices are closed
         enabled={!STUB && org.status.is_organizer && !org.status.welcome_due && !(org.status.unseen?.length) && !org.reminder.due && !organizerOpen && !julyOpen && !yearbookOpen}
-        onAction={(kind) => {
-          if (kind === "missing-photos") window.location.href = "/missing-photos";
-          else if (kind === "classmates") { setOrganizerTab("classmates"); setOrganizerOpen(true); }
-        }}
+        onAction={promptAction}
       />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
-      <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} initialTab={organizerTab} open={organizerOpen} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
+      <PollsDialog open={pollsOpen} onOpenChange={setPollsOpen} opts={dirOpts} canView={canSeePaidList} focusCode={pollCode} onLoaded={setPolls}
+        onSignIn={() => { setPollsOpen(false); goSignIn(); }} />
+      <PollApprovalNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen}
+        onReview={() => { setOrganizerTab("polls"); setOrganizerOpen(true); }} />
+      <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} initialTab={organizerTab} open={organizerOpen}
+        pollStart={pollStart} onPollStartUsed={() => setPollStart(null)} onPromptAction={promptAction} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
         contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />
     </div>
