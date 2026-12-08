@@ -186,11 +186,11 @@ export function PollHomeCard({ polls, onOpen }: { polls: Poll[]; onOpen: (code: 
 const blankQ = (): DraftQuestion => ({ prompt: "", kind: "single", options: ["", ""] });
 const toDraft = (p: Poll): PollDraft => ({ title: p.title, intro: p.intro ?? "", questions: p.questions.map((q) => ({ prompt: q.prompt, kind: q.kind, options: q.options })) });
 // End of the chosen day, Eastern time.
-const closesFromDate = (d: string) => (d ? new Date(`${d}T23:59:00-05:00`).toISOString() : null);
+export const closesFromDate = (d: string) => (d ? new Date(`${d}T23:59:00-05:00`).toISOString() : null);
 const dateFromCloses = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - 5 * 3600e3).toISOString().slice(0, 10) : "");
 
 export function PollBuilder({ opts, start, poll, isApprover, onDone, onCancel }: {
-  opts: Opts; start: "paste" | "new" | "edit"; poll?: Poll | null; isApprover: boolean; onDone: (msg: string) => void; onCancel: () => void;
+  opts: Opts; start: "paste" | "new" | "edit"; poll?: Poll | null; isApprover: boolean; onDone: (msg: string, saved?: Poll, posted?: boolean) => void; onCancel: () => void;
 }) {
   const { toast } = useToast();
   const [step, setStep] = useState<"paste" | "edit">(start === "paste" ? "paste" : "edit");
@@ -215,7 +215,7 @@ export function PollBuilder({ opts, start, poll, isApprover, onDone, onCancel }:
     try {
       const saved = await savePoll(opts, poll?.id ?? null, draft, closesFromDate(closes), show, raw || null, mode === "submit");
       if (mode === "post") await releasePoll(opts, saved.id);
-      onDone(mode === "post" ? "Posted! Classmates can vote now. Copy the message below to send it out." : mode === "submit" ? "Sent for approval. The approvers will see it when they next sign in." : "Draft saved.");
+      onDone(mode === "post" ? "Posted! Classmates can vote now. Copy the message below to send it out." : mode === "submit" ? "Sent for approval. The approvers will see it when they next sign in." : "Draft saved.", saved, mode === "post");
     } catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
     finally { setBusy(false); }
   };
@@ -272,7 +272,7 @@ export function PollBuilder({ opts, start, poll, isApprover, onDone, onCancel }:
   );
 }
 
-function ShareBox({ poll }: { poll: Poll }) {
+export function ShareBox({ poll }: { poll: Pick<Poll, "title" | "intro" | "code" | "closes_at" | "questions"> }) {
   const { toast } = useToast();
   const mail = pollEmail(poll);
   const copy = async (text: string, what: string) => toast({ title: (await copyText(text)) ? `${what} copied. Paste it into your email or chat.` : "Couldn't copy; select the text and copy it instead." });

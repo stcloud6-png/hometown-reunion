@@ -11,6 +11,8 @@ import { supabaseRpc } from "@/lib/reunion";
 import { OrgDirectoryTab } from "@/components/directory";
 import { OrgPollsTab } from "@/components/polls";
 import { FeedbackForm, MyPromptsTab } from "@/components/organizer-prompts";
+import { PollWalkthrough, walkthroughKeys } from "@/components/poll-walkthrough";
+import type { OrgPrompt } from "@/lib/organizer-prompts";
 import { EVENT_KEYS, fetchEventDetails, setEventDetail, type EventDetails, type EventKey } from "@/lib/event-details";
 import {
   REUNIONS, describeChange, historyToChange,
@@ -441,6 +443,13 @@ export function OrganizerQuestions({ accessToken, enabled, onAction, onActive }:
   // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => { onActive?.(showing); }, [showing, onActive]);
   if (!q) return null;
+  // Treasurer's guided flow (owner 2026-12-08): poll first, then the photos question, then "anything more?".
+  const wt = walkthroughKeys(qs.filter((x) => !skipped.includes(x.key)) as OrgPrompt[]);
+  if (wt.poll) {
+    const keys = [wt.poll, wt.photos, wt.ideas].filter(Boolean).map((x) => x!.key);
+    return <PollWalkthrough opts={{ stub: false, accessToken }} poll={wt.poll} photos={wt.photos} ideas={wt.ideas}
+      onAction={onAction} onFinish={() => setSkipped((x) => [...x, ...keys])} />;
+  }
   const later = () => { setSkipped((x) => [...x, q.key]); setPick(""); setNote(""); };
   const isInput = !!q.input_label;
   const save = async () => {

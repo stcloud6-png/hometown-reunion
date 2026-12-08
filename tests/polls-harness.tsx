@@ -1,14 +1,19 @@
-// Stub-only harness for Class polls + My prompts (no database). ?view=classmate|signedout|org|paste|builder|prompts|feedback
+// Stub-only harness for Class polls + My prompts (no database). ?view=classmate|signedout|org|paste|builder|prompts|feedback|walk
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { PollsDialog, OrgPollsTab, PollBuilder } from "@/components/polls";
 import { MyPromptsTab, FeedbackForm } from "@/components/organizer-prompts";
+import { PollWalkthrough } from "@/components/poll-walkthrough";
 import { Toaster } from "@/components/ui/toaster";
 const view = new URLSearchParams(window.location.search).get("view") ?? "classmate";
 const opts = { stub: true, accessToken: null };
 function App() {
   const [open, setOpen] = useState(true);
   if (view === "classmate" || view === "signedout") return <PollsDialog open={open} onOpenChange={setOpen} opts={opts} canView={view === "classmate"} focusCode="demo01" onSignIn={() => {}} />;
+  if (view === "walk") return <PollWalkthrough opts={opts} onFinish={() => { document.body.dataset.finished = "1"; }}
+    poll={{ key: "poll-offer", intro: "New: you can now post a class poll or survey on bhs87.com.", question: "Do you already have a survey or poll you'd like to post?", options: ["No poll for now, don't ask me again"] }}
+    photos={{ key: "review-missing-photos", question: "Do you have any recent photos of classmates to replace the old ones on the Missing photos page?", options: ["Yes, I have some", "Not right now"], actions: [{ kind: "missing-photos", label: "Open Missing photos" }] }}
+    ideas={{ key: "wishlist", form: "feedback", intro: "We'd like bhs87.com to work for you.", question: "Is there anything more you'd like to see on the site, or a feature you'd like built? And is there anything else that would help you?", options: ["Nothing right now"] }} />;
   const box = (el: JSX.Element) => <div className="mx-auto max-w-2xl p-4">{el}</div>;
   if (view === "org") return box(<OrgPollsTab opts={opts} />);
   if (view === "paste") return box(<OrgPollsTab opts={opts} start="paste" />);
