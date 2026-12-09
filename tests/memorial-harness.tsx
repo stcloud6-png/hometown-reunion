@@ -15,7 +15,7 @@ const missing = async () => [
 function App() {
   const [open, setOpen] = useState(true);
   if (view === "missing") return <MissingPhotosDialog open={open} onOpenChange={setOpen} fetchPhotos={missing} showWatermarks showRip />;
-  if (view === "yearbook") return <YearbookViewer open={open} onOpenChange={setOpen} fetchOverlays={async () => []} fetchMissingPhotos={missing} memorialOpts={opts} />;
+  if (view === "yearbook") return <YearbookViewer open={open} onOpenChange={setOpen} fetchOverlays={async () => [{ page: 14, box: [69.29, 10.41, 19.59, 21.45], watermark: null, honor: true, categories: [] }] as any} fetchMissingPhotos={missing} memorialOpts={opts} />;
   return <MemorialDialog open={open} onOpenChange={setOpen} opts={opts} />;
 }
 createRoot(document.getElementById("root")!).render(<><App /><Toaster /></>);

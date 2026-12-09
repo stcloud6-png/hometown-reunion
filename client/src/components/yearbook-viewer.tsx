@@ -299,6 +299,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const [memorialOpen, setMemorialOpen] = useState(initialMemorialOpen);
   useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
   const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(90);
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const contactsByPage = useMemo(() => {
     const m = new Map<number, { box: [number, number, number, number]; roster_id: string }[]>();
     for (const c of contacts ?? []) m.set(c.page, [...(m.get(c.page) ?? []), c]);
@@ -474,17 +475,30 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
                 RIP
               </button>
             )}
-            {fetchMissingPhotos && (
-              <button type="button" onClick={() => setMissingOpen(true)} className="yb-chip" title="Classmates with no senior portrait"
-                data-testid="button-yearbook-missing-photos">
-                <Users className="h-3 w-3" /> Missing
-              </button>
-            )}
-            {memorialOpts && (
-              <button type="button" onClick={() => setMemorialOpen(true)} className="yb-chip" title="In Memory of: classmates we've lost"
-                data-testid="button-yearbook-memorial">
-                In Memory
-              </button>
+            {/* One People button (owner, 2026-12-09): hover or tap for Missing photos / In Memory of. */}
+            {(fetchMissingPhotos || memorialOpts) && (
+              <Popover open={peopleOpen} onOpenChange={setPeopleOpen}>
+                <PopoverTrigger asChild>
+                  <button type="button" className={cn("yb-chip", peopleOpen && "yb-chip-on")} title="Missing photos · In Memory of" aria-label="Missing photos and In Memory of"
+                    onMouseEnter={() => setPeopleOpen(true)} data-testid="button-yearbook-people">
+                    <Users className="h-3.5 w-3.5" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="start" sideOffset={4} className="w-44 p-1" onMouseLeave={() => setPeopleOpen(false)} data-testid="menu-yearbook-people">
+                  {fetchMissingPhotos && (
+                    <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
+                      onClick={() => { setPeopleOpen(false); setControlsOpen(false); setMissingOpen(true); }} data-testid="button-yearbook-missing-photos">
+                      <Users className="h-3.5 w-3.5" /> Missing photos
+                    </button>
+                  )}
+                  {memorialOpts && (
+                    <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
+                      onClick={() => { setPeopleOpen(false); setControlsOpen(false); setMemorialOpen(true); }} data-testid="button-yearbook-memorial">
+                      <span className="w-3.5 text-center">&#10013;</span> In Memory of
+                    </button>
+                  )}
+                </PopoverContent>
+              </Popover>
             )}
             <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
             {legend.map((c) => {
@@ -590,10 +604,23 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         </div>
 
         <div
-          className={cn("yearbook-stage flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
+          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
           data-testid="yearbook-stage"
         >
           <style>{FRAME_CSS}</style>
+          {/* Large previous / next buttons at the sides (owner, 2026-12-09), in addition to the ones in the top bar. */}
+          {overlays !== null && (
+            <>
+              <button type="button" onClick={goPrev} aria-label="Previous page" data-testid="button-yearbook-prev-side"
+                className="absolute left-1 top-1/2 z-20 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
+                <ChevronLeft className="h-7 w-7 sm:h-9 sm:w-9" />
+              </button>
+              <button type="button" onClick={goNext} aria-label="Next page" data-testid="button-yearbook-next-side"
+                className="absolute right-1 top-1/2 z-20 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
+                <ChevronRight className="h-7 w-7 sm:h-9 sm:w-9" />
+              </button>
+            </>
+          )}
           {highlight && (
             <style>{`[data-ybbox="${highlight}"]{outline:4px solid #ff1744;outline-offset:3px;border-radius:3px;z-index:6;animation:yb-found 1s ease-in-out 6}
 @keyframes yb-found{0%,100%{outline-color:#ff1744}50%{outline-color:#ffd400}}`}</style>
