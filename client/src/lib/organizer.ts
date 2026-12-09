@@ -111,6 +111,7 @@ export function describeChange(c: { action: string; name: string | null; reunion
       return c.new === "on" ? `marked ${who} Honorary '87` : `removed Honorary '87 from ${who}`;
     case "new_name":
       if (c.new === "rejected") return `turned down the new name ${who}`;
+      if (c.old === "self") return `${who} signed up; the name matches the yearbook, so it was accepted automatically`;
       if (c.new?.startsWith("approved: ")) return `approved the new name ${who} (yearbook: ${c.new.slice(10)})`;
       return `approved the new name ${who}`;
     case "poll": {
@@ -122,6 +123,9 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "deleted") return `deleted ${t}`;
       return `started ${t}`;
     }
+    case "memorial":
+      if (c.new?.startsWith("photo")) return `${c.new === "photo added" ? "added a memorial photo for" : c.new === "photo approved" ? "approved the memorial photo for" : c.new === "photo turned down" ? "turned down the memorial photo for" : c.new === "photo removed" ? "removed the memorial photo for" : "added a memorial photo (waiting for approval) for"} ${who}`;
+      return `set ${who}'s In Memory year to ${c.new ?? "unknown"}`;
     case "event_lead": {
       // name = the lead; new = event id when someone became lead; old = previous lead.
       const ev = activityLabel(c.new ?? "") || "an event";

@@ -36,10 +36,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" ? value : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -68,7 +68,7 @@ function pollCodeFromUrl(): string | null {
 }
 
 function initialYearbookOpenFromUrl(): boolean {
-  return tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "missing-photos";
+  return tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "in-memory";
 }
 
 export default function Home() {
@@ -81,6 +81,8 @@ export default function Home() {
   const [myIdentity, setMyIdentity] = useState<MyIdentity | null>(() => readMyIdentity());
   const [yearbookOpen, setYearbookOpen] = useState(initialYearbookOpenFromUrl);
   const [missingPhotosLink] = useState(missingPhotosLinkFromUrl);
+  // In Memory page: bhs87.com/#/?tab=in-memory, or the organizers' sign-in prompt button.
+  const [memorialLink, setMemorialLink] = useState(() => tabParamFromUrl() === "in-memory");
   const org = useOrganizer({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
   const tshirts = useTshirts({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
   const [organizerOpen, setOrganizerOpen] = useState(false);
@@ -127,6 +129,7 @@ export default function Home() {
   // Sign-in prompts and "My prompts" buttons: open the right place (reopening the Organizers window on the right tab).
   const promptAction = (kind: string) => {
     if (kind === "missing-photos") { window.location.href = "/missing-photos"; return; }
+    if (kind === "memorial") { setOrganizerOpen(false); setMemorialLink(false); window.setTimeout(() => { setMemorialLink(true); setYearbookOpen(true); }, 60); return; }
     if (kind === "poll-paste" || kind === "poll-new") { setPollStart(kind === "poll-paste" ? "paste" : "new"); setOrganizerTab("polls"); }
     else if (kind === "classmates") setOrganizerTab("classmates");
     else return;
@@ -547,6 +550,7 @@ export default function Home() {
       <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
         pollStart={pollStart} onPollStartUsed={() => setPollStart(null)} onPromptAction={promptAction} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
+        memorialOpts={dirOpts} initialMemorialOpen={memorialLink}
         contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />
     </div>
   );

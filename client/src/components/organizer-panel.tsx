@@ -30,10 +30,10 @@ function ChangeList({ items, testid }: { items: OrganizerChange[]; testid: strin
     <ul className="max-h-72 divide-y overflow-y-auto text-sm" data-testid={testid}>
       {items.map((c) => (
         <li key={c.id} className="py-1.5">
-          {c.action === "event_lead" && c.new && !c.old ? (
+          {(c.action === "event_lead" && c.new && !c.old) || (c.action === "new_name" && c.old === "self") ? (
             <>{describeChange(c)}{c.by && c.by !== c.name ? <span className="text-muted-foreground"> (set by {c.by})</span> : null}</>
           ) : (
-            <><span className="font-medium">{c.by ?? "An organizer"}</span> {describeChange(c)}</>
+            <><span className="font-medium">{c.by ?? (c.action === "memorial" ? "The site owner" : "An organizer")}</span> {describeChange(c)}</>
           )}
           <span className="block text-xs text-muted-foreground">{when(c.at)} ET</span>
         </li>

@@ -1,0 +1,21 @@
+// Stub-only harness: In Memory page, Missing photos window (RIP button), yearbook (90% zoom, page 33 links). ?view=memorial|missing|yearbook
+import { createRoot } from "react-dom/client";
+import { useState } from "react";
+import { MemorialDialog } from "@/components/memorial";
+import { MissingPhotosDialog } from "@/components/missing-photos";
+import YearbookViewer from "@/components/yearbook-viewer";
+import { Toaster } from "@/components/ui/toaster";
+const view = new URLSearchParams(window.location.search).get("view") ?? "memorial";
+const opts = { stub: true, accessToken: null };
+const missing = async () => [
+  { id: "a", display_name: "Demo Missing A", url: null, watermark: "2026", titles: [] },
+  { id: "b", display_name: "Demo Missing (RIP)", url: null, watermark: null, titles: [], rip: true },
+  { id: "c", display_name: "Demo Honorary", url: null, watermark: "2026", titles: [], honorary: true },
+];
+function App() {
+  const [open, setOpen] = useState(true);
+  if (view === "missing") return <MissingPhotosDialog open={open} onOpenChange={setOpen} fetchPhotos={missing} showWatermarks showRip />;
+  if (view === "yearbook") return <YearbookViewer open={open} onOpenChange={setOpen} fetchOverlays={async () => []} fetchMissingPhotos={missing} memorialOpts={opts} />;
+  return <MemorialDialog open={open} onOpenChange={setOpen} opts={opts} />;
+}
+createRoot(document.getElementById("root")!).render(<><App /><Toaster /></>);
