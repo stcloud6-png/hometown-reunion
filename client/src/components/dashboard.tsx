@@ -485,7 +485,8 @@ export default function Dashboard({
         subcopy="Everyone who has responded so far."
         testId="section-who-is-in-town"
       >
-        {!signedIn ? (
+        {/* Signed-in classmates, or anyone who has entered the Maintenance PIN (owner, 2026-12-09). */}
+        {!signedIn && !unlocked ? (
           <SignInToSee onSignIn={onSignIn} testId="signin-to-see-who-is-in-town" />
         ) : (
         <div className="overflow-x-auto">
