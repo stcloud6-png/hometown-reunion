@@ -36,20 +36,26 @@ function WatermarkText({ value }: { value: string | null }) {
  * Yearbook pop-up: classmates who missed the senior photo shoot (or graduation), with the photo
  * they gave us. Public, approved photos only.
  */
-export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true }: {
+export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true, onRipChange }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   fetchPhotos?: () => Promise<MissingPhoto[]>;
   showWatermarks: boolean;
   /** Follows the yearbook's Titles button: purple frame + label, as on the portraits. */
   showTitles?: boolean;
-  /** Follows the yearbook's RIP button. */
+  /** Follows the yearbook's RIP button; the RIP button here switches it too (owner, 2026-12-09). */
   showRip?: boolean;
+  onRipChange?: (on: boolean) => void;
 }) {
+  const [ripLocal, setRipLocal] = useState(showRip);
+  useEffect(() => setRipLocal(showRip), [showRip]);
+  const ripOn = onRipChange ? showRip : ripLocal;
+  const toggleRip = () => (onRipChange ? onRipChange(!showRip) : setRipLocal((v) => !v));
   const [photos, setPhotos] = useState<MissingPhoto[] | null>(null);
   // Honorary '87 (gray frame + label): own button on this page, off by default (owner, 2026-11-21).
   const [showHonorary, setShowHonorary] = useState(false);
   const hasHonorary = !!photos?.some((p) => p.honorary);
+  const hasRip = !!photos?.some((p) => p.rip);
   useEffect(() => {
     if (!open || !fetchPhotos) return;
     let cancelled = false;
@@ -65,15 +71,23 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
         <DialogDescription>
           Classmates who missed the senior portrait shoot or graduation, in the photos they shared with us.
         </DialogDescription>
-        {hasHonorary && (
-          <div className="flex justify-end">
-            <button type="button" aria-pressed={showHonorary} onClick={() => setShowHonorary((v) => !v)}
+        {(hasHonorary || hasRip) && (
+          <div className="flex justify-end gap-1.5">
+            {hasRip && (
+              <button type="button" aria-pressed={ripOn} onClick={toggleRip} title="In memoriam"
+                className={cn("yb-chip", ripOn && "yb-chip-on")}
+                style={ripOn ? { backgroundColor: "#3f3f46", borderColor: "#27272a", color: "#fff" } : undefined}
+                data-testid="button-missing-rip">
+                RIP
+              </button>
+            )}
+            {hasHonorary && <button type="button" aria-pressed={showHonorary} onClick={() => setShowHonorary((v) => !v)}
               title="Part of the class, but didn't graduate with it"
               className={cn("yb-chip", showHonorary && "yb-chip-on")}
               style={showHonorary ? { backgroundColor: "#8a8f98", borderColor: "#6b7078", color: "#fff" } : undefined}
               data-testid="button-missing-honorary">
               Honorary &rsquo;87
-            </button>
+            </button>}
           </div>
         )}
         {photos === null ? (
@@ -109,12 +123,12 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
                       <span className="w-full bg-[#8a8f98] px-1 py-0.5 text-center font-sans text-[11px] font-bold leading-tight text-white">Honorary &rsquo;87</span>
                     </div>
                   )}
-                  {showRip && p.rip && (
+                  {ripOn && p.rip && (
                     <div className="absolute inset-x-0 bottom-[8%] flex justify-center" data-testid="missing-photo-rip">
                       <span className="rip-text text-3xl leading-none">RIP</span>
                     </div>
                   )}
-                  {showWatermarks && p.watermark && !p.rip && (
+                  {showWatermarks && p.watermark && !(ripOn && p.rip) && (
                     <div className="absolute inset-x-0 bottom-[8%] flex justify-center" data-testid="missing-photo-watermark">
                       <WatermarkText value={p.watermark} />
                     </div>

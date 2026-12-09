@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { ChevronLeft, ChevronRight, BookOpen, Search, SlidersHorizontal, Stamp, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MissingPhotosDialog, watermarkText } from "@/components/missing-photos";
+import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
@@ -108,6 +109,10 @@ interface YearbookViewerProps {
   /** Class Directory (signed-in only): portrait boxes that have contact details, and what to do on tap. */
   contacts?: { page: number; box: [number, number, number, number]; roster_id: string }[];
   onContact?: (rosterId: string) => void;
+  /** In Memory page (2026-12-09): signed-in token for organizer edits; null for visitors. */
+  memorialOpts?: { stub: boolean; accessToken: string | null };
+  /** Open the In Memory page straight away (bhs87.com/#/?tab=in-memory, organizer sign-in prompt). */
+  initialMemorialOpen?: boolean;
 }
 
 /**
@@ -129,10 +134,14 @@ function usePhoneLayout(): boolean {
 /** The last senior portrait in the book (Lori Nickisher, viewer page 33): the Missing Photos link sits just after it. */
 const MISSING_LINK_PAGE = 33;
 const MISSING_LINK_BOX = { left: 74.8, top: 12.46 + 18.53 + 4.6, width: 17.14 };
+/** "In Memory of →" sits just below "Missing photos →" on the same page (owner, 2026-12-09). */
+const MEMORIAL_LINK_TOP = MISSING_LINK_BOX.top + 4.2;
+/** The book opens at 90% of the space so the whole page fits (owner, 2026-12-09); 100% is one tap away. */
+const ZOOMS = [80, 90, 100] as const;
 
 /** A single flip-able page — react-pageflip clones this as a forwardRef so the
  * page element itself is what gets the flip transform applied. */
-const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; onMissingPhotos?: () => void; contacts?: { box: [number, number, number, number]; roster_id: string }[]; onContact?: (rosterId: string) => void }>(({ pageNumber, overlays, onMissingPhotos, contacts, onContact }, ref) => {
+const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; onMissingPhotos?: () => void; onMemorial?: () => void; contacts?: { box: [number, number, number, number]; roster_id: string }[]; onContact?: (rosterId: string) => void }>(({ pageNumber, overlays, onMissingPhotos, onMemorial, contacts, onContact }, ref) => {
   return (
     <div className="yearbook-page flex items-center justify-center bg-[#f4ecd8]" ref={ref}>
       {/* Same aspect as the scans, so overlay boxes (in % of the page) line up. */}
@@ -262,6 +271,19 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
             Missing photos &rarr;
           </button>
         )}
+        {pageNumber === MISSING_LINK_PAGE && onMemorial && (
+          <button
+            type="button"
+            className="absolute z-10 flex items-center justify-center whitespace-nowrap rounded-sm border border-[#4b4b4b] bg-[#f1ede4]/95 px-[1.2%] py-[0.5%] font-serif text-[clamp(8px,1.6vh,13px)] font-semibold text-[#2f2f2f] shadow hover:bg-white"
+            style={{ left: `${MISSING_LINK_BOX.left}%`, top: `${MEMORIAL_LINK_TOP}%` }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onMemorial(); }}
+            data-testid="link-memorial-page"
+          >
+            In Memory of &rarr;
+          </button>
+        )}
       </div>
     </div>
   );
@@ -273,7 +295,10 @@ Page.displayName = "Page";
  * flipbook (react-pageflip) over the 163 pre-rendered page images in
  * /public/yearbook/. Opened from the Yearbook logo in the sticky header.
  */
-export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact }: YearbookViewerProps) {
+export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false }: YearbookViewerProps) {
+  const [memorialOpen, setMemorialOpen] = useState(initialMemorialOpen);
+  useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
+  const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(90);
   const contactsByPage = useMemo(() => {
     const m = new Map<number, { box: [number, number, number, number]; roster_id: string }[]>();
     for (const c of contacts ?? []) m.set(c.page, [...(m.get(c.page) ?? []), c]);
@@ -424,6 +449,10 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         data-testid="input-yearbook-jump"
       />
       <Button size="sm" className="h-7 px-2 text-xs" onClick={jumpToPage} data-testid="button-yearbook-jump">Go</Button>
+      <Button variant="outline" size="sm" className="h-7 px-2 text-xs tabular-nums" title="Book size (tap to change)"
+        onClick={() => setZoom((z) => ZOOMS[(ZOOMS.indexOf(z) + 1) % ZOOMS.length])} data-testid="button-yearbook-zoom">
+        {zoom}%
+      </Button>
     </>
   );
   const chipControls = (
@@ -448,7 +477,13 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             {fetchMissingPhotos && (
               <button type="button" onClick={() => setMissingOpen(true)} className="yb-chip" title="Classmates with no senior portrait"
                 data-testid="button-yearbook-missing-photos">
-                <Users className="h-3 w-3" /> Missing photos
+                <Users className="h-3 w-3" /> Missing
+              </button>
+            )}
+            {memorialOpts && (
+              <button type="button" onClick={() => setMemorialOpen(true)} className="yb-chip" title="In Memory of: classmates we've lost"
+                data-testid="button-yearbook-memorial">
+                In Memory
               </button>
             )}
             <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
@@ -568,10 +603,10 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           ) : (
           // Phones: the book's box is kept narrower than two pages, so the flipbook always shows
           // one page at a time (and turns one page per tap/swipe), even with the phone sideways.
-          <div className={cn("flex h-full w-full items-center justify-center", isPhone && "mx-auto")}
-            style={isPhone ? { maxWidth: "calc((100dvh - 96px) * 0.774)" } : undefined}>
+          <div className={cn("mx-auto flex items-center justify-center")} data-testid="yearbook-zoom-box"
+            style={{ height: `${zoom}%`, width: `${zoom}%`, ...(isPhone ? { maxWidth: `calc((100dvh - 96px) * 0.774 * ${zoom / 100})` } : {}) }}>
           <HTMLFlipBook
-            key={isPhone ? "yearbook-flipbook-phone" : "yearbook-flipbook"}
+            key={`${isPhone ? "yearbook-flipbook-phone" : "yearbook-flipbook"}-${zoom}`}
             ref={flipBookRef}
             width={380}
             height={491}
@@ -599,7 +634,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             onFlip={(e: any) => setCurrentPage(e.data)}
           >
             {pages.map((p) => (
-              <Page key={p} pageNumber={p} overlays={byPage.get(p)} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
+              <Page key={p} pageNumber={p} overlays={byPage.get(p)} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} onMemorial={memorialOpts ? () => setMemorialOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
             ))}
           </HTMLFlipBook>
           </div>
@@ -613,7 +648,8 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           </div>
         )}
       </DialogContent>
-      <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} showRip={showRip} />
+      <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} showRip={showRip} onRipChange={setShowRip} />
+      {memorialOpts && <MemorialDialog open={memorialOpen} onOpenChange={setMemorialOpen} opts={memorialOpts} />}
     </Dialog>
   );
 }
