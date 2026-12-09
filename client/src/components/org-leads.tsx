@@ -11,6 +11,9 @@ import {
 } from "@/lib/leads";
 
 type Opts = { stub: boolean; accessToken: string | null };
+/** Owner 2026-12-09: until after Aug 2027 the top level is set by the site owner, not on the site. */
+export const TOP_LEVEL_LOCKED_UNTIL = new Date("2027-09-01T00:00:00-04:00");
+const topLevelLocked = () => Date.now() < TOP_LEVEL_LOCKED_UNTIL.getTime();
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 function EventRow({ e, label, canManage, opts, onChanged }: { e: OverviewEvent; label: string; canManage: boolean; opts: Opts; onChanged: () => void }) {
@@ -91,9 +94,11 @@ function OrganizerRow({ o, canManage, opts, onChanged }: { o: OverviewOrganizer;
       ) : (
         <>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title, e.g. Media" maxLength={40} className="h-7 w-56 text-xs" data-testid="org-role-title" />
-          <label className="flex items-center gap-1 text-xs">
-            <input type="checkbox" checked={top} disabled={o.me} onChange={(e) => setTop(e.target.checked)} data-testid="org-role-top" /> Top level
-          </label>
+          {!topLevelLocked() && (
+            <label className="flex items-center gap-1 text-xs">
+              <input type="checkbox" checked={top} disabled={o.me} onChange={(e) => setTop(e.target.checked)} data-testid="org-role-top" /> Top level
+            </label>
+          )}
           <Button size="sm" className="h-7 text-xs" disabled={!dirty || busy} onClick={() => run(() => setOrganizer(opts, o.roster_id, title, top), `${o.name} updated`)} data-testid="org-role-save">Save</Button>
           {!o.me && !o.top_level && (
             <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" disabled={busy}
@@ -169,7 +174,7 @@ export function OrgLeadsTab({ opts, activities, search }: { opts: Opts; activiti
     <div className="min-w-0 space-y-4">
       <p className="text-xs text-muted-foreground">
         {data.can_manage
-          ? <>You&rsquo;re top level: you can assign, change or remove event leads and set organizer titles. Classmates who volunteer become lead right away; their Lead dashboard walks them through the WhatsApp group.</>
+          ? <>You&rsquo;re top level: you can assign, change or remove event leads, add or remove organizers and set their titles. Classmates who volunteer become lead right away; their Lead dashboard walks them through the WhatsApp group.{topLevelLocked() ? " Top level itself (Ralph, John and Frank) is set by the site owner until September 2027." : ""}</>
           : <>Event leads and organizer roles. Ralph, John and Frank (top level) can make changes; tell one of them if something needs fixing.</>}
       </p>
       <section className="space-y-2">
@@ -191,6 +196,7 @@ export function OrgLeadsTab({ opts, activities, search }: { opts: Opts; activiti
           {data.organizers.map((o) => <OrganizerRow key={`${o.roster_id}-${o.title}-${o.top_level}`} o={o} canManage={data.can_manage} opts={opts} onChanged={load} />)}
         </ul>
         {data.can_manage && <AddOrganizer opts={opts} search={search} onChanged={load} />}
+        {topLevelLocked() && <p className="text-[11px] text-muted-foreground" data-testid="org-top-locked">Top level is set by the site owner until September 2027. You can add standard organizers and event leads.</p>}
       </section>
     </div>
   );

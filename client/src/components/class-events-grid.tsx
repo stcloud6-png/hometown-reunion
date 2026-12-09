@@ -89,7 +89,7 @@ export function YachtGate({ value, onChange, disabled, who, zellePhone, signedIn
         <p className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm" data-testid="text-yacht-how-to-pay">
           <span className="font-semibold">How to pay:</span> Dinner ticket $50 ($40 for a plus-one); T-shirts $30.{" "}
           {zellePhone
-            ? <>Send by <span className="font-semibold">Zelle to {zellePhone}</span> with <span className="font-semibold">January</span> and your name in the memo, or text that number to get an address to mail a check. Orlando in July is a separate payment.</>
+            ? <>Send by <span className="font-semibold">Zelle to {zellePhone}</span> with <span className="font-semibold">January</span> and your name in the memo, or text that number to get an address to mail a check. Orlando in July is a separate event and payment ($40 per classmate, $30 per guest); paying one doesn&rsquo;t cover the other.</>
             : <>Sign in to see the payment details.</>}
         </p>
       </CardHeader>

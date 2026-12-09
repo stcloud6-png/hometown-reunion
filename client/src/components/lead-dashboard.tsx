@@ -178,7 +178,7 @@ function KeepStep({ ev, opts, label, onSaved, onClose }: { ev: LeadEvent; opts: 
         <li>Pin the date, time and meeting point in the group (long-press the message → Pin).</li>
         <li>Use a WhatsApp poll (📎 → Poll) to settle the day or the restaurant quickly.</li>
         <li>When plans change, update step 1 here too, so the Group dashboard stays right.</li>
-        <li>Collecting money? Agree on it in the group; class payments ($40 dinner) go to Ralph, not to event leads.</li>
+        <li>Collecting money? Agree on it in the group; class dinner payments go to Ralph, not to event leads.</li>
         {helpers && <li>Need a hand? Message {helpers} (they run the reunion).</li>}
       </ul>
       <div className="flex justify-end">

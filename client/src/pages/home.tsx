@@ -177,8 +177,8 @@ export default function Home() {
               </TooltipTrigger>
               <TooltipContent className="max-w-[240px] text-xs">
                 {data.sessionEmail
-                  ? `$30 for t-shirts and Dinner Ticket $50/$40-plus-one, Zelle ${ZELLE_PHONE}, and mailing address provided via text.`
-                  : "$30 for t-shirts and Dinner Ticket $50/$40-plus-one. Sign in to see how to pay."}
+                  ? `$30 for t-shirts and Dinner Ticket $50/$40-plus-one (January, Panama; memo "January"), Zelle ${ZELLE_PHONE}, and mailing address provided via text. Orlando in July is a separate payment ($40/$30 guest).`
+                  : "$30 for t-shirts and Dinner Ticket $50/$40-plus-one (January, Panama). Orlando in July is a separate payment ($40/$30 guest). Sign in to see how to pay."}
               </TooltipContent>
             </Tooltip>
             <div className="flex items-center gap-1.5 border-l pl-2.5" data-testid="header-partner-logos">
@@ -516,7 +516,7 @@ export default function Home() {
       {needsPayReminder(julyPlan) && !julyNagHidden && !julyOpen && (
         <div className="fixed inset-x-3 bottom-20 z-40 mx-auto max-w-md rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 shadow-lg dark:bg-amber-950/80 dark:text-amber-50" data-testid="july-pay-reminder">
           <p className="font-semibold">Orlando Class Special Night &middot; Fri, Jul 16</p>
-          <p>Don&rsquo;t forget: ${julyPlan ? dinnerTotal(julyPlan.guests) : 40} to {treasurerName(julyPlan)} ($40 per classmate, $30 per guest). Already sent it? Tap &ldquo;I&rsquo;ve paid&rdquo;.</p>
+          <p>Don&rsquo;t forget: ${julyPlan ? dinnerTotal(julyPlan.guests) : 40} to {treasurerName(julyPlan)} ($40 per classmate, $30 per guest; separate from January&rsquo;s payment, memo &ldquo;July&rdquo;). Already sent it? Tap &ldquo;I&rsquo;ve paid&rdquo;.</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" className="h-7 text-xs" onClick={() => setJulyOpen(true)} data-testid="july-reminder-open">Update my July plan</Button>
             <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setJulyNagHidden(true); try { sessionStorage.setItem("jul-pay-nag", "1"); } catch { /* ignore */ } }}>Later</Button>

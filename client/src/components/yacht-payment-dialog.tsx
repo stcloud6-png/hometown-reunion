@@ -84,7 +84,7 @@ export default function YachtPaymentDialog({ isDemo, sessionEmail, myPerson, onS
           <p className="rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-sm" data-testid="text-yacht-payment-info">
             <span className="font-semibold">$50 per person</span>, <span className="font-semibold">$40 for your plus-one</span>.
             {signedIn ? (
-              <>Send via <span className="font-semibold">Zelle to {ZELLE_PHONE}</span> with <span className="font-semibold">January</span> and your name in the memo, or text that number to request an address to mail a check. Orlando in July is a separate payment.</>
+              <>Send via <span className="font-semibold">Zelle to {ZELLE_PHONE}</span> with <span className="font-semibold">January</span> and your name in the memo, or text that number to request an address to mail a check. Orlando in July is a separate event and payment ($40 per classmate, $30 per guest); paying one doesn&rsquo;t cover the other.</>
             ) : (
               <>Sign in below to see how to pay.</>
             )}

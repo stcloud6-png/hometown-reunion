@@ -28,7 +28,7 @@ export function OrlandoPayDialog({ open, onOpenChange, stub, accessToken, canVie
         {!canView ? (
           <div className="space-y-3 py-2 text-sm" data-testid="text-orlando-pay-signin">
             <p className="font-medium">$40 per classmate &middot; $30 per guest</p>
-            <p>A separate payment from January in Panama: paying for one doesn&rsquo;t cover the other.</p>
+            <p>A separate payment from January in Panama ($50 per person, $40 for a plus-one): paying for one doesn&rsquo;t cover the other.</p>
             <p>Sign in with your class name to see how to pay.</p>
             <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={onSignIn} data-testid="button-orlando-pay-signin">
               Find my name &amp; sign in
@@ -51,7 +51,11 @@ export function OrlandoPayDialog({ open, onOpenChange, stub, accessToken, canVie
             </ul>
             <div className="rounded-md border border-amber-400 bg-amber-50 p-3 text-amber-950 dark:bg-amber-950/60 dark:text-amber-50" data-testid="orlando-pay-separate">
               <p className="font-semibold">Separate from January</p>
-              <p>Two events, two payments: paying for Panama in January doesn&rsquo;t cover Orlando in July, even where the amounts look alike.</p>
+              <p>Two events, two payments, two prices. Paying for one doesn&rsquo;t cover the other.</p>
+              <ul className="mt-1 list-disc pl-5">
+                <li><span className="font-semibold">July, Orlando:</span> $40 per classmate, $30 per guest (this page).</li>
+                <li><span className="font-semibold">January, Panama:</span> $50 per person, $40 for a plus-one (Dinner/Dance, Jan 20).</li>
+              </ul>
             </div>
             <ol className="list-decimal space-y-1 pl-5" data-testid="orlando-pay-steps">
               <li>Send it by Zelle directly to Ralph, as above.</li>
