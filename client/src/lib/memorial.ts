@@ -35,6 +35,7 @@ export const pageImage = (page: number) => `/yearbook/page-${String(page).padSta
 
 let stubRows: Memorial[] = [
   { key: "yb:Demo Portrait", name: "Demo Classmate (Married)", yearbook_name: "Demo Portrait", page: 14, box: [7.35, 12.46, 17.14, 18.53], photo_url: null, photo_pending: false, died_year: 2026, died_on: null },
+  { key: "yb:Demo Lower Row", name: "Demo Lower Row", yearbook_name: "Demo Lower Row", page: 27, box: [11.02, 35.73, 19.8, 20.9], photo_url: null, photo_pending: false, died_year: null, died_on: null },
   { key: "r:demo-1", name: "Demo No Portrait", yearbook_name: null, page: null, box: null, photo_url: null, photo_pending: false, died_year: 2019, died_on: "2019-03-04" },
   { key: "r:demo-2", name: "Demo Unknown Date", yearbook_name: null, page: null, box: null, photo_url: null, photo_pending: false, died_year: null, died_on: null },
 ];

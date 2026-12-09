@@ -14,10 +14,14 @@ type Opts = { stub: boolean; accessToken: string | null };
 function Portrait({ m }: { m: Memorial }) {
   if (m.photo_url) return <img src={m.photo_url} alt={m.name} className="h-full w-full object-cover" loading="lazy" />;
   if (m.page && m.box) {
+    // The crop frame has the portrait's own shape (so % offsets line up with the scan), centred in the card;
+    // without it, portraits lower on a page showed the names printed under the row above.
     const c = portraitCrop(m.box);
     return (
-      <div className="relative h-full w-full overflow-hidden">
-        <img src={pageImage(m.page)} alt={m.name} loading="lazy" className="absolute max-w-none" style={{ ...c.img, height: "auto" }} />
+      <div className="flex h-full w-full items-center justify-center bg-[#e8dfcb]">
+        <div className="relative h-full max-w-full overflow-hidden" style={c.frame} data-testid="memorial-crop">
+          <img src={pageImage(m.page)} alt={m.name} loading="lazy" className="absolute max-w-none" style={{ ...c.img, height: "auto" }} />
+        </div>
       </div>
     );
   }
