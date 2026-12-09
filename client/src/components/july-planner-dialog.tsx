@@ -119,7 +119,7 @@ export function JulyPlannerDialog({ open, onOpenChange, stub, accessToken, canEd
               <span className="text-muted-foreground"> &middot; Hospitality Suite ({details["jul2027-suite"]?.time ?? "opens 4:00 p.m."}): </span>{locationLine(details, "jul2027-suite")}
             </p>
           )}
-          <p className="text-sm text-muted-foreground">$40 per classmate &middot; $30 per guest, sent to {plan.treasurer_first ? `${plan.treasurer_first} (class organizer/treasurer)` : "the class organizer/treasurer"}.</p>
+          <p className="text-sm text-muted-foreground">$40 per classmate &middot; $30 per guest, sent to {plan.treasurer_first ? `${plan.treasurer_first} (class organizer/treasurer)` : "the class organizer/treasurer"}. Separate from January&rsquo;s payment ($50 per person, $40 for a plus-one): paying one doesn&rsquo;t cover the other. Write &ldquo;July&rdquo; in the Zelle memo.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {DINNER.map((d) => (
               <Chip key={d.v} on={plan.dinner_status === d.v} onClick={() => edit({ ...plan, dinner_status: d.v })} testId={`july-dinner-${d.v}`}>{d.label}</Chip>

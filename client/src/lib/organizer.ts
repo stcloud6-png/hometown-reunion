@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseRpc } from "@/lib/reunion";
+import { activityLabel } from "@/lib/leads";
 
 export type ReunionCode = "jan2027" | "jul2027";
 export const REUNIONS: { code: ReunionCode; label: string }[] = [
@@ -28,6 +29,10 @@ export interface OrganizerChange {
 export interface OrganizerStatus {
   is_organizer: boolean;
   name?: string;
+  /** Ralph, John and Frank (2026-12-09): manage everything from the top (leads, roles, approvals). */
+  top_level?: boolean;
+  /** Organizer title, e.g. "Media". */
+  title?: string | null;
   powers?: { attendance: boolean; rip: boolean; names: boolean; honorary: boolean };
   welcome_due?: boolean;
   unseen?: OrganizerChange[];
@@ -117,6 +122,16 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "deleted") return `deleted ${t}`;
       return `started ${t}`;
     }
+    case "event_lead": {
+      // name = the lead; new = event id when someone became lead; old = previous lead.
+      const ev = activityLabel(c.new ?? "") || "an event";
+      if (c.new) return c.old ? `made ${who} lead of ${ev} (was ${c.old})` : `${who} is now leading ${ev}`;
+      return `${who} is no longer leading an event`;
+    }
+    case "organizer_role":
+      if (c.new === "removed") return `removed ${who} as an organizer`;
+      if (c.new?.startsWith("added")) return `added ${who} as an organizer${c.new.includes("top level") ? " (top level)" : ""}${c.new.includes(": ") ? `, ${c.new.split(": ").slice(1).join(": ")}` : ""}`;
+      return `set ${who}'s role to ${c.new ?? "organizer"}`;
     case "event_detail":
       return `set the ${c.name ?? "event"} location to ${c.new ?? ""}`;
     default:

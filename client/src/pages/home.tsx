@@ -20,7 +20,8 @@ import { useTshirts } from "@/lib/tshirts";
 import { PaidListDialog } from "@/components/paid-list-dialog";
 import { ClipboardCheck } from "lucide-react";
 import { OrganizerNotices, OrganizerPanel, OrganizerQuestions } from "@/components/organizer-panel";
-import { ShieldCheck } from "lucide-react";
+import { LeadDashboard, LeadSignInNudge } from "@/components/lead-dashboard";
+import { Crown, ShieldCheck } from "lucide-react";
 import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
@@ -35,10 +36,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" ? value : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -104,6 +105,10 @@ export default function Home() {
   const [myInfoOpen, setMyInfoOpen] = useState(false);
   const [myInfoPrompt, setMyInfoPrompt] = useState(false);
   const [orgQuestionShowing, setOrgQuestionShowing] = useState(false);
+  // Event-lead dashboard (2026-12-09): anyone leading an event; also opens from bhs87.com/#/?tab=lead
+  const [leadOpen, setLeadOpen] = useState(() => tabParamFromUrl() === "lead");
+  const [leadFocus, setLeadFocus] = useState<string | null>(null);
+  const isLead = (data.ledActivityIds?.length ?? 0) > 0;
   // Class polls (2026-12-08): header button + home card for signed-in classmates; organizers draft, approvers (database list) post.
   const [pollsOpen, setPollsOpen] = useState(() => tabParamFromUrl() === "poll");
   const [pollCode, setPollCode] = useState<string | null>(pollCodeFromUrl);
@@ -133,7 +138,7 @@ export default function Home() {
     fetchDirMe(dirOpts).then((m) => setDirPromptDue(m.prompt_due)).catch(() => setDirPromptDue(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSeePaidList, data.accessToken]);
-  const otherPopupOpen = organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
+  const otherPopupOpen = leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
     || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
   useEffect(() => {
     if (!dirPromptDue || otherPopupOpen || myInfoOpen) return;
@@ -172,8 +177,8 @@ export default function Home() {
               </TooltipTrigger>
               <TooltipContent className="max-w-[240px] text-xs">
                 {data.sessionEmail
-                  ? `$30 for t-shirts and Dinner Ticket $50/$40-plus-one, Zelle ${ZELLE_PHONE}, and mailing address provided via text.`
-                  : "$30 for t-shirts and Dinner Ticket $50/$40-plus-one. Sign in to see how to pay."}
+                  ? `$30 for t-shirts and Dinner Ticket $50/$40-plus-one (January, Panama; memo "January"), Zelle ${ZELLE_PHONE}, and mailing address provided via text. Orlando in July is a separate payment ($40/$30 guest).`
+                  : "$30 for t-shirts and Dinner Ticket $50/$40-plus-one (January, Panama). Orlando in July is a separate payment ($40/$30 guest). Sign in to see how to pay."}
               </TooltipContent>
             </Tooltip>
             <div className="flex items-center gap-1.5 border-l pl-2.5" data-testid="header-partner-logos">
@@ -234,6 +239,11 @@ export default function Home() {
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPaidListOpen(true)} data-testid="nav-paid-list">
                 <ClipboardCheck className="h-4 w-4" /> Classmate Status
+              </Button>
+            )}
+            {isLead && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setLeadFocus(null); setLeadOpen(true); }} data-testid="nav-lead">
+                <Crown className="h-4 w-4" /> My event{(data.ledActivityIds?.length ?? 0) > 1 ? "s" : ""}
               </Button>
             )}
             {(org.status.is_organizer || tshirts.reunions.length > 0) && (
@@ -506,7 +516,7 @@ export default function Home() {
       {needsPayReminder(julyPlan) && !julyNagHidden && !julyOpen && (
         <div className="fixed inset-x-3 bottom-20 z-40 mx-auto max-w-md rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 shadow-lg dark:bg-amber-950/80 dark:text-amber-50" data-testid="july-pay-reminder">
           <p className="font-semibold">Orlando Class Special Night &middot; Fri, Jul 16</p>
-          <p>Don&rsquo;t forget: ${julyPlan ? dinnerTotal(julyPlan.guests) : 40} to {treasurerName(julyPlan)} ($40 per classmate, $30 per guest). Already sent it? Tap &ldquo;I&rsquo;ve paid&rdquo;.</p>
+          <p>Don&rsquo;t forget: ${julyPlan ? dinnerTotal(julyPlan.guests) : 40} to {treasurerName(julyPlan)} ($40 per classmate, $30 per guest; separate from January&rsquo;s payment, memo &ldquo;July&rdquo;). Already sent it? Tap &ldquo;I&rsquo;ve paid&rdquo;.</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" className="h-7 text-xs" onClick={() => setJulyOpen(true)} data-testid="july-reminder-open">Update my July plan</Button>
             <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setJulyNagHidden(true); try { sessionStorage.setItem("jul-pay-nag", "1"); } catch { /* ignore */ } }}>Later</Button>
@@ -525,12 +535,16 @@ export default function Home() {
         enabled={!STUB && org.status.is_organizer && !org.status.welcome_due && !(org.status.unseen?.length) && !org.reminder.due && !organizerOpen && !julyOpen && !yearbookOpen}
         onAction={promptAction}
       />
+      <LeadSignInNudge opts={dirOpts} activities={data.activities}
+        enabled={!STUB && isLead && !otherPopupOpen && !myInfoOpen}
+        onOpen={(id) => { setLeadFocus(id); setLeadOpen(true); }} />
+      <LeadDashboard open={leadOpen} onOpenChange={setLeadOpen} opts={dirOpts} activities={data.activities} focus={leadFocus} onChanged={() => void data.refresh()} />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <PollsDialog open={pollsOpen} onOpenChange={setPollsOpen} opts={dirOpts} canView={canSeePaidList} focusCode={pollCode} onLoaded={setPolls}
         onSignIn={() => { setPollsOpen(false); goSignIn(); }} />
       <PollApprovalNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen}
         onReview={() => { setOrganizerTab("polls"); setOrganizerOpen(true); }} />
-      <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} initialTab={organizerTab} open={organizerOpen}
+      <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
         pollStart={pollStart} onPollStartUsed={() => setPollStart(null)} onPromptAction={promptAction} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
         contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />

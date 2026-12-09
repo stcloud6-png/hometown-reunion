@@ -11,6 +11,8 @@ import { supabaseRpc } from "@/lib/reunion";
 import { OrgDirectoryTab } from "@/components/directory";
 import { OrgPollsTab } from "@/components/polls";
 import { FeedbackForm, MyPromptsTab } from "@/components/organizer-prompts";
+import { OrgLeadsTab } from "@/components/org-leads";
+import type { Activity } from "@/lib/reunion";
 import { PollWalkthrough, walkthroughKeys } from "@/components/poll-walkthrough";
 import type { OrgPrompt } from "@/lib/organizer-prompts";
 import { EVENT_KEYS, fetchEventDetails, setEventDetail, type EventDetails, type EventKey } from "@/lib/event-details";
@@ -28,7 +30,11 @@ function ChangeList({ items, testid }: { items: OrganizerChange[]; testid: strin
     <ul className="max-h-72 divide-y overflow-y-auto text-sm" data-testid={testid}>
       {items.map((c) => (
         <li key={c.id} className="py-1.5">
-          <span className="font-medium">{c.by ?? "An organizer"}</span> {describeChange(c)}
+          {c.action === "event_lead" && c.new && !c.old ? (
+            <>{describeChange(c)}{c.by && c.by !== c.name ? <span className="text-muted-foreground"> (set by {c.by})</span> : null}</>
+          ) : (
+            <><span className="font-medium">{c.by ?? "An organizer"}</span> {describeChange(c)}</>
+          )}
           <span className="block text-xs text-muted-foreground">{when(c.at)} ET</span>
         </li>
       ))}
@@ -369,8 +375,8 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
  * The Organizers window: Classmates (attendance, RIP, Honorary), New names, History, and T-shirts
  * for the reunion shirt manager(s). Each tab shows only for those allowed to use it.
  */
-export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken, stub, pollStart, onPollStartUsed, onPromptAction }: {
-  org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null; stub?: boolean;
+export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken, stub, pollStart, onPollStartUsed, onPromptAction, activities }: {
+  org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null; stub?: boolean; activities?: Activity[];
   pollStart?: "paste" | "new" | null; onPollStartUsed?: () => void; onPromptAction?: (kind: string) => void;
 }) {
   const popts = { stub: !!stub, accessToken: accessToken ?? null };
@@ -383,7 +389,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
         <DialogHeader>
           <DialogTitle>Organizers</DialogTitle>
           <DialogDescription>
-            {isOrg ? <>Signed in as {org.status.name}. Changes to classmates are shown to the other organizers.</> : <>Reunion T-shirt orders.</>}
+            {isOrg ? <>Signed in as {org.status.name}{org.status.title ? ` (${org.status.title})` : ""}{org.status.top_level ? " · top level" : ""}. Changes to classmates are shown to the other organizers.</> : <>Reunion T-shirt orders.</>}
           </DialogDescription>
         </DialogHeader>
         {open && (
@@ -394,6 +400,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
               {isOrg && p?.names && <TabsTrigger value="names" data-testid="tab-organizer-names">New names</TabsTrigger>}
               {isOrg && <TabsTrigger value="directory" data-testid="tab-organizer-directory">Directory</TabsTrigger>}
               {isOrg && <TabsTrigger value="july-details" data-testid="tab-organizer-july-details">July details</TabsTrigger>}
+              {isOrg && <TabsTrigger value="leads" data-testid="tab-organizer-leads">Leads &amp; roles</TabsTrigger>}
               {isOrg && <TabsTrigger value="polls" data-testid="tab-organizer-polls">Polls</TabsTrigger>}
               {isOrg && <TabsTrigger value="prompts" data-testid="tab-organizer-prompts">My prompts</TabsTrigger>}
               {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
@@ -408,6 +415,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
             {isOrg && p?.names && <TabsContent value="names"><NewNamesTab org={org} /></TabsContent>}
             {isOrg && <TabsContent value="directory"><OrgDirectoryTabWrap accessToken={accessToken ?? null} stub={!!stub} /></TabsContent>}
             {isOrg && <TabsContent value="july-details"><JulyDetailsTab accessToken={accessToken ?? null} /></TabsContent>}
+            {isOrg && <TabsContent value="leads" className="min-w-0"><OrgLeadsTab opts={popts} activities={activities} search={org.search} /></TabsContent>}
             {isOrg && <TabsContent value="polls"><OrgPollsTab opts={popts} start={pollStart} onStartUsed={onPollStartUsed} /></TabsContent>}
             {isOrg && <TabsContent value="prompts"><MyPromptsTab opts={popts} onAction={onPromptAction} /></TabsContent>}
             {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
