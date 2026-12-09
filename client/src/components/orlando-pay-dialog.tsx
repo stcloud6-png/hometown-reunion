@@ -28,6 +28,7 @@ export function OrlandoPayDialog({ open, onOpenChange, stub, accessToken, canVie
         {!canView ? (
           <div className="space-y-3 py-2 text-sm" data-testid="text-orlando-pay-signin">
             <p className="font-medium">$40 per classmate &middot; $30 per guest</p>
+            <p>A separate payment from January in Panama: paying for one doesn&rsquo;t cover the other.</p>
             <p>Sign in with your class name to see how to pay.</p>
             <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={onSignIn} data-testid="button-orlando-pay-signin">
               Find my name &amp; sign in
@@ -48,7 +49,16 @@ export function OrlandoPayDialog({ open, onOpenChange, stub, accessToken, canVie
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-muted-foreground">Please add your name (and your guest&rsquo;s) to the payment note. For classmates only: please don&rsquo;t share these details outside the class.</p>
+            <div className="rounded-md border border-amber-400 bg-amber-50 p-3 text-amber-950 dark:bg-amber-950/60 dark:text-amber-50" data-testid="orlando-pay-separate">
+              <p className="font-semibold">Separate from January</p>
+              <p>Two events, two payments: paying for Panama in January doesn&rsquo;t cover Orlando in July, even where the amounts look alike.</p>
+            </div>
+            <ol className="list-decimal space-y-1 pl-5" data-testid="orlando-pay-steps">
+              <li>Send it by Zelle directly to Ralph, as above.</li>
+              <li>In the memo field write <span className="font-semibold">July</span> and your name (and your guest&rsquo;s).</li>
+              <li>Let Ralph know: text him at the number above or email him directly, and tap &ldquo;I&rsquo;ve paid&rdquo; in the July planner.</li>
+            </ol>
+            <p className="text-xs text-muted-foreground">For classmates only: please don&rsquo;t share these details outside the class.</p>
           </div>
         )}
       </DialogContent>
