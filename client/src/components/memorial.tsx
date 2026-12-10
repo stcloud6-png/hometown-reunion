@@ -107,20 +107,17 @@ export function MemorialDialog({ open, onOpenChange, opts }: { open: boolean; on
         ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3" data-testid="list-memorial">
             {rows.map((m) => {
-              // No year known yet: the watermark reads "RIP" (owner, 2026-12-10).
-              const when = diedLabel(m) ?? "RIP";
+              // Watermark: always "RIP", with the year or date beside it once known (owner, 2026-12-10).
+              const when = diedLabel(m);
               return (
                 <li key={m.key} className="flex flex-col items-center gap-1.5" data-testid="memorial-card">
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted shadow-md grayscale-[35%]">
                     <Portrait m={m} />
-                    {(
-                      <div className="pointer-events-none absolute inset-0 flex items-end justify-center pb-[10%]" data-testid="memorial-watermark">
-                        <span className="select-none whitespace-nowrap font-serif font-semibold leading-none text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,.85)]"
-                          style={{ fontSize: m.died_on ? "clamp(11px, 3.2vw, 17px)" : "clamp(22px, 7vw, 40px)" }}>
-                          {when}
-                        </span>
-                      </div>
-                    )}
+                    <div className="pointer-events-none absolute inset-x-1 bottom-[8%] flex select-none flex-wrap items-baseline justify-center gap-x-1.5 font-serif font-semibold leading-none text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,.85)]"
+                      data-testid="memorial-watermark">
+                      <span style={{ fontSize: "clamp(22px, 6.5vw, 38px)" }}>RIP</span>
+                      {when && <span style={{ fontSize: m.died_on ? "clamp(11px, 3vw, 16px)" : "clamp(16px, 4.5vw, 26px)" }}>{when}</span>}
+                    </div>
                     {m.photo_pending && me.can_edit && (
                       <span className="absolute left-1 top-1 rounded bg-amber-400 px-1 text-[10px] font-semibold text-amber-950">Photo waiting</span>
                     )}
