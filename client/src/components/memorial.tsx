@@ -107,12 +107,13 @@ export function MemorialDialog({ open, onOpenChange, opts }: { open: boolean; on
         ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3" data-testid="list-memorial">
             {rows.map((m) => {
-              const when = diedLabel(m);
+              // No year known yet: the watermark reads "RIP" (owner, 2026-12-10).
+              const when = diedLabel(m) ?? "RIP";
               return (
                 <li key={m.key} className="flex flex-col items-center gap-1.5" data-testid="memorial-card">
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted shadow-md grayscale-[35%]">
                     <Portrait m={m} />
-                    {when && (
+                    {(
                       <div className="pointer-events-none absolute inset-0 flex items-end justify-center pb-[10%]" data-testid="memorial-watermark">
                         <span className="select-none whitespace-nowrap font-serif font-semibold leading-none text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,.85)]"
                           style={{ fontSize: m.died_on ? "clamp(11px, 3.2vw, 17px)" : "clamp(22px, 7vw, 40px)" }}>
