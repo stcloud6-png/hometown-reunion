@@ -1,3 +1,4 @@
+import { MaintJulyStatus } from "@/components/maint-july-status";
 import { Anchor, ClipboardCheck, Crown, HandHelping } from "lucide-react";
 import { cn } from "@/lib/utils";
 import YachtPaymentDialog from "@/components/yacht-payment-dialog";
@@ -158,6 +159,7 @@ export default function RollCallBar({
             </span>
           </div>
           {showVolunteerNames && <VolunteerNames people={people} activities={activities} clusterLeads={clusterLeads} />}
+        {showVolunteerNames && <MaintJulyStatus isDemo={isDemo} />}
         </div>
       </div>
     );
@@ -230,6 +232,7 @@ export default function RollCallBar({
           )}
         </div>
         {showVolunteerNames && <VolunteerNames people={people} activities={activities} clusterLeads={clusterLeads} />}
+        {showVolunteerNames && <MaintJulyStatus isDemo={isDemo} />}
       </div>
     </div>
   );

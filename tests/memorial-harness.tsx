@@ -5,6 +5,7 @@ import { MemorialDialog } from "@/components/memorial";
 import { MissingPhotosDialog } from "@/components/missing-photos";
 import YearbookViewer from "@/components/yearbook-viewer";
 import { Toaster } from "@/components/ui/toaster";
+import { MaintJulyStatus } from "@/components/maint-july-status";
 const view = new URLSearchParams(window.location.search).get("view") ?? "memorial";
 const opts = { stub: true, accessToken: null };
 const missing = async () => [
@@ -14,6 +15,7 @@ const missing = async () => [
 ];
 function App() {
   const [open, setOpen] = useState(true);
+  if (view === "july") return <div className="mx-auto max-w-3xl p-4"><MaintJulyStatus isDemo /></div>;
   if (view === "missing") return <MissingPhotosDialog open={open} onOpenChange={setOpen} fetchPhotos={missing} showWatermarks showRip />;
   if (view === "yearbook") return <YearbookViewer open={open} onOpenChange={setOpen} fetchOverlays={async () => [{ page: 14, box: [69.29, 10.41, 19.59, 21.45], watermark: null, honor: true, categories: [] }] as any} fetchMissingPhotos={missing} memorialOpts={opts} />;
   return <MemorialDialog open={open} onOpenChange={setOpen} opts={opts} />;
