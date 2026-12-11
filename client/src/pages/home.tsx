@@ -541,7 +541,7 @@ export default function Home() {
         </div>
       )}
       <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
-      <DirectoryDialog open={directoryOpen} onOpenChange={setDirectoryOpen} opts={dirOpts} canView={canSeePaidList}
+      <DirectoryDialog open={directoryOpen} onOpenChange={setDirectoryOpen} opts={dirOpts} canView={canSeePaidList} canMessage={canSeePaidList && (org.status.is_organizer || isLead)}
         onSignIn={() => { setDirectoryOpen(false); goSignIn(); }} onEditMine={() => { setMyInfoPrompt(false); setMyInfoOpen(true); }} />
       <MyInfoDialog open={myInfoOpen} onOpenChange={setMyInfoOpen} opts={dirOpts} asPrompt={myInfoPrompt} />
       <ContactCardDialog entry={contactEntry} onOpenChange={(v) => { if (!v) setContactEntry(null); }} />
