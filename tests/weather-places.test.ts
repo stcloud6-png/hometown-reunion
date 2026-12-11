@@ -14,11 +14,11 @@ const inGroups = (...g: number[]) => new Set(DEMO_PLACES.filter((p) => g.include
 
 t("groups match the owner's buttons", () => {
   const g = (k: number) => DEMO_PLACES.filter((p) => p.geo_group === k).map((p) => p.code).join(",");
-  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca,De,Bi,St"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu"); assert.equal(g(5), "Ti,Du,Vl,Sr");
+  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca,De,Bi,St"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu,Vi"); assert.equal(g(5), "Ti,Du,Vl,Sr");
 });
 t("periods match the owner's list", () => {
   const s = (id: Season) => DEMO_PLACES.filter((p) => p.seasons.includes(id)).map((p) => p.code).sort().join(",");
-  assert.equal(s("spring"), "B,Ca,Du,E,Ma,O,Po1,Se,Sr,Ti,Vl");
+  assert.equal(s("spring"), "B,Ca,Du,E,Ma,O,Po1,Se,Sr,Ti,Vi,Vl");
   assert.equal(s("summer"), "Bu,Du,En,I,N1,Po2,Pu,Qu,Sa,Sc,Sr,Ta,Ti,Vl");
   assert.equal(s("fall"), "Al,Bi,De,Du,Gd,N2,O,Po2,Ri,Sr,St,Ti,Vl");
 });
@@ -43,7 +43,7 @@ t("owner's months (22:10 + 22:36 ET)", () => {
 });
 t("a place shows when any of its months are in a selected period", () => {
   const v = visiblePlaces(DEMO_PLACES, inGroups(1, 2, 3, 4), new Set<Season>(["spring"]));
-  assert.deepEqual(v.map((x) => x.place.code).sort(), ["Al", "B", "Bu", "Ca", "E", "Ma", "O", "Po1", "Pu", "Qu", "Sa", "Se"]);
+  assert.deepEqual(v.map((x) => x.place.code).sort(), ["Al", "B", "Bu", "Ca", "E", "Ma", "O", "Po1", "Pu", "Qu", "Sa", "Se", "Vi"]);
   const summerOnly = visiblePlaces(DEMO_PLACES, inGroups(2), new Set<Season>(["summer"])).map((x) => x.place.code);
   assert.ok(summerOnly.includes("I") && !summerOnly.includes("B"));
 });
@@ -75,9 +75,9 @@ t("checking one box shows just that location", () => {
   const v = visiblePlaces(DEMO_PLACES, new Set(["Po2"]), all);
   assert.deepEqual(v.map((x) => x.place.code), ["Po2"]);
 });
-t("trail letters run A–H, J–N, P, Q in display order; favourites A–F", () => {
-  assert.deepEqual(TRAILS.map((t) => t.id), ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q", "R"]);
-  assert.deepEqual(TRAILS.filter((t) => t.group === "fav").map((t) => t.id), ["A", "B", "C", "D", "E", "F"]);
+t("trail letters run AA, A–H, J–N, P–R in display order; favourites AA, A–F", () => {
+  assert.deepEqual(TRAILS.map((t) => t.id), ["AA", "A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q", "R"]);
+  assert.deepEqual(TRAILS.filter((t) => t.group === "fav").map((t) => t.id), ["AA", "A", "B", "C", "D", "E", "F"]);
   assert.ok(TRAILS.every((t) => t.label === `Option ${t.id}`));
   const b = TRAILS.find((t) => t.id === "G")!;
   assert.ok(b.stops.some((s) => s.code === "Po1" && s.from === "07-31" && s.to === "10-28"));
@@ -317,5 +317,22 @@ t("cautionMonth: highest level in the month, date windows included", () => {
   assert.deepEqual(cautionMonth(data, "Ti", 4), { level: 2, causes: ["Plane"] });
   assert.equal(cautionMonth(data, "Ti", 5), null);
   assert.equal(cautionMonth(data, "Du", 4), null);
+});
+t("AA (2026-12-11): owner's date rules and exactly 90 Schengen days ending with 14 at De", () => {
+  const aa = TRAILS.find((t) => t.id === "AA")!;
+  assert.equal(aa.group, "fav");
+  const st = aa.stops;
+  const home = st.filter((s) => s.code === "Orlando");
+  assert.ok(home[0].to < "02-15");                       // leave before 15 Feb
+  assert.ok(st.indexOf(home[1]) === st.findIndex((s) => s.code === "Sa") + 1 && home[1].from > "04-15");
+  assert.ok(home[1].to >= "06-01" && home[1].to <= "06-15");
+  assert.ok(home[2].from > "09-15" && home[2].to < "10-20");
+  assert.ok(home[3].from > "12-10" && home[3].from < "12-20");
+  const e = st.find((s) => s.code === "E")!;                 // E: between Orlando and Sa, two weeks at most
+  assert.ok(st.indexOf(e) < st.findIndex((s) => s.code === "Sa") && (toDay(`2027-${e.to}`) - toDay(`2027-${e.from}`)) / 86_400_000 <= 14);
+  assert.equal(schengenMax("AA"), 90);
+  const de = st.find((s) => s.code === "De")!;
+  assert.equal((toDay(`2027-${de.to}`) - toDay(`2027-${de.from}`)) / 86_400_000, 14);
+  assert.equal(st.filter((s) => SCHENGEN.has(s.code)).length, 4);
 });
 console.log(`weather-places: ${n} passed`);
