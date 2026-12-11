@@ -5,31 +5,43 @@
  */
 import { supabaseRpc } from "@/lib/reunion";
 
-export type PollKind = "single" | "multi" | "text";
+export type PollKind = "single" | "multi" | "text" | "number" | "year" | "month" | "yesno";
+export type AwardRule = "most" | "fewest" | "latest" | "earliest" | "yes" | "judge";
+export interface Award { label: string; rule: AwardRule }
+export interface PollAnswerValue { choices: number[]; text: string | null; number?: number | null; month?: string | null }
 export type PollStatus = "draft" | "pending" | "live" | "closed" | "declined";
 export interface PollQuestion {
-  id: string; prompt: string; kind: PollKind; options: string[]; counts: number[]; responses: number;
-  mine: { choices: number[]; text: string | null } | null;
-  answers?: { name: string; choices: number[]; text: string | null }[] | null;
+  id: string; prompt: string; kind: PollKind; options: string[]; counts: number[]; responses: number | null;
+  detail_label?: string | null; awards?: Award[];
+  mine: PollAnswerValue | null;
+  answers?: (PollAnswerValue & { name: string })[] | null;
 }
 export interface Poll {
   id: string; code: string; title: string; intro: string | null; status: PollStatus; show_on_site: boolean;
   closes_at: string | null; created_at: string; created_by: string; respondents: number; answered: boolean; questions: PollQuestion[];
+  results_private?: boolean; ask_at_signin?: boolean;
   org?: {
     raw_status: PollStatus; source_text: string | null; decline_note: string | null; submitted_at: string | null;
     approved_by: string | null; approved_at: string | null; mine: boolean;
-    can_edit: boolean; can_release: boolean; can_close: boolean; can_delete: boolean;
+    can_edit: boolean; can_release: boolean; can_close: boolean; can_delete: boolean; can_settings?: boolean;
   } | null;
 }
 export interface OrgPolls { is_approver: boolean; approvers: string[]; pending: number; polls: Poll[] }
-export interface DraftQuestion { prompt: string; kind: PollKind; options: string[] }
+export interface DraftQuestion { prompt: string; kind: PollKind; options: string[]; detail_label?: string | null; awards?: Award[] }
 export interface PollDraft { title: string; intro: string; questions: DraftQuestion[] }
 export interface PublicPoll { code: string; title: string; intro: string | null; status: PollStatus; closes_at: string | null }
 
 export const STATUS_LABEL: Record<PollStatus, string> = {
   draft: "Draft", pending: "Waiting for approval", live: "Live", closed: "Closed", declined: "Sent back",
 };
-export const KIND_LABEL: Record<PollKind, string> = { single: "Pick one", multi: "Pick any", text: "Write-in" };
+export const KIND_LABEL: Record<PollKind, string> = {
+  single: "Pick one", multi: "Pick any", text: "Write-in", number: "Number", year: "Year", month: "Month and year", yesno: "Yes / no",
+};
+export const RULE_LABEL: Record<AwardRule, string> = {
+  most: "Highest number wins", fewest: "Lowest number wins", latest: "Most recent wins", earliest: "Earliest wins", yes: "Everyone who says yes", judge: "Organizers decide",
+};
+/** Question types whose answers are choices (they need a list of options in the builder). */
+export const hasChoices = (k: PollKind) => k === "single" || k === "multi";
 
 // ---------------------------------------------------------------- paste parser
 const QNUM = /^\s*(?:q(?:uestion)?\s*)?\d{1,2}\s*[.):-]\s+(.*)$/i;
@@ -104,7 +116,7 @@ export function draftProblems(d: PollDraft, closesAt: string | null, now = new D
   d.questions.forEach((q, i) => {
     if (!q.prompt.trim()) out.push(`Question ${i + 1} is empty.`);
     const n = q.options.filter((o) => o.trim()).length;
-    if (q.kind !== "text" && (n < 2 || n > 12)) out.push(`Question ${i + 1} needs 2 to 12 choices.`);
+    if (hasChoices(q.kind) && (n < 2 || n > 12)) out.push(`Question ${i + 1} needs 2 to 12 choices.`);
   });
   if (closesAt && new Date(closesAt) <= now) out.push("The closing date has already passed.");
   return out;
@@ -121,17 +133,17 @@ function closeLine(closesAt: string | null): string {
 }
 
 /** Plain-text message for an organizer to paste into their own email (no amounts, few links: friendlier to spam filters). */
-export function pollEmail(p: Pick<Poll, "title" | "intro" | "code" | "closes_at" | "questions">): { subject: string; body: string } {
+export function pollEmail(p: Pick<Poll, "title" | "intro" | "code" | "closes_at" | "questions"> & { results_private?: boolean }): { subject: string; body: string } {
   const n = p.questions.length;
   const body = [
     "Hi everyone,",
     "",
     `We'd love your input on a quick class poll: "${p.title}".${p.intro ? ` ${p.intro}` : ""}`,
     "",
-    `It's ${n} question${n === 1 ? "" : "s"} and takes about a minute. Sign in with your email address and you'll go straight to it:`,
+    `It's ${n} question${n === 1 ? "" : "s"} and takes about ${n > 5 ? "2 minutes" : "a minute"}. Sign in with your email address and you'll go straight to it:`,
     pollLink(p.code),
     "",
-    `Everyone who's signed in can see the totals as they come in, and you can change your answer until the poll closes.${closeLine(p.closes_at)}`,
+    `${p.results_private ? "Only the organizers see the answers" : "Everyone who's signed in can see the totals as they come in"}, and you can change your answer until the poll closes.${closeLine(p.closes_at)}`,
     "",
     "Thanks!",
     "BHS '87 organizers",
@@ -163,6 +175,25 @@ let stubPolls: Poll[] = [{
   org: { raw_status: "live", source_text: null, decline_note: null, submitted_at: null, approved_by: "Demo Approver", approved_at: "2026-12-08T12:00:00Z", mine: true,
     can_edit: false, can_release: false, can_close: true, can_delete: true },
 }, {
+  id: "p3", code: "demo03", title: "Demo awards survey: tell us about YOU", intro: "This is about you, not a vote.", status: "live", show_on_site: true, closes_at: null,
+  created_at: "2026-12-09T12:00:00Z", created_by: "Demo Organizer", respondents: 4, answered: false, results_private: true, ask_at_signin: true,
+  questions: [
+    { id: "a1", prompt: "When did you marry your current spouse?", kind: "month", options: [], counts: [], responses: 3, mine: null,
+      awards: [{ label: "Married the Longest", rule: "earliest" }, { label: "Newest Newlyweds", rule: "latest" }],
+      answers: [{ name: "Demo Classmate A", choices: [], text: null, month: "1990-06" }, { name: "Demo Classmate B", choices: [], text: null, month: "1990-06" }, { name: "Demo Classmate C", choices: [], text: null, month: "2024-02" }] },
+    { id: "a2", prompt: "How many grandchildren do you have?", kind: "number", options: [], counts: [], responses: 4, mine: null, awards: [{ label: "Most Grandkids", rule: "most" }],
+      answers: [{ name: "Demo Classmate A", choices: [], text: null, number: 5 }, { name: "Demo Classmate B", choices: [], text: null, number: 2 }, { name: "Demo Classmate C", choices: [], text: null, number: 0 }, { name: "Demo Classmate D", choices: [], text: null, number: 3 }] },
+    { id: "a3", prompt: "If you're retired, what year did you retire?", kind: "year", options: [], counts: [], responses: 1, mine: null, awards: [{ label: "First to Retire", rule: "earliest" }],
+      answers: [{ name: "Demo Classmate D", choices: [], text: null, number: 2015 }] },
+    { id: "a4", prompt: "Have you served in the military?", kind: "yesno", options: ["Yes", "No"], counts: [2, 1], responses: 3, mine: null, detail_label: "Which branch?",
+      awards: [{ label: "Service Member", rule: "yes" }],
+      answers: [{ name: "Demo Classmate A", choices: [0], text: "Navy" }, { name: "Demo Classmate B", choices: [1], text: null }, { name: "Demo Classmate D", choices: [0], text: null }] },
+    { id: "a5", prompt: "Where will you be traveling from for the reunion?", kind: "text", options: [], counts: [], responses: 2, mine: null, awards: [{ label: "Farthest Traveled", rule: "judge" }],
+      answers: [{ name: "Demo Classmate A", choices: [], text: "Seoul, Korea" }, { name: "Demo Classmate C", choices: [], text: "Tampa, FL" }] },
+  ],
+  org: { raw_status: "live", source_text: null, decline_note: null, submitted_at: null, approved_by: "Demo Approver", approved_at: "2026-12-09T12:00:00Z", mine: true,
+    can_edit: false, can_release: false, can_close: true, can_delete: true, can_settings: true },
+}, {
   id: "p2", code: "demo02", title: "Class shirt color for July", intro: null, status: "pending", show_on_site: true, closes_at: null, created_at: "2026-12-08T13:00:00Z",
   created_by: "Demo Organizer Two", respondents: 0, answered: false,
   questions: [{ id: "q4", prompt: "Which color?", kind: "single", options: ["Blue", "White", "Gold"], counts: [0, 0, 0], responses: 0, mine: null, answers: [] }],
@@ -170,7 +201,10 @@ let stubPolls: Poll[] = [{
     can_edit: true, can_release: true, can_close: false, can_delete: true },
 }];
 
-const pub = (p: Poll): Poll => ({ ...p, org: null, questions: p.questions.map((q) => ({ ...q, answers: null })) });
+const pub = (p: Poll): Poll => ({
+  ...p, org: null,
+  questions: p.questions.map((q) => ({ ...q, answers: null, ...(p.results_private ? { counts: [], responses: null } : {}) })),
+});
 
 export async function fetchPolls(o: Opts): Promise<Poll[]> {
   if (o.stub) return stubPolls.filter((p) => p.status === "live" || p.status === "closed").map(pub);
@@ -180,7 +214,7 @@ export async function fetchPublicPoll(o: Opts, code: string): Promise<PublicPoll
   if (o.stub) { const p = stubPolls.find((x) => x.code === code); return p ? { code: p.code, title: p.title, intro: p.intro, status: p.status, closes_at: p.closes_at } : null; }
   return supabaseRpc<PublicPoll | null>("poll_public", { p_code: code }, null);
 }
-export type VoteAnswer = { question_id: string; choices?: number[]; text?: string };
+export type VoteAnswer = { question_id: string; choices?: number[]; text?: string; number?: string; month?: string };
 export async function votePoll(o: Opts, pollId: string, answers: VoteAnswer[]): Promise<Poll> {
   if (o.stub) {
     stubPolls = stubPolls.map((p) => p.id !== pollId ? p : {
@@ -188,7 +222,8 @@ export async function votePoll(o: Opts, pollId: string, answers: VoteAnswer[]): 
       questions: p.questions.map((q) => {
         const a = answers.find((x) => x.question_id === q.id);
         const counts = q.counts.map((c, i) => c - (q.mine?.choices.includes(i) ? 1 : 0) + (a?.choices?.includes(i) ? 1 : 0));
-        return { ...q, counts, mine: a ? { choices: a.choices ?? [], text: a.text ?? null } : q.mine };
+        const given = a && ((a.choices?.length ?? 0) > 0 || !!a.text?.trim() || !!a.number?.trim() || !!a.month?.trim());
+        return { ...q, counts, mine: given ? { choices: a!.choices ?? [], text: a!.text?.trim() || null, number: a!.number?.trim() ? Number(a!.number) : null, month: a!.month?.trim() || null } : null };
       }),
     });
     return pub(stubPolls.find((p) => p.id === pollId)!);
@@ -200,7 +235,12 @@ export async function fetchOrgPolls(o: Opts): Promise<OrgPolls> {
   return supabaseRpc<OrgPolls>("org_poll_list", {}, o.accessToken);
 }
 export async function savePoll(o: Opts, id: string | null, d: PollDraft, closesAt: string | null, showOnSite: boolean, source: string | null, submit: boolean): Promise<Poll> {
-  const questions = d.questions.map((q) => ({ prompt: q.prompt.trim(), kind: q.kind, options: q.kind === "text" ? [] : q.options.map((x) => x.trim()).filter(Boolean) }));
+  const questions = d.questions.map((q) => ({
+    prompt: q.prompt.trim(), kind: q.kind,
+    options: q.kind === "yesno" ? ["Yes", "No"] : hasChoices(q.kind) ? q.options.map((x) => x.trim()).filter(Boolean) : [],
+    detail_label: q.kind === "yesno" ? (q.detail_label ?? "").trim() || null : null,
+    awards: (q.awards ?? []).filter((a) => a.label.trim()).map((a) => ({ label: a.label.trim(), rule: a.rule })),
+  }));
   if (o.stub) {
     const base: Poll = {
       id: id ?? `p${Date.now()}`, code: "demo99", title: d.title, intro: d.intro || null, status: submit ? "pending" : "draft", show_on_site: showOnSite, closes_at: closesAt,
@@ -234,4 +274,104 @@ export async function closePoll(o: Opts, id: string): Promise<void> {
 export async function deletePoll(o: Opts, id: string): Promise<void> {
   if (o.stub) { stubPolls = stubPolls.filter((p) => p.id !== id); return; }
   await supabaseRpc("org_poll_delete", { p_id: id }, o.accessToken);
+}
+
+export async function setPollSettings(o: Opts, id: string, resultsPrivate: boolean | null, askAtSignin: boolean | null): Promise<void> {
+  if (o.stub) {
+    stubPolls = stubPolls.map((p) => p.id !== id ? p : { ...p, results_private: resultsPrivate ?? p.results_private, ask_at_signin: askAtSignin ?? p.ask_at_signin });
+    return;
+  }
+  await supabaseRpc("org_poll_settings", { p_id: id, p_results_private: resultsPrivate, p_ask_at_signin: askAtSignin }, o.accessToken);
+}
+
+// ---------------------------------------------------------------- sign-in prompt (classmates)
+export interface DuePoll { id: string; code: string; title: string; intro: string | null; questions: number; created_by: string | null }
+let stubPromptDone = false;
+export async function fetchDuePoll(o: Opts): Promise<DuePoll | null> {
+  if (o.stub) {
+    const p = stubPolls.find((x) => x.ask_at_signin && x.status === "live" && !x.answered);
+    return p && !stubPromptDone ? { id: p.id, code: p.code, title: p.title, intro: p.intro, questions: p.questions.length, created_by: p.created_by } : null;
+  }
+  return supabaseRpc<DuePoll | null>("poll_prompt_due", {}, o.accessToken);
+}
+/** "Later" (asks again in a week) or "Don't ask again". */
+export async function dismissDuePoll(o: Opts, id: string, never: boolean): Promise<void> {
+  if (o.stub) { stubPromptDone = true; return; }
+  await supabaseRpc("poll_prompt_seen", { p_poll: id, p_never: never }, o.accessToken);
+}
+
+// ---------------------------------------------------------------- awards board
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function showMonth(m: string): string {
+  const [y, mo] = m.split("-").map(Number);
+  return mo >= 1 && mo <= 12 ? `${MONTHS[mo - 1]} ${y}` : m;
+}
+/** One answer as plain text, for results lists and the awards board. */
+export function answerText(q: Pick<PollQuestion, "kind" | "options">, a: PollAnswerValue): string {
+  if (q.kind === "month") return a.month ? showMonth(a.month) : "";
+  if (q.kind === "number" || q.kind === "year") return a.number != null ? String(a.number) : "";
+  if (q.kind === "text") return a.text ?? "";
+  const picked = a.choices.map((i) => q.options[i]).filter(Boolean).join(", ");
+  return q.kind === "yesno" && a.text ? `${picked} (${a.text})` : picked;
+}
+
+export interface AwardEntry { name: string; value: string }
+export interface AwardResult {
+  label: string; rule: AwardRule; question: string;
+  /** Winners (or everyone who said yes / every answer for "judge"). */
+  leaders: AwardEntry[];
+  runnersUp: AwardEntry[];
+  /** More than one leader on a ranked award. */
+  tie: boolean;
+  answered: number;
+}
+
+/** Works out who leads each award from organizers' view of the answers. */
+export function computeAwards(poll: Pick<Poll, "questions">): AwardResult[] {
+  const out: AwardResult[] = [];
+  for (const q of poll.questions) {
+    const answers = q.answers ?? [];
+    for (const aw of q.awards ?? []) {
+      const base = { label: aw.label, rule: aw.rule, question: q.prompt };
+      if (aw.rule === "yes") {
+        const yes = answers.filter((a) => a.choices.includes(0)).map((a) => ({ name: a.name, value: a.text ?? "" }));
+        out.push({ ...base, leaders: yes, runnersUp: [], tie: false, answered: answers.length });
+        continue;
+      }
+      if (aw.rule === "judge") {
+        const all = answers.map((a) => ({ name: a.name, value: answerText(q, a) })).filter((e) => e.value);
+        out.push({ ...base, leaders: all, runnersUp: [], tie: false, answered: all.length });
+        continue;
+      }
+      // Ranked: a sortable key per answer.
+      const keyed = answers.map((a) => {
+        const key = q.kind === "month" ? a.month ?? null : a.number ?? null;
+        return { name: a.name, value: answerText(q, a), key };
+      }).filter((e) => e.key !== null && e.key !== "" && !(aw.rule === "most" && e.key === 0)) as { name: string; value: string; key: string | number }[];
+      const higherWins = aw.rule === "most" || aw.rule === "latest";
+      keyed.sort((x, y) => (x.key === y.key ? x.name.localeCompare(y.name) : (x.key > y.key) === higherWins ? -1 : 1));
+      const top = keyed.length ? keyed[0].key : null;
+      const leaders = keyed.filter((e) => e.key === top).map(({ name, value }) => ({ name, value }));
+      const rest = keyed.filter((e) => e.key !== top);
+      const second = rest.length ? rest[0].key : null;
+      const runnersUp = rest.filter((e) => e.key === second).map(({ name, value }) => ({ name, value }));
+      out.push({ ...base, leaders, runnersUp, tie: leaders.length > 1, answered: keyed.length });
+    }
+  }
+  return out;
+}
+
+/** Draft of a class vote for every tied award (tied names as the choices, at most 12). */
+export function tiebreakDraft(surveyTitle: string, results: AwardResult[]): PollDraft | null {
+  const tied = results.filter((r) => r.tie);
+  if (tied.length === 0) return null;
+  return {
+    title: "Class Awards: tie-break vote",
+    intro: `These awards from "${surveyTitle}" ended in a tie. Pick who you think should win each one.`.slice(0, 1000),
+    questions: tied.slice(0, 15).map((r) => ({
+      prompt: `${r.label}: tied at ${r.leaders[0]?.value ?? ""}. Who should win?`.slice(0, 300),
+      kind: "single" as PollKind,
+      options: r.leaders.slice(0, 12).map((e) => e.name),
+    })),
+  };
 }

@@ -1,7 +1,7 @@
-// Stub-only harness for Class polls + My prompts (no database). ?view=classmate|signedout|org|paste|builder|prompts|feedback|walk
+// Stub-only harness for Class polls + My prompts (no database). ?view=classmate|signedout|org|paste|builder|prompts|feedback|walk|awards|signin
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
-import { PollsDialog, OrgPollsTab, PollBuilder } from "@/components/polls";
+import { PollsDialog, OrgPollsTab, PollBuilder, PollSigninPrompt } from "@/components/polls";
 import { MyPromptsTab, FeedbackForm } from "@/components/organizer-prompts";
 import { PollWalkthrough } from "@/components/poll-walkthrough";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,6 +9,9 @@ const view = new URLSearchParams(window.location.search).get("view") ?? "classma
 const opts = { stub: true, accessToken: null };
 function App() {
   const [open, setOpen] = useState(true);
+  if (view === "awards") return <PollsDialog open={open} onOpenChange={setOpen} opts={opts} canView focusCode="demo03" onSignIn={() => {}} />;
+  if (view === "signin") return <PollSigninPrompt due={open ? { id: "p3", code: "demo03", title: "Demo awards survey: tell us about YOU", intro: "This is about you, not a vote.", questions: 12, created_by: "Demo Organizer" } : null}
+    opts={opts} onClose={() => setOpen(false)} onTake={(c) => { document.body.dataset.took = c; }} />;
   if (view === "classmate" || view === "signedout") return <PollsDialog open={open} onOpenChange={setOpen} opts={opts} canView={view === "classmate"} focusCode="demo01" onSignIn={() => {}} />;
   if (view === "walk") return <PollWalkthrough opts={opts} onFinish={() => { document.body.dataset.finished = "1"; }}
     poll={{ key: "poll-offer", intro: "New: you can now post a class poll or survey on bhs87.com.", question: "Do you already have a survey or poll you'd like to post?", options: ["No poll for now, don't ask me again"] }}

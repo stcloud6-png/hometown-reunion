@@ -26,8 +26,8 @@ import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
-import { PollApprovalNotice, PollHomeCard, PollsDialog } from "@/components/polls";
-import { fetchPolls, type Poll } from "@/lib/polls";
+import { PollApprovalNotice, PollHomeCard, PollSigninPrompt, PollsDialog } from "@/components/polls";
+import { fetchDuePoll, fetchPolls, type DuePoll, type Poll } from "@/lib/polls";
 import { fetchJulPlan, isJulSlot, needsPayReminder, dinnerTotal, treasurerName, type JulPlan, type JulSlot } from "@/lib/july-plan";
 
 const STUB = import.meta.env.VITE_STUB_DATA === "true";
@@ -117,6 +117,9 @@ export default function Home() {
   const [polls, setPolls] = useState<Poll[]>([]);
   const [pollStart, setPollStart] = useState<"paste" | "new" | null>(null);
   const [dirPromptDue, setDirPromptDue] = useState(false);
+  // Surveys marked "ask at sign-in" (2026-12-11): shown after the directory popup, when nothing else is open.
+  const [duePoll, setDuePoll] = useState<DuePoll | null>(null);
+  const [duePollShow, setDuePollShow] = useState(false);
   const [dirEntries, setDirEntries] = useState<Map<string, DirEntry>>(new Map());
   const [dirLinks, setDirLinks] = useState<YearbookLink[]>([]);
   const [contactEntry, setContactEntry] = useState<DirEntry | null>(null);
@@ -143,6 +146,16 @@ export default function Home() {
   }, [canSeePaidList, data.accessToken]);
   const otherPopupOpen = leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
     || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
+  useEffect(() => {
+    if (!canSeePaidList) { setDuePoll(null); return; }
+    fetchDuePoll(dirOpts).then(setDuePoll).catch(() => setDuePoll(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSeePaidList, data.accessToken]);
+  useEffect(() => {
+    if (!duePoll || duePollShow || dirPromptDue || otherPopupOpen || myInfoOpen) return;
+    const t = window.setTimeout(() => setDuePollShow(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [duePoll, duePollShow, dirPromptDue, otherPopupOpen, myInfoOpen]);
   useEffect(() => {
     if (!dirPromptDue || otherPopupOpen || myInfoOpen) return;
     const t = window.setTimeout(() => { setMyInfoPrompt(true); setMyInfoOpen(true); setDirPromptDue(false); }, 1200);
@@ -546,6 +559,8 @@ export default function Home() {
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <PollsDialog open={pollsOpen} onOpenChange={setPollsOpen} opts={dirOpts} canView={canSeePaidList} focusCode={pollCode} onLoaded={setPolls}
         onSignIn={() => { setPollsOpen(false); goSignIn(); }} />
+      <PollSigninPrompt due={duePollShow ? duePoll : null} opts={dirOpts} onClose={() => { setDuePollShow(false); setDuePoll(null); }}
+        onTake={(c) => { setPollCode(c); setPollsOpen(true); }} />
       <PollApprovalNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen}
         onReview={() => { setOrganizerTab("polls"); setOrganizerOpen(true); }} />
       <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
