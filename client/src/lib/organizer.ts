@@ -123,6 +123,8 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "deleted") return `deleted ${t}`;
       return `started ${t}`;
     }
+    case "missing_photo":
+      return `added a Missing photos picture for ${who}`;
     case "memorial":
       if (c.new?.startsWith("photo")) return `${c.new === "photo added" ? "added a memorial photo for" : c.new === "photo approved" ? "approved the memorial photo for" : c.new === "photo turned down" ? "turned down the memorial photo for" : c.new === "photo removed" ? "removed the memorial photo for" : "added a memorial photo (waiting for approval) for"} ${who}`;
       return `set ${who}'s In Memory year to ${c.new ?? "unknown"}`;
