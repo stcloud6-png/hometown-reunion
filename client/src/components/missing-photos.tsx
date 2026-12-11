@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { AdminMissingPhoto, MissingPhoto, MyMissingPhoto, RosterEntry } from "@/lib/use-reunion-data";
+import { fetchMemorialMe, orgAddMissingPhoto } from "@/lib/memorial";
 
 const MAX_BYTES = 15 * 1024 * 1024; // before shrinking in the browser
 
@@ -36,7 +37,7 @@ function WatermarkText({ value }: { value: string | null }) {
  * Yearbook pop-up: classmates who missed the senior photo shoot (or graduation), with the photo
  * they gave us. Public, approved photos only.
  */
-export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true, onRipChange }: {
+export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true, onRipChange, orgOpts }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   fetchPhotos?: () => Promise<MissingPhoto[]>;
@@ -46,6 +47,8 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
   /** @deprecated (2026-12-11): RIP is now this page's own show/hide switch, off by default. */
   showRip?: boolean;
   onRipChange?: (on: boolean) => void;
+  /** Signed-in session; organizers get an "Add photo" button on "Photo coming soon" cards. */
+  orgOpts?: { stub: boolean; accessToken: string | null };
 }) {
   // Show / hide switches (owner, 2026-12-11): both off by default, so the page's permanent cards are the
   // classmates who graduated with the class but missed picture day. RIP and Honorary '87 cards appear when switched on.
@@ -58,13 +61,44 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
   const hasHonorary = honoraryCount > 0;
   const hasRip = ripCount > 0;
   const shown = (photos ?? []).filter((p) => (!p.rip || ripOn) && (!p.honorary || showHonorary));
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!open || !fetchPhotos) return;
     let cancelled = false;
-    setPhotos(null);
+    if (reload === 0) setPhotos(null);
     fetchPhotos().then((p) => { if (!cancelled) setPhotos(p); }).catch(() => { if (!cancelled) setPhotos([]); });
     return () => { cancelled = true; };
-  }, [open, fetchPhotos]);
+  }, [open, fetchPhotos, reload]);
+  useEffect(() => { if (!open) setReload(0); }, [open]);
+
+  // Organizers (any) can add a photo on a "Photo coming soon" card; it shows right away.
+  const [canAdd, setCanAdd] = useState(false);
+  useEffect(() => {
+    if (!open || !orgOpts || (!orgOpts.stub && !orgOpts.accessToken)) { setCanAdd(false); return; }
+    let cancelled = false;
+    fetchMemorialMe(orgOpts).then((m) => { if (!cancelled) setCanAdd(m.can_edit); });
+    return () => { cancelled = true; };
+  }, [open, orgOpts?.stub, orgOpts?.accessToken]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [addFor, setAddFor] = useState<MissingPhoto | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const startAdd = (p: MissingPhoto) => { setAddError(null); setAddFor(p); fileInput.current?.click(); };
+  const onFile = async (file: File | undefined) => {
+    const p = addFor;
+    if (fileInput.current) fileInput.current.value = "";
+    if (!p || !orgOpts) return;
+    const err = pickError(file);
+    if (err) { setAddError(err); return; }
+    setAdding(p.id);
+    try {
+      await orgAddMissingPhoto(orgOpts, p.id, file!);
+      setReload((n) => n + 1);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      setAddError(/already has a photo/i.test(msg) ? `${p.display_name} already has a photo.` : `Couldn't add the photo for ${p.display_name}. Please try again.`);
+    } finally { setAdding(null); setAddFor(null); }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -93,6 +127,13 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
             </button>}
           </div>
         )}
+        {canAdd && (
+          <p className="rounded-md bg-amber-50 px-2 py-1.5 text-center text-[11px] text-amber-950" data-testid="missing-photos-org-note">
+            Organizers: tap <span className="font-semibold">Add photo</span> on a &ldquo;Photo coming soon&rdquo; card. It shows right away and is noted in the organizer log.
+          </p>
+        )}
+        {addError && <p className="text-center text-xs text-destructive" data-testid="missing-photos-org-error">{addError}</p>}
+        <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} data-testid="input-org-add-photo" />
         {photos === null ? (
           <p className="py-10 text-center text-sm text-muted-foreground">Loading photos…</p>
         ) : photos.length > 0 && shown.length === 0 ? (
@@ -114,6 +155,13 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
                     <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#e8dfcb] text-[#8a7a5c]" data-testid="missing-photo-placeholder">
                       <Camera className="h-8 w-8" />
                       <span className="text-[11px] font-medium">Photo coming soon</span>
+                      {canAdd && (
+                        <Button type="button" size="sm" variant="outline" disabled={adding !== null}
+                          className="relative z-10 mt-1 h-7 gap-1 bg-white/90 px-2 text-[11px] text-[#5c4f36]"
+                          onClick={() => startAdd(p)} data-testid={`button-org-add-photo-${p.id}`}>
+                          <ImagePlus className="h-3.5 w-3.5" /> {adding === p.id ? "Adding…" : "Add photo"}
+                        </Button>
+                      )}
                     </div>
                   )}
                   {showTitles && p.titles.length > 0 && (

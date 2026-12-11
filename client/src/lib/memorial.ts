@@ -76,3 +76,16 @@ export async function approveMemorialPhoto(o: Opts, key: string, approve: boolea
   if (o.stub) { stubRows = stubRows.map((r) => r.key === key ? { ...r, photo_pending: false, photo_url: approve ? r.photo_url : null } : r); return; }
   await supabaseRpc("org_memorial_approve_photo", { p_key: key, p_approve: approve }, o.accessToken);
 }
+
+/**
+ * Organizer: add a photo on a "Photo coming soon" card in Missing photos (owner, 2026-12-11).
+ * Goes live right away and is noted in the organizer log. `rosterId` is the card's id (cards without a photo use the roster id).
+ */
+export async function orgAddMissingPhoto(o: Opts, rosterId: string, photo: File): Promise<void> {
+  if (o.stub) return;
+  if (!o.accessToken) throw new Error("sign-in required");
+  const blob = await shrinkImage(photo);
+  const path = `uploads/organizer/${crypto.randomUUID()}.jpg`;
+  await supabaseUpload(PHOTO_BUCKET, path, blob, o.accessToken);
+  await supabaseRpc("org_add_missing_photo", { p_roster_id: rosterId, p_path: path }, o.accessToken);
+}

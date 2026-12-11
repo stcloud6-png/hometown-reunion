@@ -19,4 +19,5 @@ assert.equal(describeChange({ ...base, action: "memorial", old: null, new: "phot
 assert.equal(describeChange({ ...base, action: "memorial", old: "photo waiting", new: "photo approved" }), "approved the memorial photo for Demo Classmate");
 assert.equal(describeChange({ ...base, action: "new_name", old: "self", new: "approved: Demo Classmate" }), "Demo Classmate signed up; the name matches the yearbook, so it was accepted automatically");
 assert.equal(describeChange({ ...base, action: "new_name", old: "pending", new: "approved: Demo Classmate" }), "approved the new name Demo Classmate (yearbook: Demo Classmate)");
+assert.equal(describeChange({ ...base, action: "missing_photo", old: null, new: "photo added" }), "added a Missing photos picture for Demo Classmate");
 console.log("memorial: ok");
