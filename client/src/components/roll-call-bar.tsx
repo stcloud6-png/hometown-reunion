@@ -1,5 +1,5 @@
 import { MaintJulyStatus } from "@/components/maint-july-status";
-import { Anchor, ClipboardCheck, Crown, HandHelping } from "lucide-react";
+import { ClipboardCheck, Crown, HandHelping } from "lucide-react";
 import { cn } from "@/lib/utils";
 import YachtPaymentDialog from "@/components/yacht-payment-dialog";
 import MieventoTicketDialog from "@/components/mievento-ticket-dialog";
@@ -119,7 +119,6 @@ export default function RollCallBar({
   const unanswered = people.filter((p) => p.attending == null);
   const supportVolunteers = people.filter((p) => p.volunteer_support);
   const leadVolunteers = people.filter((p) => p.volunteer_lead);
-  const yachtPaid = people.filter((p) => p.yacht_paid);
 
   const signedIn = Boolean(sessionEmail);
   const alreadyPaidYacht = Boolean(myPerson?.yacht_paid);
@@ -139,8 +138,7 @@ export default function RollCallBar({
       >
         <div className={cn(variant === "header" ? "mx-auto max-w-5xl px-4 py-2.5" : "px-3 py-2.5")}>
           <div className="flex flex-wrap items-start gap-1.5 text-xs" data-testid="rollcall-signed-out">
-            <Anchor className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="text-muted-foreground">Jan 2027 - BHS '87 Dinner/Dance paid</span>
+            <span className="text-muted-foreground">Jan 2027 - BHS '87 Dinner/Dance</span>
             <span className="text-[10px] text-muted-foreground" data-testid="text-yacht-payment-info-rollcall">
               ($50 / $40 plus-one ·{" "}
               {onSignIn ? (
@@ -179,8 +177,7 @@ export default function RollCallBar({
             <ClipboardCheck className="h-4 w-4" /> Roll call
           </span>
           <span className="text-xs text-muted-foreground">
-            For those who have registered on this Planning App/Site, who's confirmed, who's helping,
-            and who's paid for the {publicDinner("Yacht Club dinner", Boolean(sessionEmail))}.
+            For those who have registered on this Planning App/Site: who's confirmed and who's helping.
           </span>
         </div>
 
@@ -200,9 +197,8 @@ export default function RollCallBar({
           </div>
 
           <div className="flex flex-wrap items-start gap-1.5">
-            <Anchor className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="text-base font-semibold text-primary">{yachtPaid.length}</span>
-            <span className="text-muted-foreground">{publicDinner("Yacht Club", Boolean(sessionEmail))} paid</span>
+            {/* Owner 2026-12-11: no paid count or anchor; the treasurer (Ralph) keeps the paid status. */}
+            <span className="text-muted-foreground">{publicDinner("Yacht Club", Boolean(sessionEmail))} dinner/dance</span>
             <span className="text-[10px] text-muted-foreground" data-testid="text-yacht-payment-info-rollcall">
               ($50 / $40 plus-one · {sessionEmail ? `Zelle ${ZELLE_PHONE}, or text to mail a check` : "sign in to see how to pay"})
             </span>
