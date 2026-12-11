@@ -9,6 +9,8 @@ import {
   type Memorial, type MemorialMe, type PageCounts, type QueueItem,
 } from "@/lib/memorial";
 import { MemorialPageView } from "@/components/memorial-page";
+import { PassingReviewDialog, ReportPassingDialog } from "@/components/passing-report";
+import { fetchOrgReports } from "@/lib/passing";
 
 type Opts = { stub: boolean; accessToken: string | null };
 
@@ -87,6 +89,15 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
   const [showQueue, setShowQueue] = useState(false);
   const [queue, setQueue] = useState<QueueItem[] | null>(null);
   const [counts, setCounts] = useState<Record<string, PageCounts>>({});
+  // Report a classmate's passing (2026-12-11): any signed-in classmate; organizers review.
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [openReports, setOpenReports] = useState(0);
+  useEffect(() => {
+    if (!open || !me.can_edit) { setOpenReports(0); return; }
+    fetchOrgReports(opts).then((d) => setOpenReports(d.open)).catch(() => setOpenReports(0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, me.can_edit, reviewOpen]);
   const scroller = useRef<HTMLDivElement>(null);
   const loadMe = () => fetchMemorialMe(opts).then(setMe).catch(() => undefined);
   const load = () => {
@@ -146,6 +157,12 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
           <p className="rounded-md bg-amber-50 p-2 text-center text-xs text-amber-950" data-testid="memorial-organizer-note">
             Organizers: {missingDates} of {rows.length} still need a year. Tap the pencil on a card to add the year or date, or a photo.
           </p>
+        )}
+        {me.can_edit && openReports > 0 && (
+          <div className="flex items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white/70 p-2 text-center text-xs" data-testid="memorial-reports-banner">
+            <span>{openReports} report{openReports === 1 ? "" : "s"} of a classmate&rsquo;s passing to look at.</span>
+            <Button size="sm" className="h-7 text-xs" onClick={() => setReviewOpen(true)} data-testid="memorial-open-reports">Review</Button>
+          </div>
         )}
         {me.can_edit && rows && (waiting > 0 || emptyPages > 0) && (
           <div className="flex flex-wrap items-center justify-center gap-2 rounded-md bg-amber-50 p-2 text-center text-xs text-amber-950" data-testid="memorial-organizer-pages">
@@ -210,9 +227,15 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
           </ul>
         )}
         <p className="text-center text-xs text-muted-foreground">Tap a classmate to open their memorial page and leave a few words.</p>
+        <p className="text-center text-xs text-muted-foreground">
+          Have you heard that a classmate passed away?{" "}
+          <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => setReportOpen(true)} data-testid="memorial-report-passing">Let the organizers know</button>
+        </p>
         </>
         )}
       </DialogContent>
+      <ReportPassingDialog open={reportOpen} onOpenChange={setReportOpen} opts={opts} signedIn={opts.stub || !!opts.accessToken} />
+      {me.can_edit && <PassingReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} opts={opts} onChanged={() => { void load(); }} />}
     </Dialog>
   );
 }

@@ -26,6 +26,8 @@ import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
+import { PassingOutcomeNotice, PassingReportNotice, PassingReviewDialog, ReportPassingDialog } from "@/components/passing-report";
+import type { ClassmatePick } from "@/lib/passing";
 import { PollApprovalNotice, PollHomeCard, PollSigninPrompt, PollsDialog } from "@/components/polls";
 import { fetchDuePoll, fetchPolls, type DuePoll, type Poll } from "@/lib/polls";
 import { fetchJulPlan, isJulSlot, needsPayReminder, dinnerTotal, treasurerName, type JulPlan, type JulSlot } from "@/lib/july-plan";
@@ -36,10 +38,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" ? value : null;
 }
 
 /** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
@@ -130,6 +132,10 @@ export default function Home() {
   const [dirEntries, setDirEntries] = useState<Map<string, DirEntry>>(new Map());
   const [dirLinks, setDirLinks] = useState<YearbookLink[]>([]);
   const [contactEntry, setContactEntry] = useState<DirEntry | null>(null);
+  // Report a classmate's passing (2026-12-11): bhs87.com/#/?tab=report-passing (About page), contact cards, In Memory.
+  const [reportOpen, setReportOpen] = useState(() => tabParamFromUrl() === "report-passing");
+  const [reportPrefill, setReportPrefill] = useState<ClassmatePick | null>(null);
+  const [passingReviewOpen, setPassingReviewOpen] = useState(false);
   const dirOpts = { stub: STUB, accessToken: data.accessToken };
   useEffect(() => {
     if (!canSeePaidList) { setPolls([]); return; }
@@ -551,7 +557,15 @@ export default function Home() {
       <DirectoryDialog open={directoryOpen} onOpenChange={setDirectoryOpen} opts={dirOpts} canView={canSeePaidList} canMessage={canSeePaidList && (org.status.is_organizer || isLead)}
         onSignIn={() => { setDirectoryOpen(false); goSignIn(); }} onEditMine={() => { setMyInfoPrompt(false); setMyInfoOpen(true); }} />
       <MyInfoDialog open={myInfoOpen} onOpenChange={setMyInfoOpen} opts={dirOpts} asPrompt={myInfoPrompt} />
-      <ContactCardDialog entry={contactEntry} onOpenChange={(v) => { if (!v) setContactEntry(null); }} />
+      <ContactCardDialog entry={contactEntry} onOpenChange={(v) => { if (!v) setContactEntry(null); }}
+        onReportPassing={(e) => { setContactEntry(null); setReportPrefill({ roster_id: e.roster_id, yearbook_name: e.yearbook_name, name: e.name, page: null, already_rip: false }); setReportOpen(true); }} />
+      <ReportPassingDialog open={reportOpen} onOpenChange={(v) => { setReportOpen(v); if (!v) setReportPrefill(null); }} opts={dirOpts}
+        signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} prefill={reportPrefill} onSignIn={goSignIn} />
+      <PassingReviewDialog open={passingReviewOpen} onOpenChange={setPassingReviewOpen} opts={dirOpts} onChanged={() => setYearbookReload((n) => n + 1)} />
+      <PassingReportNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !reportOpen && !passingReviewOpen}
+        onReview={() => setPassingReviewOpen(true)} />
+      <PassingOutcomeNotice opts={dirOpts} enabled={!STUB && !!data.accessToken && !otherPopupOpen && !myInfoOpen && !reportOpen}
+        onOpen={() => setReportOpen(true)} />
       <OrganizerQuestions
         onActive={setOrgQuestionShowing}
         accessToken={data.accessToken}

@@ -195,7 +195,7 @@ export function DirectoryDialog({ open, onOpenChange, opts, canView, canMessage,
 }
 
 /** Contact card for one classmate (opened from a yearbook portrait). */
-export function ContactCardDialog({ entry, onOpenChange }: { entry: DirEntry | null; onOpenChange: (v: boolean) => void }) {
+export function ContactCardDialog({ entry, onOpenChange, onReportPassing }: { entry: DirEntry | null; onOpenChange: (v: boolean) => void; onReportPassing?: (e: DirEntry) => void }) {
   return (
     <Dialog open={!!entry} onOpenChange={onOpenChange}>
       <DialogContent className="w-[calc(100vw-1rem)] max-w-sm p-4 sm:p-6" data-testid="dialog-contact-card">
@@ -204,6 +204,11 @@ export function ContactCardDialog({ entry, onOpenChange }: { entry: DirEntry | n
           <DialogDescription>Class Directory &middot; classmates only</DialogDescription>
         </DialogHeader>
         {entry && <ContactDetails e={entry} />}
+        {entry && onReportPassing && (
+          <button type="button" className="mt-1 text-left text-[11px] text-muted-foreground underline underline-offset-2" onClick={() => onReportPassing(entry)} data-testid="contact-report-passing">
+            Heard that {entry.name.split(" ")[0]} has passed away? Let the organizers know
+          </button>
+        )}
       </DialogContent>
     </Dialog>
   );
