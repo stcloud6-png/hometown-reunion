@@ -226,7 +226,8 @@ export default function Home() {
               </button>
             </div>
           </div>
-          <nav className="flex items-center gap-2">
+          {/* Wraps on phones (owner, 2026-12-11): a too-wide row made phones zoom out, which pushed pop-ups off-centre. */}
+          <nav className="flex max-w-full flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" className="gap-1.5 border-amber-400" onClick={() => setJulyOpen(true)} data-testid="nav-july">
               Plan July
             </Button>

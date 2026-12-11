@@ -3,7 +3,8 @@ import HTMLFlipBook from "react-pageflip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChevronLeft, ChevronRight, BookOpen, Search, SlidersHorizontal, Stamp, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, BookOpen, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
+import { YearbookMagnifier } from "@/components/yearbook-magnifier";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MissingPhotosDialog, watermarkText } from "@/components/missing-photos";
 import { MemorialDialog } from "@/components/memorial";
@@ -300,6 +301,9 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
   const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(90);
   const [peopleOpen, setPeopleOpen] = useState(false);
+  // Magnifier (owner, 2026-12-11): off by default; 2.5× or 3.5×.
+  const [magnify, setMagnify] = useState(false);
+  const [magZoom, setMagZoom] = useState(2.5);
   const contactsByPage = useMemo(() => {
     const m = new Map<number, { box: [number, number, number, number]; roster_id: string }[]>();
     for (const c of contacts ?? []) m.set(c.page, [...(m.get(c.page) ?? []), c]);
@@ -572,11 +576,23 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         className="flex h-[96vh] max-h-[96vh] w-[98vw] max-w-5xl flex-col gap-1.5 overflow-hidden p-2.5 supports-[height:100dvh]:h-[96dvh] supports-[height:100dvh]:max-h-[96dvh] sm:p-3"
       >
         {/* One slim bar: title + page controls, so the yearbook gets the height. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-8">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-11 sm:pr-8">
           <DialogTitle className="mr-auto flex items-center gap-1.5 text-sm font-semibold">
             <BookOpen className="h-4 w-4" /> BHS &rsquo;87 Yearbook
           </DialogTitle>
           {!isPhone && <div className="flex items-center gap-x-2">{navControls}</div>}
+          <div className="flex items-center gap-1">
+            <Button variant={magnify ? "default" : "outline"} size="sm" className="h-8 gap-1 px-2.5 text-xs sm:h-7" aria-pressed={magnify}
+              onClick={() => setMagnify((v) => !v)} title="Magnifier: enlarge the small print" data-testid="button-yearbook-magnify">
+              <ZoomIn className="h-4 w-4" /> {magnify ? "Magnify on" : "Magnify"}
+            </Button>
+            {magnify && (
+              <Button variant="outline" size="sm" className="h-8 px-2 text-xs tabular-nums sm:h-7" onClick={() => setMagZoom((z) => (z === 2.5 ? 3.5 : 2.5))}
+                title="How much to enlarge" data-testid="button-yearbook-magnify-level">
+                {magZoom}×
+              </Button>
+            )}
+          </div>
           {searchBox}
           {/* Phone: previous / next always at hand (swiping isn't always reliable); the rest sits in a pop-up. */}
           {isPhone && (
@@ -608,15 +624,23 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           data-testid="yearbook-stage"
         >
           <style>{FRAME_CSS}</style>
+          {magnify && overlays !== null && (
+            <>
+              <YearbookMagnifier zoom={magZoom} onDone={() => setMagnify(false)} />
+              <p className="pointer-events-none absolute inset-x-0 top-1 z-30 mx-auto w-fit rounded-full bg-black/65 px-3 py-1 text-center text-[11px] text-white" data-testid="yearbook-magnify-hint">
+                {isPhone ? "Drag your finger over the page to enlarge it" : "Move the mouse over the page to enlarge it"} · tap Magnify to turn pages again
+              </p>
+            </>
+          )}
           {/* Large previous / next buttons at the sides (owner, 2026-12-09), in addition to the ones in the top bar. */}
           {overlays !== null && (
             <>
               <button type="button" onClick={goPrev} aria-label="Previous page" data-testid="button-yearbook-prev-side"
-                className="absolute left-1 top-1/2 z-20 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
+                className="absolute left-1 top-1/2 z-40 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
                 <ChevronLeft className="h-7 w-7 sm:h-9 sm:w-9" />
               </button>
               <button type="button" onClick={goNext} aria-label="Next page" data-testid="button-yearbook-next-side"
-                className="absolute right-1 top-1/2 z-20 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
+                className="absolute right-1 top-1/2 z-40 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
                 <ChevronRight className="h-7 w-7 sm:h-9 sm:w-9" />
               </button>
             </>
