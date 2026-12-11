@@ -460,3 +460,13 @@
   font-size: clamp(12px, 2vh, 17px); color: #3e2716; background: #f4ecd8cc; border: 1px solid #c9b48a;
   border-radius: 4px; padding: 1px 5px; white-space: nowrap; pointer-events: none;
 }
+
+/* Phone: guide letters in the page's top corners, and the A–Z slider under the book (owner, 2026-12-11). */
+.yb-guide-corner { font-size: 11px; padding: 0 4px; background: #f4ecd8e6; letter-spacing: .04em; }
+.yb-scrub { background: linear-gradient(180deg, #5a3a22, #3e2716); border: 1px solid #2a190d; height: 26px; padding: 0 2px; cursor: pointer; }
+.yb-scrub-l { flex: 1 1 0; display: flex; align-items: center; justify-content: center; font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700; font-size: 11px; color: #f3d98b; border-radius: 3px; }
+.yb-scrub-on { background: #d9b34e; color: #2a190d; }
+.yb-scrub-off { opacity: .3; }
+.yb-scrub-active { background: #fff3c4; color: #2a190d; }
+.yb-scrub-bubble { min-width: 46px; padding: 4px 6px; border-radius: 8px; color: #2a190d; background: #fff3c4; border: 1px solid #9a7a2a; box-shadow: 0 2px 6px rgba(0,0,0,.35); font-family: Georgia, "Times New Roman", serif; }

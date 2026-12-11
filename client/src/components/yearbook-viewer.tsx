@@ -295,6 +295,51 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
 Page.displayName = "Page";
 
 /**
+ * Phone A–Z slider (owner, 2026-12-11): one thin row of letters under the book. Drag along it and a bubble shows the
+ * letter and its page; let go (or tap) to jump to the first last name with that letter. Letters on screen are gold.
+ */
+function LetterScrubber({ lit, onPick }: { lit: Set<string>; onPick: (l: string) => void }) {
+  const LETTERS = [...LEFT_LETTERS, ...RIGHT_LETTERS];
+  const bar = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const letterAt = (x: number) => {
+    const r = bar.current?.getBoundingClientRect();
+    if (!r) return null;
+    const i = Math.min(LETTERS.length - 1, Math.max(0, Math.floor(((x - r.left) / r.width) * LETTERS.length)));
+    return LETTERS[i];
+  };
+  const finish = () => {
+    if (active && LETTER_FIRST_PAGE[active] != null) onPick(active);
+    setActive(null);
+  };
+  const page = active ? LETTER_FIRST_PAGE[active] : null;
+  const idx = active ? LETTERS.indexOf(active) : -1;
+  return (
+    <div className="relative select-none px-1 pb-0.5" data-testid="yearbook-scrubber">
+      {active && (
+        <div className="yb-scrub-bubble pointer-events-none absolute bottom-full z-50 mb-1 -translate-x-1/2" style={{ left: `${((idx + 0.5) / LETTERS.length) * 100}%` }} data-testid="yearbook-scrubber-bubble">
+          <span className="block text-center text-2xl font-bold leading-none">{active}</span>
+          <span className="block whitespace-nowrap text-center text-[10px] leading-tight">{page == null ? "no names" : `page ${page}`}</span>
+        </div>
+      )}
+      <div ref={bar} role="slider" aria-label="Jump to last names starting with a letter" aria-valuemin={0} aria-valuemax={25}
+        aria-valuenow={active ? idx : 0} aria-valuetext={active ?? "A"} tabIndex={0}
+        className="yb-scrub flex touch-none items-stretch justify-between rounded-md"
+        onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); setActive(letterAt(e.clientX)); }}
+        onPointerMove={(e) => { if (active) setActive(letterAt(e.clientX)); }}
+        onPointerUp={finish}
+        onPointerCancel={() => setActive(null)}
+        onKeyDown={(e) => { const k = e.key.toUpperCase(); if (/^[A-Z]$/.test(k) && LETTER_FIRST_PAGE[k] != null) onPick(k); }}>
+        {LETTERS.map((l) => (
+          <span key={l} className={cn("yb-scrub-l", LETTER_FIRST_PAGE[l] == null && "yb-scrub-off", lit.has(l) && "yb-scrub-on", active === l && "yb-scrub-active")}
+            data-testid={`yearbook-scrub-${l}`}>{l}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Full "Panama Eighty-Seven" Balboa yearbook, rendered as a real page-turning
  * flipbook (react-pageflip) over the 163 pre-rendered page images in
  * /public/yearbook/. Opened from the Yearbook logo in the sticky header.
@@ -331,7 +376,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   // Thumb tabs hug the book's outer edges (never over the pages): measure where the book sits in the stage.
   const stageRef = useRef<HTMLDivElement>(null);
   const [overlaysReady, setOverlaysReady] = useState(false);
-  const [bookEdges, setBookEdges] = useState<{ left: number; right: number } | null>(null);
+  const [bookEdges, setBookEdges] = useState<{ left: number; right: number; top: number } | null>(null);
   useEffect(() => {
     const stage = stageRef.current;
     if (!open || !stage) return;
@@ -340,7 +385,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
       if (!book) return;
       const s = stage.getBoundingClientRect(), b = book.getBoundingClientRect();
       if (b.width < 50) return;
-      setBookEdges({ left: Math.round(b.left - s.left), right: Math.round(s.right - b.right) });
+      setBookEdges({ left: Math.round(b.left - s.left), right: Math.round(s.right - b.right), top: Math.round(b.top - s.top) });
     };
     const ro = new ResizeObserver(measure);
     ro.observe(stage);
@@ -657,7 +702,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
 
         <div
           ref={stageRef}
-          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1 px-[3.15rem] sm:px-[5.1rem]", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
+          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", isPhone ? "px-0" : "px-[5.1rem]", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
           data-testid="yearbook-stage"
         >
           <style>{FRAME_CSS}</style>
@@ -671,7 +716,15 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           )}
           {/* Large previous / next buttons at the sides (owner, 2026-12-09), in addition to the ones in the top bar.
               Just above each arrow: the dictionary-style guide letters for the names on screen (owner, 2026-12-11). */}
-          {overlays !== null && (
+          {/* Phone (owner, 2026-12-11): no side arrows or tab columns, so the page gets the full width.
+              The guide letters sit small in the page's top corners; letters are on the A–Z slider below the book. */}
+          {overlays !== null && isPhone && guide && bookEdges && (
+            <>
+              <span className="yb-guide yb-guide-corner absolute z-30" style={{ left: bookEdges.left + 4, top: bookEdges.top + 4 }} data-testid="yearbook-guide-left">{guide.left}</span>
+              <span className="yb-guide yb-guide-corner absolute z-30" style={{ right: bookEdges.right + 4, top: bookEdges.top + 4 }} data-testid="yearbook-guide-right">{guide.right}</span>
+            </>
+          )}
+          {overlays !== null && !isPhone && (
             <>
               <div className="absolute left-1 top-1/2 z-40 -translate-y-1/2">
                 {guide && (
@@ -763,6 +816,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           )}
         </div>
 
+        {isPhone && overlays !== null && <LetterScrubber lit={litLetters} onPick={goToLetter} />}
         {hasChips && !isPhone && (
           // One compact row of small chips, so the flipbook keeps its full size (phones use the pop-up instead).
           <div className="flex flex-wrap items-center gap-1" data-testid="yearbook-overlay-buttons">
