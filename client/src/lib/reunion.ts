@@ -283,7 +283,7 @@ function autoSlotsForTimeOfDay(tod: TimeOfDay): Period[] {
 
 /** The full locked/scheduled events calendar (immutable — organizers manage this list, not attendees). */
 export const SCHEDULED_EVENTS: ScheduledEvent[] = [
-  { id: "yacht-club", label: "Yacht Club 87 Dinner/Dance", note: "Wed 20 evening", days: ["2027-01-20"] },
+  { id: "yacht-club", label: "BHS '87 Dinner/Dance at Club de Yates y Pesca", note: "Wed 20 evening", days: ["2027-01-20"] },
   { id: "bocas", label: "Bocas Del Toro", days: SHOULDER_START },
   // Stable IDs preserve existing saved answers; only the displayed names change.
   { id: "vulcan", label: "Volcán", days: [...SHOULDER_START, ...SHOULDER_END] },
@@ -519,12 +519,22 @@ export interface DateOption {
  * (plain date label + a space + this text — no extra punctuation).
  */
 /**
+ * The venue, by its Spanish name everywhere (owner, 2026-12-11), so classmates and drivers find the right place:
+ * Club de Yates y Pesca on Avenida Balboa is not the Balboa Yacht Club on the Amador Causeway.
+ */
+export const VENUE_NAME = "Club de Yates y Pesca";
+export const VENUE_ADDRESS = "Avenida Balboa (Balboa Avenue), at the marina on the Bay of Panama, Panama City";
+
+/**
  * Owner rule (2026-11-29): before sign-in, the class evening is "BHS '87 Dinner/Dance";
- * the "Yacht Club" name is only shown to signed-in classmates.
+ * the venue name is only shown to signed-in classmates in the planner (the public FAQ names it, owner 2026-12-11).
  */
 export function publicDinner(text: string, signedIn: boolean): string {
   if (signedIn) return text;
   return text
+    .replace(/ (at|·) Club de Yates y Pesca/g, "")
+    .replace(/ \(Club de Yates y Pesca\)/g, "")
+    .replace(/Club de Yates y Pesca/g, "BHS '87 Dinner/Dance")
     .replace(/BHS ?'?87 Yacht Club Dinner(\/Dance)?/g, "BHS '87 Dinner/Dance")
     .replace(/Yacht Club '?87/g, "BHS '87")
     .replace(/Yacht Club dinner/gi, "BHS '87 Dinner/Dance")
@@ -533,7 +543,7 @@ export function publicDinner(text: string, signedIn: boolean): string {
 
 const MILESTONE_LABELS: Record<string, string> = {
   "2027-01-17": "CZR Begins",
-  "2027-01-20": "BHS87 Yacht Club Dinner",
+  "2027-01-20": "BHS '87 Dinner (Club de Yates y Pesca)",
   "2027-01-24": "CZR Ends",
 };
 
@@ -878,7 +888,7 @@ export function tallyWindowDetailed(people: Person[], iso: string, period: Perio
     else if (status === "out") out.out.push(person.name);
     else if (status === "busy") {
       if (isYachtLockSlot(iso, period)) {
-        out.busy.push({ name: person.name, label: "Yacht Club 87 Dinner/Dance" });
+        out.busy.push({ name: person.name, label: "BHS '87 Dinner/Dance at Club de Yates y Pesca" });
       } else {
         const tag = person.slots?.[iso]?.[period]?.t;
         out.busy.push({ name: person.name, label: tag ? labelForTag(tag, activities) : "Existing event" });

@@ -166,7 +166,7 @@ export function periodsForTimeText(text: string | null | undefined): Period[] {
 }
 
 const YACHT_EVENT: ClassEvent = {
-  key: YACHT_KEY, date: "2027-01-20", name: "Yacht Club '87 Dinner/Dance", timeLabel: "Evening",
+  key: YACHT_KEY, date: "2027-01-20", name: "BHS '87 Dinner/Dance at Club de Yates y Pesca", timeLabel: "Evening",
   price: null, periods: ["e"], kind: "class", planOnly: false, soldOut: false, lowStock: null,
 };
 const NAPOLI_EVENT: ClassEvent = {
