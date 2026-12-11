@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { LeadProgressPanel } from "@/components/event-page";
 import { cn } from "@/lib/utils";
 import { DASHBOARD_HIDDEN_IDS, HIDDEN_PILL_IDS, type Activity } from "@/lib/reunion";
 import type { OrganizerSearchRow } from "@/lib/organizer";
@@ -177,6 +178,7 @@ export function OrgLeadsTab({ opts, activities, search }: { opts: Opts; activiti
           ? <>You&rsquo;re top level: you can assign, change or remove event leads, add or remove organizers and set their titles. Classmates who volunteer become lead right away; their Lead dashboard walks them through the WhatsApp group.{topLevelLocked() ? " Top level itself (Ralph, John and Frank) is set by the site owner until September 2027." : ""}</>
           : <>Event leads and organizer roles. Ralph, John and Frank (top level) can make changes; tell one of them if something needs fixing.</>}
       </p>
+      <LeadProgressPanel opts={opts} activities={activities} />
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Event leads</h3>
         <div className="flex flex-wrap gap-2">

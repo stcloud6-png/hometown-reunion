@@ -27,6 +27,7 @@ import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
 import { VenueDialog } from "@/components/venue-dialog";
+import { EventJoinPrompt, EventPageDialog, LeadNudgeNotice } from "@/components/event-page";
 import { PassingOutcomeNotice, PassingReportNotice, PassingReviewDialog, ReportPassingDialog } from "@/components/passing-report";
 import type { ClassmatePick } from "@/lib/passing";
 import { PollApprovalNotice, PollHomeCard, PollSigninPrompt, PollsDialog } from "@/components/polls";
@@ -39,10 +40,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "event" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "event" ? value : null;
 }
 
 /** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
@@ -50,6 +51,12 @@ function memorialPersonFromUrl(): string | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const v = new URLSearchParams(query).get("person");
   return v && /^(yb|r):.{1,120}$/.test(v) ? v : null;
+}
+
+/** Event page link: #/?tab=event&a=<activity id>. */
+function eventIdFromUrl(): string | null {
+  const v = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("a");
+  return v && /^[a-z0-9_-]{2,40}$/i.test(v) ? v : null;
 }
 
 function initialTabFromUrl(): "entry" | "dashboard" {
@@ -139,6 +146,8 @@ export default function Home() {
   const [passingReviewOpen, setPassingReviewOpen] = useState(false);
   // Dinner/Dance venue + gate words (signed in): bhs87.com/#/?tab=venue (class-of-1987 FAQ), and the Dinner/Dance card.
   const [venueOpen, setVenueOpen] = useState(() => tabParamFromUrl() === "venue");
+  // Event page (part 4, 2026-12-11): bhs87.com/#/?tab=event&a=<activity id>, the dashboard cards, the join reminder.
+  const [eventId, setEventId] = useState<string | null>(() => (tabParamFromUrl() === "event" ? eventIdFromUrl() : null));
   const dirOpts = { stub: STUB, accessToken: data.accessToken };
   useEffect(() => {
     if (!canSeePaidList) { setPolls([]); return; }
@@ -506,6 +515,7 @@ export default function Home() {
             isAdmin={data.isAdmin}
             ledActivityIds={data.ledActivityIds}
             onSaveChatLink={data.saveChatLink}
+            onOpenEvent={(STUB ? !!data.sessionEmail : !!data.accessToken) ? (id) => setEventId(id) : undefined}
             onFetchMemberDirectory={data.fetchMemberDirectory}
             onSuggestResource={data.suggestResource}
             onVolunteerLead={data.volunteerLead}
@@ -565,6 +575,12 @@ export default function Home() {
         onReportPassing={(e) => { setContactEntry(null); setReportPrefill({ roster_id: e.roster_id, yearbook_name: e.yearbook_name, name: e.name, page: null, already_rip: false }); setReportOpen(true); }} />
       <ReportPassingDialog open={reportOpen} onOpenChange={(v) => { setReportOpen(v); if (!v) setReportPrefill(null); }} opts={dirOpts}
         signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} prefill={reportPrefill} onSignIn={goSignIn} />
+      <EventPageDialog open={!!eventId} onOpenChange={(v) => { if (!v) setEventId(null); }} opts={dirOpts} activityId={eventId} activities={data.activities}
+        onOpenLead={() => { setLeadFocus(eventId); setLeadOpen(true); }} />
+      <EventJoinPrompt opts={dirOpts} activities={data.activities} onOpen={(id) => setEventId(id)}
+        enabled={!STUB && !!data.accessToken && !otherPopupOpen && !myInfoOpen && !reportOpen && !eventId && !venueOpen} />
+      <LeadNudgeNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !eventId}
+        onReview={() => { setOrganizerTab("leads"); setOrganizerOpen(true); }} />
       <VenueDialog open={venueOpen} onOpenChange={setVenueOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
       <PassingReviewDialog open={passingReviewOpen} onOpenChange={setPassingReviewOpen} opts={dirOpts} onChanged={() => setYearbookReload((n) => n + 1)} />
       <PassingReportNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !reportOpen && !passingReviewOpen}

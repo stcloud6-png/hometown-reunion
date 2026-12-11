@@ -82,6 +82,8 @@ interface DashboardProps {
   /** Events this signed-in visitor organizes, as reported by the database. */
   ledActivityIds?: string[];
   onSaveChatLink?: (activityId: string, chatLink: string | null) => Promise<void>;
+  /** Event page (2026-12-11): RSVP, who's going, WhatsApp group. Only passed for signed-in classmates. */
+  onOpenEvent?: (activityId: string) => void;
   onFetchMemberDirectory?: () => Promise<MemberDirectoryRow[]>;
   /** Opens the sign-in form; used by the "sign in to see" notes on signed-in-only sections. */
   onSignIn?: () => void;
@@ -168,6 +170,7 @@ export default function Dashboard({
   isAdmin = false,
   ledActivityIds = [],
   onSaveChatLink = async () => {},
+  onOpenEvent,
   onFetchMemberDirectory,
   onSignIn,
 }: DashboardProps) {
@@ -408,6 +411,11 @@ export default function Dashboard({
                         canEdit={canEditEvent(cluster.activity.id)}
                         onSave={onSaveChatLink}
                       />
+                      {onOpenEvent && (
+                        <Button size="sm" variant="outline" className="mt-1.5" onClick={() => onOpenEvent(cluster.activity.id)} data-testid={`open-event-${cluster.activity.id}`}>
+                          Event page: RSVP &amp; who&rsquo;s going
+                        </Button>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-1">
