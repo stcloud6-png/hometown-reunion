@@ -49,6 +49,7 @@ export const MONTH_WINDOWS: Record<string, [string, string][]> = {
   Ca: [["02-01", "05-01"]], // Q (owner, 2026-12-06)
   De: [["12-01", "12-31"]], // H (owner, 2026-12-06)
   Bi: [["09-17", "10-15"]], // R (owner, 2026-12-06)
+  Vi: [["02-13", "04-01"]], // AA (owner, 2026-12-11)
   St: [["09-17", "10-15"]], // R overlay
   Po1: [["01-01", "12-31"]],
   Bu: [["03-15", "06-19"], ["08-25", "11-07"]], // 15 Mar – 7 Nov, none 20 Jun – 24 Aug (11-22)
@@ -162,7 +163,7 @@ export const DEMO_PLACES: WeatherPlace[] = [
   ["Ca", 2, ["spring"]], ["De", 2, ["fall"]],
   ["Bi", 2, ["fall"]], ["St", 2, ["fall"]],
   ["O", 3, ["spring", "fall"]], ["N1", 3, ["summer"]], ["N2", 3, ["fall"]],
-  ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]],
+  ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]], ["Vi", 4, ["spring"]],
   ["Ti", 5, ["spring", "summer", "fall"]], ["Du", 5, ["spring", "summer", "fall"]], ["Vl", 5, ["spring", "summer", "fall"]], ["Sr", 5, ["spring", "summer", "fall"]],
 ].map(([code, g, seasons], i) => ({
   code: code as string,
@@ -195,8 +196,29 @@ export const TRAIL_GROUPS: { id: Trail["group"]; label: string }[] = [
 ];
 
 export const TRAILS: Trail[] = [
-  // Owner's favourites first, then the others; lettered A–H, J–N, P–R in display order (I and O are location codes) (2026-11-23; no "I",
+  // Owner's favourites first, then the others; lettered AA, A–H, J–N, P–R in display order (I and O are location codes) (2026-11-23; no "I",
   // to avoid confusion with location code I). Titles come from weather_trail_titles(pin).
+  // AA (owner, 2026-12-11): a favourite placed before A. Leave Orlando 6 Feb (before its tree peak); E a one-week stopover (owner: two weeks
+  // at most), Vi for the mild coastal weeks, then Sa in its cool, low-pollen months; back in Orlando after 15 Apr, out again by 15 Jun; O then N1 (warmest, lowest
+  // pollen order); back after 15 Sep; 90 Schengen days on the mainland ending with 14 days at De; home 10–20 Dec.
+  {
+    id: "AA", label: "Option AA", group: "fav",
+    stops: [
+      { code: "Orlando", from: "01-01", to: "02-06" },
+      { code: "E", from: "02-06", to: "02-13" },
+      { code: "Vi", from: "02-13", to: "04-01" },
+      { code: "Sa", from: "04-01", to: "05-17" },
+      { code: "Orlando", from: "05-17", to: "06-10" },
+      { code: "O", from: "06-10", to: "06-30" },
+      { code: "N1", from: "07-01", to: "09-16" },
+      { code: "Orlando", from: "09-16", to: "09-20" },
+      { code: "Bi", from: "09-20", to: "10-18" },
+      { code: "Se", from: "10-18", to: "11-15" },
+      { code: "Po1", from: "11-15", to: "12-04" },
+      { code: "De", from: "12-04", to: "12-18" },
+      { code: "Orlando", from: "12-18", to: "12-31" },
+    ],
+  },
   // A (owner, 2026-12-06): O 30 Aug – 26 Sep and Orlando from 26 Sep replace Bu + Sa (fewer high pollen days).
   {
     id: "A", label: "Option A", group: "fav",
