@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { AlertTriangle, Anchor, CheckCircle2, ExternalLink, Info, Ticket, Users } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Info, Ticket, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,9 +80,8 @@ export function YachtGate({ value, onChange, disabled, who, zellePhone, signedIn
   return (
     <Card data-testid="card-yacht-gate">
       <CardHeader>
-        <WhoPopover who={who} ticketLabel="Paid" paidOnly testId="who-yacht">
-          <CardTitle className="flex items-center gap-2"><Anchor className="h-5 w-5" /> {signedIn ? "Yacht Club '87 Dinner/Dance" : "BHS '87 Dinner/Dance"} — Wed Jan 20, evening</CardTitle>
-        </WhoPopover>
+        {/* Owner 2026-12-11: no "N paid" count here; the treasurer (Ralph) keeps the paid/attending status. */}
+        <CardTitle className="flex items-center gap-2">{signedIn ? "Yacht Club '87 Dinner/Dance" : "BHS '87 Dinner/Dance"} — Wed Jan 20, evening</CardTitle>
         <p className="text-sm text-muted-foreground">
           The class event everyone should be at. Let us know where you stand — you can change this later.
         </p>

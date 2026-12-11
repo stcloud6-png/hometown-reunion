@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Anchor, CheckCircle2, Loader2, Mail } from "lucide-react";
+import { CheckCircle2, Loader2, Mail } from "lucide-react";
 import { EMAIL_PATTERN, ZELLE_PHONE, type Person } from "@/lib/reunion";
 
 interface YachtPaymentDialogProps {
@@ -70,13 +70,13 @@ export default function YachtPaymentDialog({ isDemo, sessionEmail, myPerson, onS
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setLinkSent(false); setError(null); } }}>
       <DialogTrigger asChild>
         <Button size="sm" variant={alreadyPaid ? "outline" : "secondary"} data-testid="button-open-yacht-payment">
-          <Anchor className="mr-1 h-4 w-4" /> {alreadyPaid ? "Update Yacht Club payment" : "Mark Yacht Club payment"}
+          {alreadyPaid ? "Update Yacht Club payment" : "Mark Yacht Club payment"}
         </Button>
       </DialogTrigger>
       <DialogContent data-testid="dialog-yacht-payment">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Anchor className="h-5 w-5" /> Yacht Club Dinner &amp; Dance
+            Yacht Club Dinner &amp; Dance
           </DialogTitle>
           <p className="text-sm text-muted-foreground">
             Everyone's slot is already reserved for Wed, Jan 20.
