@@ -526,19 +526,11 @@ export const VENUE_NAME = "Club de Yates y Pesca";
 export const VENUE_ADDRESS = "Avenida Balboa (Balboa Avenue), at the marina on the Bay of Panama, Panama City";
 
 /**
- * Owner rule (2026-11-29): before sign-in, the class evening is "BHS '87 Dinner/Dance";
- * the venue name is only shown to signed-in classmates in the planner (the public FAQ names it, owner 2026-12-11).
+ * The venue name used to be hidden before sign-in (owner rule 2026-11-29). Owner, 2026-12-11: say "Club de Yates y Pesca"
+ * everywhere, for everyone. Kept as a pass-through so the call sites stay readable.
  */
-export function publicDinner(text: string, signedIn: boolean): string {
-  if (signedIn) return text;
-  return text
-    .replace(/ (at|·) Club de Yates y Pesca/g, "")
-    .replace(/ \(Club de Yates y Pesca\)/g, "")
-    .replace(/Club de Yates y Pesca/g, "BHS '87 Dinner/Dance")
-    .replace(/BHS ?'?87 Yacht Club Dinner(\/Dance)?/g, "BHS '87 Dinner/Dance")
-    .replace(/Yacht Club '?87/g, "BHS '87")
-    .replace(/Yacht Club dinner/gi, "BHS '87 Dinner/Dance")
-    .replace(/Yacht Club/g, "BHS '87 Dinner/Dance");
+export function publicDinner(text: string, _signedIn: boolean): string {
+  return text;
 }
 
 const MILESTONE_LABELS: Record<string, string> = {

@@ -4,6 +4,7 @@
  * Data: public.directory + private.directory_emails via directory_* / org_directory_* functions.
  * No contact details live in site code.
  */
+import { normalizePhone } from "@/lib/phone";
 import { supabaseRpc } from "@/lib/reunion";
 
 export interface DirEntry {
@@ -83,7 +84,15 @@ export async function dirPromptSeen(o: Opts, skipped: boolean): Promise<void> {
   if (o.stub) { stubMe = { ...stubMe, prompt_due: false, first_time: false }; return; }
   await supabaseRpc("directory_prompt_seen", { p_skipped: skipped }, o.accessToken);
 }
-export async function saveMyDir(o: Opts, f: DirForm): Promise<DirMe> {
+/** Format the phone before saving (same rules as the database); throws a friendly message if it can't be read. */
+function cleanPhone(f: DirForm): DirForm {
+  const p = normalizePhone(f.phone);
+  if (p && typeof p === "object") throw new Error(p.error);
+  return { ...f, phone: p ?? "" };
+}
+
+export async function saveMyDir(o: Opts, fIn: DirForm): Promise<DirMe> {
+  const f = cleanPhone(fIn);
   if (o.stub) {
     stubMe = { ...stubMe, complete: true, prompt_due: false, entry: { ...stubMe.entry, ...f, email_confirmed: true, confirmed_at: new Date().toISOString() } };
     return stubMe;
@@ -101,7 +110,8 @@ export async function fetchOrgDirectory(o: Opts): Promise<{ entries: DirEntry[];
   if (o.stub) return { entries: STUB, open_emails: [{ email: "someone@example.invalid", confidence: "several", reason: "first name only", suggested: "Alex Example", suggested_id: "r1", alternatives: [{ id: "r2", name: "Sam Sample" }] }] };
   return supabaseRpc("org_directory_list", {}, o.accessToken);
 }
-export async function orgSaveDir(o: Opts, rosterId: string, f: DirForm): Promise<void> {
+export async function orgSaveDir(o: Opts, rosterId: string, fIn: DirForm): Promise<void> {
+  const f = cleanPhone(fIn);
   if (o.stub) return;
   await supabaseRpc("org_directory_save", {
     p_roster_id: rosterId, p_spouse: f.spouse, p_phone: f.phone, p_whatsapp: f.whatsapp, p_hometown: f.hometown, p_email: f.email,

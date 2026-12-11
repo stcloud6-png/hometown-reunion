@@ -81,7 +81,7 @@ export function YachtGate({ value, onChange, disabled, who, zellePhone, signedIn
     <Card data-testid="card-yacht-gate">
       <CardHeader>
         {/* Owner 2026-12-11: no "N paid" count here; the treasurer (Ralph) keeps the paid/attending status. */}
-        <CardTitle className="flex items-center gap-2">{signedIn ? "BHS '87 Dinner/Dance at Club de Yates y Pesca" : "BHS '87 Dinner/Dance"} — Wed Jan 20, evening</CardTitle>
+        <CardTitle className="flex items-center gap-2">BHS '87 Dinner/Dance at Club de Yates y Pesca — Wed Jan 20, evening</CardTitle>
         <p className="text-sm text-muted-foreground">
           The class event everyone should be at. Let us know where you stand — you can change this later.
           {onVenue && <>{" "}<button type="button" className="font-medium text-primary underline underline-offset-2" onClick={onVenue} data-testid="button-venue">Getting there{signedIn ? " (and what to tell the gate guard)" : ""}</button></>}
