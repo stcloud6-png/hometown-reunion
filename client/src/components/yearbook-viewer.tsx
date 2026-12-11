@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { MissingPhotosDialog, watermarkText } from "@/components/missing-photos";
 import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
+import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
@@ -114,6 +115,8 @@ interface YearbookViewerProps {
   memorialOpts?: { stub: boolean; accessToken: string | null };
   /** Open the In Memory page straight away (bhs87.com/#/?tab=in-memory, organizer sign-in prompt). */
   initialMemorialOpen?: boolean;
+  /** Open one classmate's memorial page straight away (bhs87.com/#/?tab=in-memory&person=…). */
+  initialMemorialKey?: string | null;
 }
 
 /**
@@ -296,7 +299,7 @@ Page.displayName = "Page";
  * flipbook (react-pageflip) over the 163 pre-rendered page images in
  * /public/yearbook/. Opened from the Yearbook logo in the sticky header.
  */
-export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false }: YearbookViewerProps) {
+export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false, initialMemorialKey = null }: YearbookViewerProps) {
   const [memorialOpen, setMemorialOpen] = useState(initialMemorialOpen);
   useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
   const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(90);
@@ -319,6 +322,38 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const isPhone = usePhoneLayout();
   const flipBookRef = useRef<any>(null);
   const [currentPage, setCurrentPage] = useState(0);
+  // Portrait = one page at a time (phones, narrow windows); landscape = two-page spreads.
+  const [singlePage, setSinglePage] = useState(isPhone);
+  useEffect(() => setSinglePage(isPhone), [isPhone]);
+  const onScreen = useMemo(() => visiblePages(currentPage, singlePage, TOTAL_PAGES), [currentPage, singlePage]);
+  const guide = useMemo(() => guideFor(onScreen), [onScreen]);
+  const litLetters = useMemo(() => lettersOnScreen(onScreen), [onScreen]);
+  // Thumb tabs hug the book's outer edges (never over the pages): measure where the book sits in the stage.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [overlaysReady, setOverlaysReady] = useState(false);
+  const [bookEdges, setBookEdges] = useState<{ left: number; right: number } | null>(null);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!open || !stage) return;
+    const measure = () => {
+      const book = stage.querySelector(".yearbook-flipbook") as HTMLElement | null;
+      if (!book) return;
+      const s = stage.getBoundingClientRect(), b = book.getBoundingClientRect();
+      if (b.width < 50) return;
+      setBookEdges({ left: Math.round(b.left - s.left), right: Math.round(s.right - b.right) });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+    const t = window.setInterval(measure, 500); // the flipbook sizes itself after mount; cheap, and stops when closed
+    measure();
+    return () => { ro.disconnect(); window.clearInterval(t); };
+  }, [open, zoom, isPhone, overlaysReady]);
+  function goToLetter(l: string) {
+    const p = LETTER_FIRST_PAGE[l];
+    if (p == null) return;
+    flipBookRef.current?.pageFlip()?.turnToPage(p - 1);
+    setCurrentPage(p - 1);
+  }
   // Page to open on when the book is rebuilt for a new layout (e.g. phone turned sideways); fixed per layout.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const startPage = useMemo(() => currentPage, [isPhone]);
@@ -365,6 +400,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
     if (fetchOverlays) setOverlayError(true);
   }, [reloadKey, fetchOverlays]);
 
+  useEffect(() => setOverlaysReady(overlays !== null), [overlays]);
   const byPage = useMemo(() => {
     const m = new Map<number, YearbookOverlay[]>();
     for (const o of overlays ?? []) m.set(o.page, [...(m.get(o.page) ?? []), o]);
@@ -620,7 +656,8 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         </div>
 
         <div
-          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
+          ref={stageRef}
+          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1 px-[3.15rem] sm:px-[5.1rem]", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
           data-testid="yearbook-stage"
         >
           <style>{FRAME_CSS}</style>
@@ -632,17 +669,49 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
               </p>
             </>
           )}
-          {/* Large previous / next buttons at the sides (owner, 2026-12-09), in addition to the ones in the top bar. */}
+          {/* Large previous / next buttons at the sides (owner, 2026-12-09), in addition to the ones in the top bar.
+              Just above each arrow: the dictionary-style guide letters for the names on screen (owner, 2026-12-11). */}
           {overlays !== null && (
             <>
-              <button type="button" onClick={goPrev} aria-label="Previous page" data-testid="button-yearbook-prev-side"
-                className="absolute left-1 top-1/2 z-40 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
-                <ChevronLeft className="h-7 w-7 sm:h-9 sm:w-9" />
-              </button>
-              <button type="button" onClick={goNext} aria-label="Next page" data-testid="button-yearbook-next-side"
-                className="absolute right-1 top-1/2 z-40 flex h-28 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
-                <ChevronRight className="h-7 w-7 sm:h-9 sm:w-9" />
-              </button>
+              <div className="absolute left-1 top-1/2 z-40 -translate-y-1/2">
+                {guide && (
+                  <span className="yb-guide absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2" title="First last name on this page" data-testid="yearbook-guide-left">{guide.left}</span>
+                )}
+                <button type="button" onClick={goPrev} aria-label="Previous page" data-testid="button-yearbook-prev-side"
+                  className="flex h-28 w-7 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
+                  <ChevronLeft className="h-7 w-7 sm:h-9 sm:w-9" />
+                </button>
+              </div>
+              <div className="absolute right-1 top-1/2 z-40 -translate-y-1/2">
+                {guide && (
+                  <span className="yb-guide absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2" title="Last last name on this page" data-testid="yearbook-guide-right">{guide.right}</span>
+                )}
+                <button type="button" onClick={goNext} aria-label="Next page" data-testid="button-yearbook-next-side"
+                  className="flex h-28 w-7 items-center justify-center rounded-md bg-black/10 text-foreground/70 transition hover:bg-black/25 hover:text-foreground sm:h-40 sm:w-12">
+                  <ChevronRight className="h-7 w-7 sm:h-9 sm:w-9" />
+                </button>
+              </div>
+              {/* Thumb index, like an old dictionary: A–M down the left edge, N–Z down the right.
+                  Each tab opens the first senior portrait page for last names starting with that letter. */}
+              {([["left", LEFT_LETTERS], ["right", RIGHT_LETTERS]] as const).map(([side, letters]) => (
+                <nav key={side} aria-label={side === "left" ? "Last names A to M" : "Last names N to Z"} data-testid={`yearbook-thumb-${side}`}
+                  className={cn("yb-thumbs absolute top-1/2 z-30 flex -translate-y-1/2 flex-col", side === "left" ? "yb-thumbs-l" : "yb-thumbs-r")}
+                  style={bookEdges ? { [side]: `max(var(--yb-arrow-end), calc(${side === "left" ? bookEdges.left : bookEdges.right}px - var(--yb-tab-w) - 1px))` } : undefined}>
+                  {letters.map((l) => {
+                    const page = LETTER_FIRST_PAGE[l];
+                    return (
+                      <button key={l} type="button" disabled={page == null} onClick={() => goToLetter(l)}
+                        className={cn("yb-thumb", side === "left" ? "yb-thumb-l" : "yb-thumb-r", litLetters.has(l) && "yb-thumb-on")}
+                        title={page == null ? `No last names starting with ${l}` : `Last names starting with ${l} (page ${page})`}
+                        aria-label={page == null ? `${l}: no classmates` : `Go to last names starting with ${l}`}
+                        aria-current={litLetters.has(l) ? "true" : undefined}
+                        data-testid={`yearbook-thumb-${l}`}>
+                        {l}
+                      </button>
+                    );
+                  })}
+                </nav>
+              ))}
             </>
           )}
           {highlight && (
@@ -655,7 +724,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           // Phones: the book's box is kept narrower than two pages, so the flipbook always shows
           // one page at a time (and turns one page per tap/swipe), even with the phone sideways.
           <div className={cn("mx-auto flex items-center justify-center")} data-testid="yearbook-zoom-box"
-            style={{ height: `${zoom}%`, width: `${zoom}%`, ...(isPhone ? { maxWidth: `calc((100dvh - 96px) * 0.774 * ${zoom / 100})` } : {}) }}>
+            style={{ height: `${zoom}%`, width: isPhone ? "100%" : `${zoom}%`, ...(isPhone ? { maxWidth: `calc((100dvh - 96px) * 0.774 * ${zoom / 100})` } : {}) }}>
           <HTMLFlipBook
             key={`${isPhone ? "yearbook-flipbook-phone" : "yearbook-flipbook"}-${zoom}`}
             ref={flipBookRef}
@@ -683,6 +752,8 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             className="yearbook-flipbook"
             style={{}}
             onFlip={(e: any) => setCurrentPage(e.data)}
+            onChangeOrientation={(e: any) => setSinglePage(e.data === "portrait")}
+            onInit={(e: any) => { if (e?.data?.mode) setSinglePage(e.data.mode === "portrait"); }}
           >
             {pages.map((p) => (
               <Page key={p} pageNumber={p} overlays={byPage.get(p)} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} onMemorial={memorialOpts ? () => setMemorialOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
@@ -700,7 +771,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         )}
       </DialogContent>
       <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} orgOpts={memorialOpts} />
-      {memorialOpts && <MemorialDialog open={memorialOpen} onOpenChange={setMemorialOpen} opts={memorialOpts} />}
+      {memorialOpts && <MemorialDialog open={memorialOpen} onOpenChange={setMemorialOpen} opts={memorialOpts} initialKey={initialMemorialKey} />}
     </Dialog>
   );
 }

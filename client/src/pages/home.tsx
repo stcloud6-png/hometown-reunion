@@ -42,6 +42,13 @@ function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos
   return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" ? value : null;
 }
 
+/** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
+function memorialPersonFromUrl(): string | null {
+  const query = window.location.hash.split("?")[1] ?? "";
+  const v = new URLSearchParams(query).get("person");
+  return v && /^(yb|r):.{1,120}$/.test(v) ? v : null;
+}
+
 function initialTabFromUrl(): "entry" | "dashboard" {
   return tabParamFromUrl() === "dashboard" ? "dashboard" : "entry";
 }
@@ -566,7 +573,7 @@ export default function Home() {
       <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
         pollStart={pollStart} onPollStartUsed={() => setPollStart(null)} onPromptAction={promptAction} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
-        memorialOpts={dirOpts} initialMemorialOpen={memorialLink}
+        memorialOpts={dirOpts} initialMemorialOpen={memorialLink} initialMemorialKey={memorialLink ? memorialPersonFromUrl() : null}
         contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />
     </div>
   );
