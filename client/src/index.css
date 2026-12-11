@@ -434,3 +434,29 @@
   color: #e00000; -webkit-text-stroke: 0.09em #fff; paint-order: stroke fill;
   text-shadow: 0 0 0.12em rgba(0,0,0,.55), 0 0.04em 0.1em rgba(0,0,0,.6);
 }
+
+/* Yearbook thumb index (owner, 2026-12-11): leather tabs with gold letters, like an old dictionary's fore-edge cuts. */
+.yb-thumbs { gap: clamp(1px, 0.35vh, 4px); --yb-tab-w: 17px; --yb-arrow-end: 2.1rem; }
+@media (min-width: 640px) { .yb-thumbs { --yb-tab-w: 24px; --yb-arrow-end: 3.35rem; } }
+.yb-thumbs-l { left: var(--yb-arrow-end); }
+.yb-thumbs-r { right: var(--yb-arrow-end); }
+.yb-thumb {
+  display: flex; align-items: center; justify-content: center;
+  width: var(--yb-tab-w); height: clamp(17px, 3.6vh, 30px);
+  font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: clamp(10px, 1.7vh, 14px); line-height: 1;
+  color: #f3d98b; background: linear-gradient(180deg, #5a3a22, #3e2716);
+  border: 1px solid #2a190d; box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  opacity: .9; transition: transform .12s, opacity .12s, background .12s;
+}
+.yb-thumb-l { border-radius: 9px 2px 2px 9px; }
+.yb-thumb-r { border-radius: 2px 9px 9px 2px; }
+.yb-thumb:hover:not(:disabled), .yb-thumb:focus-visible { opacity: 1; background: linear-gradient(180deg, #7a4f2e, #563620); }
+.yb-thumb-l:hover:not(:disabled) { transform: translateX(-2px); }
+.yb-thumb-r:hover:not(:disabled) { transform: translateX(2px); }
+.yb-thumb-on, .yb-thumb-on:hover:not(:disabled) { opacity: 1; color: #2a190d; background: linear-gradient(180deg, #f6dc8c, #d9b34e); border-color: #9a7a2a; }
+.yb-thumb:disabled { opacity: .28; cursor: default; }
+.yb-guide {
+  font-family: Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: .06em;
+  font-size: clamp(12px, 2vh, 17px); color: #3e2716; background: #f4ecd8cc; border: 1px solid #c9b48a;
+  border-radius: 4px; padding: 1px 5px; white-space: nowrap; pointer-events: none;
+}

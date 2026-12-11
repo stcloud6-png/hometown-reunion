@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ImagePlus, Pencil, X } from "lucide-react";
+import { BookOpen, Camera, Check, Images, ImagePlus, MessageSquare, Pencil, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import {
-  approveMemorialPhoto, diedLabel, fetchMemorialMe, fetchMemorials, pageImage, portraitCrop, saveMemorial,
-  type Memorial, type MemorialMe,
+  approveMemorialPhoto, diedLabel, fetchMemorialMe, fetchMemorials, fetchPageCounts, fetchQueue, pageImage, portraitCrop, reviewTribute, saveMemorial,
+  type Memorial, type MemorialMe, type PageCounts, type QueueItem,
 } from "@/lib/memorial";
+import { MemorialPageView } from "@/components/memorial-page";
 
 type Opts = { stub: boolean; accessToken: string | null };
 
-function Portrait({ m }: { m: Memorial }) {
+export function Portrait({ m }: { m: Memorial }) {
   if (m.photo_url) return <img src={m.photo_url} alt={m.name} className="h-full w-full object-cover" loading="lazy" />;
   if (m.page && m.box) {
     // The crop frame has the portrait's own shape (so % offsets line up with the scan), centred in the card;
@@ -75,22 +76,68 @@ function EditRow({ m, opts, me, onSaved, onClose }: { m: Memorial; opts: Opts; m
  * Yearbook → "In Memory of": classmates we've lost, each with the year (or date) as a soft watermark.
  * Organizers see a pencil on each card to add the year/date and a photo.
  */
-export function MemorialDialog({ open, onOpenChange, opts }: { open: boolean; onOpenChange: (v: boolean) => void; opts: Opts }) {
+export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: { open: boolean; onOpenChange: (v: boolean) => void; opts: Opts; initialKey?: string | null }) {
   const { toast } = useToast();
   const [rows, setRows] = useState<Memorial[] | null>(null);
   const [me, setMe] = useState<MemorialMe>({ can_edit: false, can_approve: false });
   const [editing, setEditing] = useState<string | null>(null);
-  const load = () => fetchMemorials(opts).then(setRows).catch(() => setRows([]));
+  // Memorial pages (2026-12-11): tap a card → that classmate's page; organizers can open the list of messages waiting.
+  const [person, setPerson] = useState<string | null>(initialKey);
+  useEffect(() => { if (initialKey) setPerson(initialKey); }, [initialKey]);
+  const [showQueue, setShowQueue] = useState(false);
+  const [queue, setQueue] = useState<QueueItem[] | null>(null);
+  const [counts, setCounts] = useState<Record<string, PageCounts>>({});
+  const scroller = useRef<HTMLDivElement>(null);
+  const loadMe = () => fetchMemorialMe(opts).then(setMe).catch(() => undefined);
+  const load = () => {
+    void fetchPageCounts(opts).then(setCounts).catch(() => undefined);
+    return fetchMemorials(opts).then(setRows).catch(() => setRows([]));
+  };
+  const loadQueue = () => fetchQueue(opts).then((q) => setQueue(q.tributes)).catch(() => setQueue([]));
   useEffect(() => {
     if (!open) return;
-    setRows(null); void load();
-    fetchMemorialMe(opts).then(setMe).catch(() => undefined);
+    setRows(null); void load(); void loadMe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, opts.accessToken]);
+  useEffect(() => { if (showQueue) { setQueue(null); void loadQueue(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [showQueue]);
+  const openPerson = (k: string | null) => { setPerson(k); setShowQueue(false); scroller.current?.scrollTo({ top: 0 }); };
   const missingDates = (rows ?? []).filter((r) => !r.died_year).length;
+  const waiting = (me.pending_tributes ?? 0) + (me.can_approve ? me.pending_photos ?? 0 : 0);
+  const emptyPages = (rows ?? []).filter((r) => !counts[r.key]?.has_bio).length;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto bg-[#f1ede4]" data-testid="dialog-memorial">
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setPerson(null); setShowQueue(false); } }}>
+      <DialogContent ref={scroller} className="max-h-[90vh] max-w-3xl overflow-y-auto bg-[#f1ede4]" data-testid="dialog-memorial">
+        {person ? (
+          <>
+            <DialogTitle className="sr-only">Memorial page</DialogTitle>
+            <MemorialPageView memorialKey={person} opts={opts} me={me} portrait={(m) => <Portrait m={m} />} onBack={() => openPerson(null)}
+              onChanged={() => { void load(); void loadMe(); }} />
+          </>
+        ) : showQueue ? (
+          <>
+            <DialogTitle className="font-serif text-xl">Classmates&rsquo; words waiting for approval</DialogTitle>
+            <DialogDescription>Any organizer can approve. Approved words show on the classmate&rsquo;s memorial page for everyone.</DialogDescription>
+            <Button size="sm" variant="ghost" className="-ml-2 w-fit" onClick={() => setShowQueue(false)}>&larr; In Memory of</Button>
+            {queue === null ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p> : queue.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Nothing waiting. Thank you!</p>
+            ) : (
+              <ul className="space-y-2" data-testid="memorial-queue">
+                {queue.map((q) => (
+                  <li key={q.id} className="rounded-md border border-amber-300 bg-white/80 p-3">
+                    <p className="text-xs font-semibold text-muted-foreground">For <button type="button" className="underline" onClick={() => openPerson(q.key)}>{q.name}</button> · from {q.author}</p>
+                    <p className="mt-1 whitespace-pre-line font-serif">{q.body}</p>
+                    <div className="mt-2 flex justify-end gap-1.5">
+                      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={async () => { await reviewTribute(opts, q.id, "declined").catch((e) => toast({ title: String(e), variant: "destructive" })); void loadQueue(); void loadMe(); }}>Don&rsquo;t post</Button>
+                      <Button size="sm" className="h-7 gap-1 text-xs" onClick={async () => { await reviewTribute(opts, q.id, "approved").catch((e) => toast({ title: String(e), variant: "destructive" })); void loadQueue(); void loadMe(); void load(); }} data-testid="memorial-queue-approve"><Check className="h-3 w-3" /> Approve</Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {me.can_approve && (me.pending_photos ?? 0) > 0 && <p className="text-xs text-muted-foreground">{me.pending_photos} gallery photo{me.pending_photos === 1 ? "" : "s"} also waiting. Look for &ldquo;Waiting&rdquo; on the classmates&rsquo; pages.</p>}
+          </>
+        ) : (
+        <>
         <DialogTitle className="text-center font-serif text-2xl">In Memory of</DialogTitle>
         <DialogDescription className="text-center font-serif">
           Balboa High School, Class of &rsquo;87. Forever part of our class.
@@ -99,6 +146,16 @@ export function MemorialDialog({ open, onOpenChange, opts }: { open: boolean; on
           <p className="rounded-md bg-amber-50 p-2 text-center text-xs text-amber-950" data-testid="memorial-organizer-note">
             Organizers: {missingDates} of {rows.length} still need a year. Tap the pencil on a card to add the year or date, or a photo.
           </p>
+        )}
+        {me.can_edit && rows && (waiting > 0 || emptyPages > 0) && (
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-md bg-amber-50 p-2 text-center text-xs text-amber-950" data-testid="memorial-organizer-pages">
+            {emptyPages > 0 && <span>{emptyPages} memorial page{emptyPages === 1 ? "" : "s"} still need a life story. Tap a classmate to start one.</span>}
+            {(me.pending_tributes ?? 0) > 0 && (
+              <Button size="sm" className="h-7 gap-1 text-xs" onClick={() => setShowQueue(true)} data-testid="memorial-open-queue">
+                <MessageSquare className="h-3.5 w-3.5" /> {me.pending_tributes} message{me.pending_tributes === 1 ? "" : "s"} waiting for approval
+              </Button>
+            )}
+          </div>
         )}
         {rows === null ? (
           <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
@@ -111,8 +168,11 @@ export function MemorialDialog({ open, onOpenChange, opts }: { open: boolean; on
               const when = diedLabel(m);
               return (
                 <li key={m.key} className="flex flex-col items-center gap-1.5" data-testid="memorial-card">
-                  <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted shadow-md grayscale-[35%]">
-                    <Portrait m={m} />
+                  <div className="group relative aspect-[4/5] w-full overflow-hidden bg-muted shadow-md grayscale-[35%] transition hover:grayscale-0 hover:shadow-lg">
+                    <button type="button" className="absolute inset-0 block h-full w-full cursor-pointer" onClick={() => openPerson(m.key)}
+                      aria-label={`Open ${m.name}'s memorial page`} data-testid="memorial-card-open">
+                      <Portrait m={m} />
+                    </button>
                     <div className="pointer-events-none absolute inset-x-1 bottom-[8%] flex select-none flex-wrap items-baseline justify-center gap-x-1.5 font-serif font-semibold leading-none text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,.85)]"
                       data-testid="memorial-watermark">
                       <span style={{ fontSize: "clamp(22px, 6.5vw, 38px)" }}>RIP</span>
@@ -128,7 +188,14 @@ export function MemorialDialog({ open, onOpenChange, opts }: { open: boolean; on
                       </button>
                     )}
                   </div>
-                  <span className="text-center font-serif text-sm">{m.name}</span>
+                  <button type="button" className="text-center font-serif text-sm hover:underline" onClick={() => openPerson(m.key)}>{m.name}</button>
+                  {counts[m.key] && (counts[m.key].has_bio || counts[m.key].photos > 0 || counts[m.key].tributes > 0) && (
+                    <span className="-mt-1 flex items-center gap-2 text-[11px] text-muted-foreground" data-testid="memorial-card-counts">
+                      {counts[m.key].has_bio && <span className="inline-flex items-center gap-0.5" title="Life story"><BookOpen className="h-3 w-3" /> Story</span>}
+                      {counts[m.key].photos > 0 && <span className="inline-flex items-center gap-0.5" title="Photos"><Images className="h-3 w-3" /> {counts[m.key].photos}</span>}
+                      {counts[m.key].tributes > 0 && <span className="inline-flex items-center gap-0.5" title="Messages"><MessageSquare className="h-3 w-3" /> {counts[m.key].tributes}</span>}
+                    </span>
+                  )}
                   {m.yearbook_name && m.yearbook_name !== m.name && <span className="-mt-1 text-center text-[11px] text-muted-foreground">yearbook: {m.yearbook_name}</span>}
                   {m.photo_pending && me.can_approve && (
                     <div className="flex gap-1">
@@ -141,6 +208,9 @@ export function MemorialDialog({ open, onOpenChange, opts }: { open: boolean; on
               );
             })}
           </ul>
+        )}
+        <p className="text-center text-xs text-muted-foreground">Tap a classmate to open their memorial page and leave a few words.</p>
+        </>
         )}
       </DialogContent>
     </Dialog>

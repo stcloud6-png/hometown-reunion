@@ -21,3 +21,18 @@ assert.equal(describeChange({ ...base, action: "new_name", old: "self", new: "ap
 assert.equal(describeChange({ ...base, action: "new_name", old: "pending", new: "approved: Demo Classmate" }), "approved the new name Demo Classmate (yearbook: Demo Classmate)");
 assert.equal(describeChange({ ...base, action: "missing_photo", old: null, new: "photo added" }), "added a Missing photos picture for Demo Classmate");
 console.log("memorial: ok");
+
+// Memorial pages (2026-12-11)
+import { firstNameOf, memorialLink, paragraphs, safeLink } from "@/lib/memorial";
+assert.equal(firstNameOf("Sandi Graves (Rogers)"), "Sandi");
+assert.equal(memorialLink("yb:Demo Name", "https://bhs87.com"), "https://bhs87.com/#/?tab=in-memory&person=yb%3ADemo%20Name");
+assert.deepEqual(paragraphs("One\nline two\n\n  Two  \n\n\n"), ["One\nline two", "Two"]);
+assert.deepEqual(paragraphs(null), []);
+assert.equal(safeLink("javascript:alert(1)"), null);
+assert.equal(safeLink("http://example.org"), null);
+assert.equal(safeLink("https://example.org/obit"), "https://example.org/obit");
+assert.equal(describeChange({ ...base, action: "memorial", old: null, new: "life story added" }), "wrote the life story on Demo Classmate's memorial page");
+assert.equal(describeChange({ ...base, action: "memorial", old: null, new: "gallery photo waiting for approval" }), "added a photo (waiting for approval) to Demo Classmate's memorial page");
+assert.equal(describeChange({ ...base, action: "memorial", old: "pending", new: "tribute approved" }), "approved a classmate's words on Demo Classmate's memorial page");
+assert.equal(describeChange({ ...base, action: "memorial", old: null, new: "photo added" }), "added a memorial photo for Demo Classmate");
+console.log("memorial pages ok");
