@@ -43,19 +43,21 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
   showWatermarks: boolean;
   /** Follows the yearbook's Titles button: purple frame + label, as on the portraits. */
   showTitles?: boolean;
-  /** Follows the yearbook's RIP button; the RIP button here switches it too (owner, 2026-12-09). */
+  /** @deprecated (2026-12-11): RIP is now this page's own show/hide switch, off by default. */
   showRip?: boolean;
   onRipChange?: (on: boolean) => void;
 }) {
-  const [ripLocal, setRipLocal] = useState(showRip);
-  useEffect(() => setRipLocal(showRip), [showRip]);
-  const ripOn = onRipChange ? showRip : ripLocal;
-  const toggleRip = () => (onRipChange ? onRipChange(!showRip) : setRipLocal((v) => !v));
+  // Show / hide switches (owner, 2026-12-11): both off by default, so the page's permanent cards are the
+  // classmates who graduated with the class but missed picture day. RIP and Honorary '87 cards appear when switched on.
+  const [ripOn, setRipOn] = useState(false);
+  const toggleRip = () => setRipOn((v) => !v);
   const [photos, setPhotos] = useState<MissingPhoto[] | null>(null);
-  // Honorary '87 (gray frame + label): own button on this page, off by default (owner, 2026-11-21).
   const [showHonorary, setShowHonorary] = useState(false);
-  const hasHonorary = !!photos?.some((p) => p.honorary);
-  const hasRip = !!photos?.some((p) => p.rip);
+  const ripCount = photos?.filter((p) => p.rip).length ?? 0;
+  const honoraryCount = photos?.filter((p) => p.honorary).length ?? 0;
+  const hasHonorary = honoraryCount > 0;
+  const hasRip = ripCount > 0;
+  const shown = (photos ?? []).filter((p) => (!p.rip || ripOn) && (!p.honorary || showHonorary));
   useEffect(() => {
     if (!open || !fetchPhotos) return;
     let cancelled = false;
@@ -72,33 +74,36 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
           Classmates who missed the senior portrait shoot or graduation, in the photos they shared with us.
         </DialogDescription>
         {(hasHonorary || hasRip) && (
-          <div className="flex justify-end gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5" data-testid="missing-photo-switches">
+            <span className="mr-auto text-[11px] text-muted-foreground">Also show:</span>
             {hasRip && (
-              <button type="button" aria-pressed={ripOn} onClick={toggleRip} title="In memoriam"
+              <button type="button" aria-pressed={ripOn} onClick={toggleRip} title="Show or hide classmates we've lost"
                 className={cn("yb-chip", ripOn && "yb-chip-on")}
                 style={ripOn ? { backgroundColor: "#3f3f46", borderColor: "#27272a", color: "#fff" } : undefined}
                 data-testid="button-missing-rip">
-                RIP
+                RIP ({ripCount}) {ripOn ? "· on" : "· off"}
               </button>
             )}
             {hasHonorary && <button type="button" aria-pressed={showHonorary} onClick={() => setShowHonorary((v) => !v)}
-              title="Part of the class, but didn't graduate with it"
+              title="Show or hide classmates who were part of the class but didn't graduate with it"
               className={cn("yb-chip", showHonorary && "yb-chip-on")}
               style={showHonorary ? { backgroundColor: "#8a8f98", borderColor: "#6b7078", color: "#fff" } : undefined}
               data-testid="button-missing-honorary">
-              Honorary &rsquo;87
+              Honorary &rsquo;87 ({honoraryCount}) {showHonorary ? "· on" : "· off"}
             </button>}
           </div>
         )}
         {photos === null ? (
           <p className="py-10 text-center text-sm text-muted-foreground">Loading photos…</p>
+        ) : photos.length > 0 && shown.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Switch on RIP or Honorary &rsquo;87 above to see those classmates.</p>
         ) : photos.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground" data-testid="text-missing-photos-empty">
             No photos yet. Missing from the yearbook? Sign in on the main page and add yours.
           </p>
         ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4" data-testid="list-missing-photos">
-            {photos.map((p) => (
+            {shown.map((p) => (
               <li key={p.id} className="flex flex-col items-center gap-1.5">
                 <div className={cn("relative aspect-[4/5] w-full overflow-hidden bg-muted shadow-md",
                   showTitles && p.titles.length > 0 && "outline outline-[3px] outline-[#8e24aa]",
