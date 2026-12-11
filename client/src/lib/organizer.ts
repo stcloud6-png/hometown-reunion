@@ -121,6 +121,10 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "declined") return `sent ${t} back with a note`;
       if (c.new === "closed") return `closed ${t}`;
       if (c.new === "deleted") return `deleted ${t}`;
+      if (c.new?.startsWith("reworded")) return `reworded ${t}`;
+      if (c.new?.startsWith("results: ")) return `set ${t} to ${c.new === "results: organizers only" ? "organizers-only results" : "show totals to classmates"}`;
+      if (c.new === "asked at sign-in") return `set ${t} to be asked at sign-in`;
+      if (c.new === "not asked at sign-in") return `stopped asking ${t} at sign-in`;
       return `started ${t}`;
     }
     case "missing_photo":
@@ -138,6 +142,8 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "removed") return `removed ${who} as an organizer`;
       if (c.new?.startsWith("added")) return `added ${who} as an organizer${c.new.includes("top level") ? " (top level)" : ""}${c.new.includes(": ") ? `, ${c.new.split(": ").slice(1).join(": ")}` : ""}`;
       return `set ${who}'s role to ${c.new ?? "organizer"}`;
+    case "message":
+      return c.new ?? "sent a message";
     case "event_detail":
       return `set the ${c.name ?? "event"} location to ${c.new ?? ""}`;
     default:

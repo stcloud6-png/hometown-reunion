@@ -8,6 +8,7 @@ import {
   dirPromptSeen, fetchDirMe, fetchDirectory, fetchOrgDirectory, formFrom, looksLikeEmail, matchesSearch, orgAssignEmail, orgSaveDir,
   phoneDigits, saveMyDir, whatsappLink, type DirEntry, type DirForm, type DirMe, type OpenEmail,
 } from "@/lib/directory";
+import { DirectoryMessaging } from "@/components/directory-messaging";
 
 type Opts = { stub: boolean; accessToken: string | null };
 
@@ -134,9 +135,10 @@ export function MyInfoDialog({ open, onOpenChange, opts, asPrompt, onSaved }: { 
 }
 
 /** The Class Directory (signed-in classmates). */
-export function DirectoryDialog({ open, onOpenChange, opts, canView, onSignIn, onEditMine }: {
-  open: boolean; onOpenChange: (v: boolean) => void; opts: Opts; canView: boolean; onSignIn: () => void; onEditMine: () => void;
+export function DirectoryDialog({ open, onOpenChange, opts, canView, canMessage, onSignIn, onEditMine }: {
+  open: boolean; onOpenChange: (v: boolean) => void; opts: Opts; canView: boolean; canMessage?: boolean; onSignIn: () => void; onEditMine: () => void;
 }) {
+  const [messaging, setMessaging] = useState(false);
   const [list, setList] = useState<DirEntry[] | null>(null);
   const [q, setQ] = useState("");
   const [onlyWithInfo, setOnlyWithInfo] = useState(true);
@@ -159,6 +161,8 @@ export function DirectoryDialog({ open, onOpenChange, opts, canView, onSignIn, o
           </p>
         ) : (
           <>
+            {canMessage && open && <DirectoryMessaging opts={opts} onActiveChange={setMessaging} />}
+            {!messaging && <>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -182,6 +186,7 @@ export function DirectoryDialog({ open, onOpenChange, opts, canView, onSignIn, o
               </ul>
             )}
             <p className="text-xs text-muted-foreground">{list ? `${list.filter((e) => e.email || e.phone).length} of ${list.length} classmates have contact details.` : ""} Missing someone? Organizers can add details.</p>
+            </>}
           </>
         )}
       </DialogContent>
