@@ -74,3 +74,54 @@ assert.equal(percent(0, 0), 0);
 assert.equal(describeChange({ action: "poll", name: "Shirts", reunion: null, old: null, new: "pending" }), 'sent the poll "Shirts" for approval');
 assert.equal(describeChange({ action: "poll", name: "Shirts", reunion: null, old: "pending", new: "live" }), 'posted the poll "Shirts"');
 console.log("polls: ok");
+
+// ---------------------------------------------------------------- Class Awards survey (2026-12-11)
+{
+  const { computeAwards, tiebreakDraft, answerText, showMonth, draftProblems: dp } = await import("@/lib/polls");
+  type Q = Parameters<typeof computeAwards>[0]["questions"][number];
+  const q = (over: Partial<Q>): Q => ({ id: "x", prompt: "P", kind: "number", options: [], counts: [], responses: 0, mine: null, answers: [], awards: [], ...over });
+  const poll = { questions: [
+    q({ kind: "month", awards: [{ label: "Married the Longest", rule: "earliest" }, { label: "Newest Newlyweds", rule: "latest" }],
+      answers: [{ name: "A", choices: [], text: null, month: "1990-06" }, { name: "B", choices: [], text: null, month: "1990-06" }, { name: "C", choices: [], text: null, month: "2024-02" }, { name: "D", choices: [], text: null, month: null }] }),
+    q({ kind: "number", awards: [{ label: "Most Grandkids", rule: "most" }],
+      answers: [{ name: "A", choices: [], text: null, number: 5 }, { name: "B", choices: [], text: null, number: 2 }, { name: "C", choices: [], text: null, number: 0 }, { name: "D", choices: [], text: null, number: 2 }] }),
+    q({ kind: "number", awards: [{ label: "Most Pets", rule: "most" }], answers: [{ name: "A", choices: [], text: null, number: 0 }] }),
+    q({ kind: "year", awards: [{ label: "First to Retire", rule: "earliest" }], answers: [{ name: "B", choices: [], text: null, number: 2019 }, { name: "A", choices: [], text: null, number: 2015 }] }),
+    q({ kind: "yesno", options: ["Yes", "No"], awards: [{ label: "Service Member", rule: "yes" }],
+      answers: [{ name: "A", choices: [0], text: "Navy" }, { name: "B", choices: [1], text: null }, { name: "D", choices: [0], text: null }] }),
+    q({ kind: "text", awards: [{ label: "Farthest Traveled", rule: "judge" }], answers: [{ name: "A", choices: [], text: "Seoul" }, { name: "B", choices: [], text: "" }] }),
+    q({ kind: "single", options: ["x", "y"], awards: [] }),
+  ] };
+  const r = computeAwards(poll);
+  assert.equal(r.length, 7);
+  const by = (l: string) => r.find((x) => x.label === l)!;
+  assert.deepEqual(by("Married the Longest").leaders.map((e) => e.name), ["A", "B"]);
+  assert.equal(by("Married the Longest").tie, true);
+  assert.equal(by("Married the Longest").leaders[0].value, "Jun 1990");
+  assert.deepEqual(by("Married the Longest").runnersUp.map((e) => e.name), ["C"]);
+  assert.deepEqual(by("Newest Newlyweds").leaders.map((e) => e.name), ["C"]);
+  assert.equal(by("Newest Newlyweds").tie, false);
+  assert.deepEqual(by("Most Grandkids").leaders.map((e) => e.name), ["A"]);
+  assert.deepEqual(by("Most Grandkids").runnersUp.map((e) => e.name), ["B", "D"]);
+  assert.equal(by("Most Grandkids").answered, 3, "zeros don't count for 'most'");
+  assert.deepEqual(by("Most Pets").leaders, [], "nobody with any pets: no leader");
+  assert.deepEqual(by("First to Retire").leaders.map((e) => e.name), ["A"]);
+  assert.deepEqual(by("Service Member").leaders.map((e) => e.name), ["A", "D"]);
+  assert.equal(by("Service Member").tie, false);
+  assert.deepEqual(by("Farthest Traveled").leaders, [{ name: "A", value: "Seoul" }]);
+
+  const t = tiebreakDraft("Class Awards Survey", r)!;
+  assert.equal(t.questions.length, 1);
+  assert.equal(t.questions[0].kind, "single");
+  assert.deepEqual(t.questions[0].options, ["A", "B"]);
+  assert.match(t.questions[0].prompt, /^Married the Longest: tied at Jun 1990/);
+  assert.deepEqual(dp(t, null), [], "the tie-break draft is ready to save");
+  assert.equal(tiebreakDraft("x", r.filter((x) => !x.tie)), null);
+
+  assert.equal(showMonth("2001-06"), "Jun 2001");
+  assert.equal(answerText({ kind: "yesno", options: ["Yes", "No"] }, { choices: [0], text: "Army" }), "Yes (Army)");
+  assert.equal(answerText({ kind: "number", options: [] }, { choices: [], text: null, number: 0 }), "0");
+  // New types need no choices in the builder.
+  assert.deepEqual(dp({ title: "Survey", intro: "", questions: [{ prompt: "How many?", kind: "number", options: [] }, { prompt: "Served?", kind: "yesno", options: [] }, { prompt: "When?", kind: "month", options: [] }] }, null), []);
+  console.log("ok class awards");
+}
