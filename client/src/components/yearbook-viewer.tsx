@@ -142,6 +142,10 @@ const MISSING_LINK_BOX = { left: 74.8, top: 12.46 + 18.53 + 4.6, width: 17.14 };
 const MEMORIAL_LINK_TOP = MISSING_LINK_BOX.top + 4.2;
 /** The book opens at 90% of the space so the whole page fits (owner, 2026-12-09); 100% is one tap away. */
 const ZOOMS = [80, 90, 100] as const;
+/** Phones (owner, 2026-12-11): 100% already fills the width, so the steps go up: 100 / 110 / 120%, opening at 110% (owner chose 110 after seeing 100/110/120).
+ *  Above 100% the page is wider than the screen; slide the page sideways to see its edges. */
+const PHONE_ZOOMS = [100, 110, 120] as const;
+const PHONE_ZOOM_DEFAULT = 110;
 
 /** A single flip-able page — react-pageflip clones this as a forwardRef so the
  * page element itself is what gets the flip transform applied. */
@@ -347,7 +351,7 @@ function LetterScrubber({ lit, onPick }: { lit: Set<string>; onPick: (l: string)
 export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false, initialMemorialKey = null }: YearbookViewerProps) {
   const [memorialOpen, setMemorialOpen] = useState(initialMemorialOpen);
   useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
-  const [zoom, setZoom] = useState<(typeof ZOOMS)[number]>(90);
+  const [zoom, setZoom] = useState<number>(90);
   const [peopleOpen, setPeopleOpen] = useState(false);
   // Magnifier (owner, 2026-12-11): off by default; 2.5× or 3.5×.
   const [magnify, setMagnify] = useState(false);
@@ -365,6 +369,8 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const [missingNames, setMissingNames] = useState<MissingPhoto[] | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
   const isPhone = usePhoneLayout();
+  // Phones open at 120% (owner, 2026-12-11); other screens at 90%.
+  useEffect(() => { setZoom(isPhone ? PHONE_ZOOM_DEFAULT : 90); }, [isPhone]);
   const flipBookRef = useRef<any>(null);
   const [currentPage, setCurrentPage] = useState(0);
   // Portrait = one page at a time (phones, narrow windows); landscape = two-page spreads.
@@ -376,7 +382,24 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   // Thumb tabs hug the book's outer edges (never over the pages): measure where the book sits in the stage.
   const stageRef = useRef<HTMLDivElement>(null);
   const [overlaysReady, setOverlaysReady] = useState(false);
-  const [bookEdges, setBookEdges] = useState<{ left: number; right: number; top: number } | null>(null);
+  const [stageW, setStageW] = useState(0);
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!open || !st) return;
+    const ro = new ResizeObserver(() => setStageW(st.clientWidth));
+    ro.observe(st); setStageW(st.clientWidth);
+    return () => ro.disconnect();
+  }, [open, overlaysReady]);
+  // Above 100% on a phone, start with the page centred; the classmate slides sideways to see the edges.
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!isPhone || !st) return;
+    const t = window.setTimeout(() => { st.scrollLeft = (st.scrollWidth - st.clientWidth) / 2; }, 80);
+    return () => window.clearTimeout(t);
+  }, [isPhone, zoom, stageW, overlaysReady]);
+  // left/right: gap between the stage's visible edges and the book (desktop tabs). gl/gr/gt: where the phone's corner
+  // guide letters go, in the stage's scrolled coordinates, clamped to the part of the book that's on screen.
+  const [bookEdges, setBookEdges] = useState<{ left: number; right: number; top: number; gl: number; gr: number; gt: number } | null>(null);
   useEffect(() => {
     const stage = stageRef.current;
     if (!open || !stage) return;
@@ -385,13 +408,18 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
       if (!book) return;
       const s = stage.getBoundingClientRect(), b = book.getBoundingClientRect();
       if (b.width < 50) return;
-      setBookEdges({ left: Math.round(b.left - s.left), right: Math.round(s.right - b.right), top: Math.round(b.top - s.top) });
+      const visL = Math.max(b.left, s.left), visR = Math.min(b.right, s.right), visT = Math.max(b.top, s.top);
+      setBookEdges({
+        left: Math.round(b.left - s.left), right: Math.round(s.right - b.right), top: Math.round(b.top - s.top),
+        gl: Math.round(visL - s.left + stage.scrollLeft), gr: Math.round(visR - s.left + stage.scrollLeft), gt: Math.round(visT - s.top + stage.scrollTop),
+      });
     };
     const ro = new ResizeObserver(measure);
     ro.observe(stage);
+    stage.addEventListener("scroll", measure, { passive: true });
     const t = window.setInterval(measure, 500); // the flipbook sizes itself after mount; cheap, and stops when closed
     measure();
-    return () => { ro.disconnect(); window.clearInterval(t); };
+    return () => { ro.disconnect(); window.clearInterval(t); stage.removeEventListener("scroll", measure); };
   }, [open, zoom, isPhone, overlaysReady]);
   function goToLetter(l: string) {
     const p = LETTER_FIRST_PAGE[l];
@@ -399,9 +427,9 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
     flipBookRef.current?.pageFlip()?.turnToPage(p - 1);
     setCurrentPage(p - 1);
   }
-  // Page to open on when the book is rebuilt for a new layout (e.g. phone turned sideways); fixed per layout.
+  // Page to open on when the book is rebuilt for a new layout or book size (phone turned sideways, zoom button); keeps your page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const startPage = useMemo(() => currentPage, [isPhone]);
+  const startPage = useMemo(() => currentPage, [isPhone, zoom]);
   const [jumpValue, setJumpValue] = useState("");
   const [overlays, setOverlays] = useState<YearbookOverlay[] | null>(fetchOverlays ? null : []);
   const [showWatermarks, setShowWatermarks] = useState(() => Date.now() < WATERMARKS_ON_UNTIL);
@@ -536,7 +564,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
       />
       <Button size="sm" className="h-7 px-2 text-xs" onClick={jumpToPage} data-testid="button-yearbook-jump">Go</Button>
       <Button variant="outline" size="sm" className="h-7 px-2 text-xs tabular-nums" title="Book size (tap to change)"
-        onClick={() => setZoom((z) => ZOOMS[(ZOOMS.indexOf(z) + 1) % ZOOMS.length])} data-testid="button-yearbook-zoom">
+        onClick={() => setZoom((z) => { const list: readonly number[] = isPhone ? PHONE_ZOOMS : ZOOMS; return list[(list.indexOf(z) + 1) % list.length]; })} data-testid="button-yearbook-zoom">
         {zoom}%
       </Button>
     </>
@@ -702,7 +730,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
 
         <div
           ref={stageRef}
-          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", isPhone ? "px-0" : "px-[5.1rem]", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
+          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", isPhone ? "items-start justify-start overflow-auto px-0" : "px-[5.1rem]", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
           data-testid="yearbook-stage"
         >
           <style>{FRAME_CSS}</style>
@@ -720,8 +748,8 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
               The guide letters sit small in the page's top corners; letters are on the A–Z slider below the book. */}
           {overlays !== null && isPhone && guide && bookEdges && (
             <>
-              <span className="yb-guide yb-guide-corner absolute z-30" style={{ left: bookEdges.left + 4, top: bookEdges.top + 4 }} data-testid="yearbook-guide-left">{guide.left}</span>
-              <span className="yb-guide yb-guide-corner absolute z-30" style={{ right: bookEdges.right + 4, top: bookEdges.top + 4 }} data-testid="yearbook-guide-right">{guide.right}</span>
+              <span className="yb-guide yb-guide-corner absolute z-30" style={{ left: bookEdges.gl + 4, top: bookEdges.gt + 4 }} data-testid="yearbook-guide-left">{guide.left}</span>
+              <span className="yb-guide yb-guide-corner absolute z-30 -translate-x-full" style={{ left: bookEdges.gr - 4, top: bookEdges.gt + 4 }} data-testid="yearbook-guide-right">{guide.right}</span>
             </>
           )}
           {overlays !== null && !isPhone && (
@@ -777,7 +805,9 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           // Phones: the book's box is kept narrower than two pages, so the flipbook always shows
           // one page at a time (and turns one page per tap/swipe), even with the phone sideways.
           <div className={cn("mx-auto flex items-center justify-center")} data-testid="yearbook-zoom-box"
-            style={{ height: `${zoom}%`, width: isPhone ? "100%" : `${zoom}%`, ...(isPhone ? { maxWidth: `calc((100dvh - 96px) * 0.774 * ${zoom / 100})` } : {}) }}>
+            style={isPhone
+              ? { width: stageW ? Math.round(stageW * zoom / 100) : `${zoom}%`, height: stageW ? Math.round(stageW * zoom / 100 / 0.774) : "100%", flexShrink: 0, margin: "auto" }
+              : { height: `${zoom}%`, width: `${zoom}%` }}>
           <HTMLFlipBook
             key={`${isPhone ? "yearbook-flipbook-phone" : "yearbook-flipbook"}-${zoom}`}
             ref={flipBookRef}

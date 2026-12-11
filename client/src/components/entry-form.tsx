@@ -75,6 +75,8 @@ import {
 } from "@/lib/reunion";
 
 interface EntryFormProps {
+  /** Open "Dinner/Dance: getting there" (venue + gate words after sign-in). */
+  onVenue?: () => void;
   initial?: Person | null;
   activities: Activity[];
   eventPlans: EventPlan[];
@@ -158,7 +160,7 @@ const LEGEND_ITEMS: { status: SlotStatus; label: string; hint: string }[] = [
   { status: "private", label: "Private", hint: "Private / unavailable" },
 ];
 
-export default function EntryForm({ initial, activities, eventPlans, tickets = [], onSave, onSuggestActivity, onGoToDashboard, people, isDemo, sessionEmail, onSendSignInLink, onConfirmYachtPaid, onSaveMieventoIntents, onSaveMieventoTicketStatus, myIdentity, onSignOut, linkError, onCheckEmailTaken, roster = [], myRoster = null, claimError, onConfirmYearbook, myMissingPhoto = null, onUploadMissingPhoto }: EntryFormProps) {
+export default function EntryForm({ initial, activities, eventPlans, tickets = [], onSave, onSuggestActivity, onGoToDashboard, people, isDemo, sessionEmail, onSendSignInLink, onConfirmYachtPaid, onSaveMieventoIntents, onSaveMieventoTicketStatus, myIdentity, onSignOut, linkError, onCheckEmailTaken, roster = [], myRoster = null, claimError, onConfirmYearbook, myMissingPhoto = null, onUploadMissingPhoto, onVenue }: EntryFormProps) {
   const { toast } = useToast();
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
@@ -355,7 +357,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
         clash.forEach((k) => delete next2[k]);
         setEventAnswers(next2);
         if (eventsDone) setSlots((prev) => applyYachtToSlots(applyAnswersToSlots(prev, next2, catalog, arrival, departure), next));
-        toast({ title: publicDinner("Wed evening is the Yacht Club", signedIn), description: `Unticked ${clash.map((k) => catalog.find((c) => c.key === k)?.name).join(", ")}.` });
+        toast({ title: publicDinner("Wed evening is the Dinner/Dance at Club de Yates y Pesca", signedIn), description: `Unticked ${clash.map((k) => catalog.find((c) => c.key === k)?.name).join(", ")}.` });
       }
     }
   }
@@ -545,7 +547,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
     const hit = findRepeat(label, [
       ...visiblePills.map((a) => ({ id: a.id, label: a.label, kind: "pill" as const })),
       ...catalog.map((e) => ({ id: e.key, label: e.name, kind: "event" as const })),
-      { id: YACHT_KEY, label: "Yacht Club Dinner Dance", kind: "event" as const },
+      { id: YACHT_KEY, label: "BHS '87 Dinner/Dance", kind: "event" as const },
     ]);
     if (hit) {
       setSuggestHit(hit);
@@ -598,7 +600,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
       return;
     }
     if (!yachtStatus) {
-      setValidationError("Please answer the Yacht Club question above.");
+      setValidationError("Please answer the BHS '87 Dinner/Dance question above.");
       return;
     }
     if (attending === null) {
@@ -898,7 +900,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
       </Card>
       )}
 
-      {showYachtSection && <YachtGate value={yachtStatus} onChange={changeYacht} who={whoGoing[YACHT_KEY]} zellePhone={sessionEmail ? ZELLE_PHONE : null} signedIn={signedIn} />}
+      {showYachtSection && <YachtGate value={yachtStatus} onChange={changeYacht} who={whoGoing[YACHT_KEY]} zellePhone={sessionEmail ? ZELLE_PHONE : null} signedIn={signedIn} onVenue={onVenue} />}
 
       {showGridSection && (
         <ClassEventsGrid
@@ -931,7 +933,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
               will plan accordingly.
             </p>
             {suggestedEvents.length === 0 && <p>
-              MiEvento events are optional and require separate tickets, not included in the {publicDinner("Yacht Club dinner", signedIn)} fee.
+              MiEvento events are optional and require separate tickets, not included in the BHS &rsquo;87 Dinner/Dance fee.
               Selecting a time slot does not purchase a ticket.{" "}
               <a href={MIEVENTO_TICKET_URL} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
                 Check current prices and buy/reserve on MiEvento
@@ -949,7 +951,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                   Selecting an event here does not buy or reserve a ticket.
                 </p>
                 <p className="text-sm font-medium">
-                  Separate paid tickets are required. These events are not included in the {publicDinner("Yacht Club 87 Dinner/Dance", signedIn)} fee.
+                  Separate paid tickets are required. These events are not included in the BHS &rsquo;87 Dinner/Dance fee.
                 </p>
                 <a className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline underline-offset-2"
                   href={MIEVENTO_TICKET_URL} target="_blank" rel="noreferrer" data-testid="link-review-mievento">
@@ -1007,7 +1009,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                   <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
                     <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary" data-testid="checkbox-ticket-costs"
                       checked={ticketCostsAcknowledged} onChange={(e) => setTicketCostsAcknowledged(e.target.checked)} />
-                    <span>I understand these optional events cost extra, are not included in the Yacht Club fee, and require separate tickets through MiEvento.</span>
+                    <span>I understand these optional events cost extra, are not included in the BHS '87 Dinner/Dance fee, and require separate tickets through MiEvento.</span>
                   </label>
                   <Button type="button" className="min-h-11 h-auto whitespace-normal" data-testid="button-confirm-events"
                     disabled={(!eventChoiceMade && selectedEventCount === 0) || !ticketCostsAcknowledged}
@@ -1082,7 +1084,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                               onMouseLeave={scheduleHideYachtOverlay}
                             >
                               <Lock className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
-                              <span>{publicDinner("Yacht Club 87", signedIn)}</span>
+                              <span>{publicDinner("Club de Yates y Pesca", signedIn)}</span>
                             </div>
                           ) : (
                             <div className="space-y-1">
@@ -1395,7 +1397,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
           >
             <p className="font-medium">Count me in</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              I plan to attend the Reunion, I have paid for the Yacht Club BHS87 event, and I have paid or currently
+              I plan to attend the Reunion, I have paid for the BHS &rsquo;87 Dinner/Dance, and I have paid or currently
               in the process of registering/paying for MiEvento tickets, so I definitely want the interest groups
               to plan around my scheduled events.
             </p>

@@ -70,13 +70,13 @@ export default function YachtPaymentDialog({ isDemo, sessionEmail, myPerson, onS
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setLinkSent(false); setError(null); } }}>
       <DialogTrigger asChild>
         <Button size="sm" variant={alreadyPaid ? "outline" : "secondary"} data-testid="button-open-yacht-payment">
-          {alreadyPaid ? "Update Yacht Club payment" : "Mark Yacht Club payment"}
+          {alreadyPaid ? "Update Dinner/Dance payment" : "Mark Dinner/Dance payment"}
         </Button>
       </DialogTrigger>
       <DialogContent data-testid="dialog-yacht-payment">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            Yacht Club Dinner &amp; Dance
+            BHS &rsquo;87 Dinner &amp; Dance &middot; Club de Yates y Pesca
           </DialogTitle>
           <p className="text-sm text-muted-foreground">
             Everyone's slot is already reserved for Wed, Jan 20.

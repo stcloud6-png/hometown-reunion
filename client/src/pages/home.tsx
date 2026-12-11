@@ -26,6 +26,7 @@ import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
+import { VenueDialog } from "@/components/venue-dialog";
 import { PassingOutcomeNotice, PassingReportNotice, PassingReviewDialog, ReportPassingDialog } from "@/components/passing-report";
 import type { ClassmatePick } from "@/lib/passing";
 import { PollApprovalNotice, PollHomeCard, PollSigninPrompt, PollsDialog } from "@/components/polls";
@@ -38,10 +39,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" ? value : null;
 }
 
 /** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
@@ -136,6 +137,8 @@ export default function Home() {
   const [reportOpen, setReportOpen] = useState(() => tabParamFromUrl() === "report-passing");
   const [reportPrefill, setReportPrefill] = useState<ClassmatePick | null>(null);
   const [passingReviewOpen, setPassingReviewOpen] = useState(false);
+  // Dinner/Dance venue + gate words (signed in): bhs87.com/#/?tab=venue (class-of-1987 FAQ), and the Dinner/Dance card.
+  const [venueOpen, setVenueOpen] = useState(() => tabParamFromUrl() === "venue");
   const dirOpts = { stub: STUB, accessToken: data.accessToken };
   useEffect(() => {
     if (!canSeePaidList) { setPolls([]); return; }
@@ -450,6 +453,7 @@ export default function Home() {
               </div>
             ) : (
             <EntryForm
+              onVenue={() => setVenueOpen(true)}
               // Remount when the signed-in person or their entry changes, so the form starts from their saved answers.
               key={`${data.sessionEmail ?? "guest"}:${data.myPerson(data.sessionEmail)?.id ?? "new"}`}
               initial={data.myPerson(data.sessionEmail)}
@@ -561,6 +565,7 @@ export default function Home() {
         onReportPassing={(e) => { setContactEntry(null); setReportPrefill({ roster_id: e.roster_id, yearbook_name: e.yearbook_name, name: e.name, page: null, already_rip: false }); setReportOpen(true); }} />
       <ReportPassingDialog open={reportOpen} onOpenChange={(v) => { setReportOpen(v); if (!v) setReportPrefill(null); }} opts={dirOpts}
         signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} prefill={reportPrefill} onSignIn={goSignIn} />
+      <VenueDialog open={venueOpen} onOpenChange={setVenueOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
       <PassingReviewDialog open={passingReviewOpen} onOpenChange={setPassingReviewOpen} opts={dirOpts} onChanged={() => setYearbookReload((n) => n + 1)} />
       <PassingReportNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !reportOpen && !passingReviewOpen}
         onReview={() => setPassingReviewOpen(true)} />

@@ -84,7 +84,7 @@ assert.equal(checkChoice(byKey(NAPOLI_KEY), "planning", base).allowed, true);
 // Yacht vs Chiva (both Wed evening).
 const chiva = checkChoice(byKey("chiva-20"), "planning", base);
 assert.equal(chiva.allowed, false);
-assert.match(chiva.reason!, /Yacht Club/);
+assert.match(chiva.reason!, /Club de Yates y Pesca/);
 assert.equal(checkChoice(byKey("chiva-20"), "planning", { ...base, yacht: "not_attending" }).allowed, true);
 // Napoli vs Sprague (Wed afternoon) — both directions.
 let t = toggleChoice(byKey(NAPOLI_KEY), "planning", base);

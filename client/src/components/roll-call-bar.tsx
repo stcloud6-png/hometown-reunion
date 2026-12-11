@@ -198,7 +198,7 @@ export default function RollCallBar({
 
           <div className="flex flex-wrap items-start gap-1.5">
             {/* Owner 2026-12-11: no paid count or anchor; the treasurer (Ralph) keeps the paid status. */}
-            <span className="text-muted-foreground">{publicDinner("Yacht Club", Boolean(sessionEmail))} dinner/dance</span>
+            <span className="text-muted-foreground">{publicDinner("Club de Yates y Pesca", Boolean(sessionEmail))} dinner/dance</span>
             <span className="text-[10px] text-muted-foreground" data-testid="text-yacht-payment-info-rollcall">
               ($50 / $40 plus-one · {sessionEmail ? `Zelle ${ZELLE_PHONE}, or text to mail a check` : "sign in to see how to pay"})
             </span>
