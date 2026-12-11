@@ -1,3 +1,4 @@
+import { normalizePhone, PHONE_HELP } from "@/lib/phone";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,14 @@ export function ContactDetails({ e }: { e: DirEntry }) {
 /** The editable fields, shared by "My info" (classmate) and the organizers' editor. */
 function DirFields({ f, set, emails, forOrganizer }: { f: DirForm; set: (f: DirForm) => void; emails?: string[]; forOrganizer?: boolean }) {
   const [phoneWarn, setPhoneWarn] = useState(false);
+  // Phone format (owner, 2026-12-11): tidy it when the box is left; explain if it can't be read.
+  const [phoneErr, setPhoneErr] = useState<string | null>(null);
+  const tidyPhone = () => {
+    const p = normalizePhone(f.phone);
+    if (p && typeof p === "object") { setPhoneErr(p.error); return; }
+    setPhoneErr(null);
+    if ((p ?? "") !== f.phone) set({ ...f, phone: p ?? "" });
+  };
   const row = (label: string, el: React.ReactNode, sw?: React.ReactNode) => (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2"><label className="text-xs font-medium text-muted-foreground">{label}</label>{sw}</div>
@@ -66,10 +75,14 @@ function DirFields({ f, set, emails, forOrganizer }: { f: DirForm; set: (f: DirF
       ))}
       {row("Phone", (
         <div className="flex items-center gap-3">
-          <Input type="tel" value={f.phone} onChange={(e) => set({ ...f, phone: e.target.value })} maxLength={40} placeholder="+1 555 123 4567" data-testid="dir-phone" />
+          <Input type="tel" value={f.phone} onChange={(e) => { set({ ...f, phone: e.target.value }); if (phoneErr) setPhoneErr(null); }} onBlur={tidyPhone}
+            maxLength={40} placeholder="+1 (555) 123-4567" aria-invalid={!!phoneErr} aria-describedby="dir-phone-help" data-testid="dir-phone" />
           <label className="flex shrink-0 items-center gap-1.5 text-sm"><input type="checkbox" checked={f.whatsapp} onChange={(e) => set({ ...f, whatsapp: e.target.checked })} data-testid="dir-whatsapp" />On WhatsApp</label>
         </div>
       ), show(f.show_phone, (v) => { set({ ...f, show_phone: v }); setPhoneWarn(!v && !forOrganizer); }, "dir-show-phone"))}
+      <p id="dir-phone-help" className={phoneErr ? "-mt-2 text-xs font-medium text-destructive" : "-mt-2 text-[11px] text-muted-foreground"} data-testid="dir-phone-help">
+        {phoneErr ?? `Include the country code so WhatsApp works. ${PHONE_HELP}.`}
+      </p>
       {phoneWarn && (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-100" data-testid="dir-phone-warning">
           Heads up: without your phone, meeting up with classmates during the reunion will be a lot harder. You can turn it back on any time.
