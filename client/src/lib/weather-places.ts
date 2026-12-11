@@ -25,7 +25,7 @@ export const SEASONS: { id: Season; label: string; months: string; start: string
   { id: "fall", label: "Fall", months: "Sep–Nov", start: "2027-09-01", end: "2027-11-30" },
 ];
 
-export const GEO_GROUPS = [1, 2, 3, 4] as const;
+export const GEO_GROUPS = [1, 2, 3, 4, 5] as const; // #5: all-year group (owner, 2026-12-11)
 
 export type HiLo = "both" | "high" | "low";
 
@@ -58,6 +58,11 @@ export const MONTH_WINDOWS: Record<string, [string, string][]> = {
   Al: [["02-01", "05-14"], ["09-02", "11-30"]], // none 15 May – 1 Sep (22:36 ET)
   O: [["02-01", "07-01"], ["09-01", "10-27"]], // to 1 Jul; fall ends 27 Oct (11-22)
   N1: [["05-21", "09-30"]], // starts 21 May (22:36 ET)
+  // #5 (owner, 2026-12-11): four codes shown over the whole year.
+  Ti: [["01-01", "12-31"]],
+  Du: [["01-01", "12-31"]],
+  Vl: [["01-01", "12-31"]],
+  Sr: [["01-01", "12-31"]],
 };
 
 const mergeWindows = (raw: [number, number][]) => {
@@ -89,7 +94,7 @@ export function windowsFor(place: WeatherPlace, activeSeasons: Set<Season>): [nu
   return overlaps ? own : [];
 }
 
-/** Places switched on individually (checkboxes under buttons #1–#4). */
+/** Places switched on individually (checkboxes under buttons #1–#5). */
 export function visiblePlaces(places: WeatherPlace[], activeCodes: Set<string>, activeSeasons: Set<Season>) {
   return places
     .filter((p) => activeCodes.has(p.code))
@@ -103,7 +108,7 @@ export function visiblePlaces(places: WeatherPlace[], activeCodes: Set<string>, 
  * edges and a weekly grid), so its line never breaks mid-window and does break
  * between two separate windows.
  */
-export function addPlacesToChart(points: ChartPoint[], visible: ReturnType<typeof visiblePlaces>): ChartPoint[] {
+export function addPlacesToChart(points: ChartPoint[], visible: ReturnType<typeof visiblePlaces>, step = 7): ChartPoint[] {
   if (!visible.length) return points;
   const rows = new Map<number, Record<string, number>>();
   for (const p of points) rows.set(p.t, { ...(p as unknown as Record<string, number>) });
@@ -111,7 +116,7 @@ export function addPlacesToChart(points: ChartPoint[], visible: ReturnType<typeo
   // Grid: every window edge, plus weekly steps inside each window.
   for (const { windows } of visible) {
     for (const [a, b] of windows) {
-      for (let t = a; t < b; t += 7 * DAY_MS) ensure(t);
+      for (let t = a; t < b; t += step * DAY_MS) ensure(t);
       ensure(b);
     }
   }
@@ -130,7 +135,7 @@ export function addPlacesToChart(points: ChartPoint[], visible: ReturnType<typeo
 /** Monthly figures shown in the table under the chart: the months of each selected period. */
 export function monthlyRows(visible: ReturnType<typeof visiblePlaces>) {
   return visible.map(({ place, windows }) => {
-    const months: { label: string; high: number; low: number }[] = [];
+    const months: { month: number; label: string; high: number; low: number }[] = [];
     const seen = new Set<number>();
     for (const [a, b] of windows) {
       const lastM = new Date(b).getUTCDate() === 1 ? new Date(b).getUTCMonth() - 1 : new Date(b).getUTCMonth();
@@ -138,6 +143,7 @@ export function monthlyRows(visible: ReturnType<typeof visiblePlaces>) {
         if (seen.has(m)) continue;
         seen.add(m);
         months.push({
+          month: m + 1,
           label: new Date(Date.UTC(2027, m, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
           high: place.normals[m][0],
           low: place.normals[m][1],
@@ -157,6 +163,7 @@ export const DEMO_PLACES: WeatherPlace[] = [
   ["Bi", 2, ["fall"]], ["St", 2, ["fall"]],
   ["O", 3, ["spring", "fall"]], ["N1", 3, ["summer"]], ["N2", 3, ["fall"]],
   ["Qu", 4, ["summer"]], ["Pu", 4, ["summer"]], ["Sa", 4, ["summer"]], ["Bu", 4, ["summer"]],
+  ["Ti", 5, ["spring", "summer", "fall"]], ["Du", 5, ["spring", "summer", "fall"]], ["Vl", 5, ["spring", "summer", "fall"]], ["Sr", 5, ["spring", "summer", "fall"]],
 ].map(([code, g, seasons], i) => ({
   code: code as string,
   geo_group: g as number,
@@ -595,10 +602,47 @@ export function reportedSummary(trail: Trail, idx: ActualIndex, places: WeatherP
   });
 }
 
+/** Reported series per checked location (owner, 2026-12-11): one key pair per code. */
+export const placeReportedKey = (code: string, which: "hi" | "lo") => `rp_${code}_${which}`;
+
+/** Adds each visible location's reported high/low (that day, else the same date a year earlier) inside its windows. */
+export function addPlaceReportedToChart(points: ChartPoint[], visible: ReturnType<typeof visiblePlaces>, idx: ActualIndex) {
+  const years = new Set<number>();
+  const rows = points as unknown as Record<string, number>[];
+  for (const { place, windows } of visible) {
+    for (const row of rows) {
+      if (!windows.some(([a, b]) => row.t >= a && row.t <= b)) continue;
+      const r = reportedFor(idx, place.code, dayIso(row.t));
+      if (!r) continue;
+      row[placeReportedKey(place.code, "hi")] = r.v[0];
+      row[placeReportedKey(place.code, "lo")] = r.v[1];
+      years.add(r.year);
+    }
+  }
+  return { points, years };
+}
+
+/** Per checked location: reported days and how far they ran above (+) or below (−) the estimate. */
+export function placeReportedSummary(visible: ReturnType<typeof visiblePlaces>, idx: ActualIndex) {
+  return visible.map(({ place, windows }) => {
+    let dh = 0, dl = 0, n = 0;
+    for (const [a, b] of windows) {
+      for (let t = a; t <= b; t += DAY_MS) {
+        const r = reportedFor(idx, place.code, dayIso(t));
+        if (!r) continue;
+        const e = interpolateMonthly(place.normals, dayIso(t));
+        dh += r.v[0] - e.high; dl += r.v[1] - e.low; n++;
+      }
+    }
+    const r1 = (x: number) => Math.round(x * 10) / 10;
+    return { code: place.code, days: n, diffHigh: n ? r1(dh / n) : null, diffLow: n ? r1(dl / n) : null };
+  });
+}
+
 export const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${Math.abs(x).toFixed(1)}°`;
 
 /* ------------------------------------------------------------------------ */
-/* Seasonal caution band for #5 ("Companion #5", owner 2026-12-03). Levels  */
+/* Seasonal caution band for #X ("Companion #X", owner 2026-12-03/12-11).   */
 /* per stop code and month (or a code's own date windows) come only from    */
 /* trail_caution(pin). Generic place/season caution; nothing about anyone.  */
 /* ------------------------------------------------------------------------ */
@@ -656,6 +700,18 @@ export function cautionRuns(data: CautionData, trail: Trail) {
     else runs.push({ from: t, to: t, level: c.level, causes: c.causes, thin: c.thin });
   }
   return runs;
+}
+
+/** A code's level for a month (1–12): the highest level on any day of that month, with its causes. */
+export function cautionMonth(data: CautionData, code: string, month: number): { level: CautionLevel; causes: string[] } | null {
+  let best: { level: CautionLevel; causes: string[] } | null = null;
+  for (let t = toDay(`2027-${String(month).padStart(2, "0")}-01`); new Date(t).getUTCMonth() === month - 1; t += DAY_MS) {
+    const c = cautionFor(data, code, dayIso(t));
+    if (!c) continue;
+    if (!best || c.level > best.level) best = { level: c.level, causes: [...c.causes] };
+    else if (c.level === best.level) for (const x of c.causes) if (!best.causes.includes(x)) best.causes.push(x);
+  }
+  return best;
 }
 
 /** Days per level over the year, for the option list. */

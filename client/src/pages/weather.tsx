@@ -19,6 +19,7 @@ import {
   addPlacesToChart, addTrailToChart, DEMO_PLACES, GEO_GROUPS, monthlyRows, placeKey, SEASONS, stopRange, trailCost, trailKey, trailRows, usd, type CostRow, type TrailCost, TRAIL_GROUPS, TRAILS, visiblePlaces,
   type HiLo, type Season, type WeatherPlace,
   addReportedToChart, indexActuals, reportedKey, reportedSummary, signed, type ActualIndex, type ActualRow,
+  addPlaceReportedToChart, placeReportedKey, placeReportedSummary, cautionMonth,
   CAUTION_LABEL, CAUTION_LEVELS, cautionDay, cautionRuns, cautionScore, type CautionData, type CautionLevel,
   pollenWeight, sortTrails, type TrailSort,
 } from "@/lib/weather-places";
@@ -34,7 +35,7 @@ function stubCosts(): CostRow[] {
 
 /** Stub mode only: made-up reported days (a gentle wave around 70/55 °F) for every trail code, 2026. */
 function stubActuals(): ActualRow[] {
-  const codes = Array.from(new Set(TRAILS.flatMap((t) => t.stops.map((s) => s.code))));
+  const codes = Array.from(new Set([...TRAILS.flatMap((t) => t.stops.map((s) => s.code)), ...DEMO_PLACES.map((p) => p.code)]));
   const out: ActualRow[] = [];
   for (const c of codes) for (let d = 0; d < 365; d += 1) {
     const iso = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
@@ -46,7 +47,7 @@ function stubActuals(): ActualRow[] {
 
 /** Stub mode only: made-up caution levels (a spring peak for every code) so the band can be checked offline. */
 function stubCaution(): CautionData {
-  const codes = Array.from(new Set(TRAILS.flatMap((t) => t.stops.map((s) => s.code)))).filter((c) => c !== "Orlando");
+  const codes = Array.from(new Set([...TRAILS.flatMap((t) => t.stops.map((s) => s.code)), ...DEMO_PLACES.map((p) => p.code)])).filter((c) => c !== "Orlando");
   const lv = [0, 1, 2, 2, 1.5, 1, 0, 0, 0.5, 0, 0, 0];
   return {
     months: codes.flatMap((c) => lv.map((l, i) => ({ code: c, month: i + 1, level: l, causes: l >= 1 ? ["Demo tree"] : [] }))),
@@ -63,11 +64,16 @@ const COLORS = {
   light: { "Orlando, FL": "#2a78d6", "Panama City": "#eb6834" },
   dark: { "Orlando, FL": "#3987e5", "Panama City": "#d95926" },
 } as const;
-// Location buttons #1–#4: categorical slots 3–6 of the same validated palette (one colour per button group).
+// Location buttons #1–#5: categorical slots 3–6 of the same validated palette (one colour per button group);
+// #5 (owner, 2026-12-11) is teal, and its four codes each get their own shade so their lines can be told apart.
 const GROUP_COLORS = {
-  light: { 1: "#1baf7a", 2: "#eda100", 3: "#e87ba4", 4: "#008300" },
-  dark: { 1: "#199e70", 2: "#c98500", 3: "#d55181", 4: "#0ca30c" },
+  light: { 1: "#1baf7a", 2: "#eda100", 3: "#e87ba4", 4: "#008300", 5: "#0e8fa6" },
+  dark: { 1: "#199e70", 2: "#c98500", 3: "#d55181", 4: "#0ca30c", 5: "#2bb3c9" },
 } as Record<"light" | "dark", Record<number, string>>;
+const CODE_COLORS = {
+  light: { Ti: "#0e8fa6", Du: "#8a5a1a", Vl: "#b8338a", Sr: "#3f6fd1" },
+  dark: { Ti: "#2bb3c9", Du: "#c4904a", Vl: "#e06ab8", Sr: "#7aa2f0" },
+} as Record<"light" | "dark", Record<string, string>>;
 const SHORT: Record<City, string> = { "Orlando, FL": "Orlando", "Panama City": "Panama" };
 // Button #5 trail: categorical slot 7 (violet), drawn thick so it reads as a path, plus stop labels.
 const TRAIL_COLORS = { light: "#6250d6", dark: "#9085e9" };
@@ -113,11 +119,13 @@ export default function WeatherPage() {
   const { dark } = useDarkMode(); // applies the visitor's saved light/dark choice
   const color = dark ? COLORS.dark : COLORS.light;
   const groupColor = dark ? GROUP_COLORS.dark : GROUP_COLORS.light;
+  const codeColors = dark ? CODE_COLORS.dark : CODE_COLORS.light;
+  const placeColor = (code: string, group: number) => codeColors[code] ?? groupColor[group];
   const trailColor = dark ? TRAIL_COLORS.dark : TRAIL_COLORS.light;
   const [places, setPlaces] = useState<WeatherPlace[]>([]);
   // Locations are switched on one by one from the checklists under buttons #1–#4.
   const [activeCodes, setActiveCodes] = useState<Set<string>>(new Set());
-  // Button #5: one trail (or none) at a time.
+  // Button #X (was #5 until 2026-12-11): one trail (or none) at a time.
   const [trailId, setTrailId] = useState<string>("none");
   // Period buttons were removed (owner, 2026-11-21 23:01 ET): every location shows all of its months.
   const activeSeasons = useMemo(() => new Set<Season>(SEASONS.map((x) => x.id)), []);
@@ -126,7 +134,7 @@ export default function WeatherPage() {
   const [lineView, setLineView] = useState<"smooth" | "dots">("smooth");
   // Short names: only after the database accepts the Maintenance PIN. Kept in memory, never stored.
   const [names, setNames] = useState<Record<string, string> | null>(null);
-  // #5 does nothing until the Maintenance PIN has been accepted (owner, 2026-11-23).
+  // #X does nothing until the Maintenance PIN has been accepted (owner, 2026-11-23).
   const [trailOpen, setTrailOpen] = useState(false);
   // Cost estimates: fetched with the PIN, memory only, cleared with the names.
   const [costs, setCosts] = useState<CostRow[] | null>(null);
@@ -135,10 +143,10 @@ export default function WeatherPage() {
   // Reported weather per stop code (owner, 2026-12-03): fetched with the PIN, memory only.
   const [actuals, setActuals] = useState<ActualIndex | null>(null);
   const [reported, setReported] = useState(false);
-  // Seasonal caution band for #5 ("Companion #5"): fetched with the PIN, memory only; off by default.
+  // Seasonal caution band for #X ("Companion #X"): fetched with the PIN, memory only; off by default.
   const [caution, setCaution] = useState<CautionData | null>(null);
   const [companion, setCompanion] = useState(false);
-  // #5 list order (owner, 2026-12-05): as listed, by pollen severity, or by estimated cost.
+  // #X list order (owner, 2026-12-05): as listed, by pollen severity, or by estimated cost.
   const [trailSort, setTrailSort] = useState<TrailSort>("default");
   const trailTitle = (t: { id: string; label: string }) => (titles?.[t.id] ? `${t.label} - ${titles[t.id]}` : t.label);
   const trailAllowed = names !== null;
@@ -195,21 +203,27 @@ export default function WeatherPage() {
   const chart = useMemo(() => buildChart(rows ?? []), [rows]);
   const visible = useMemo(() => visiblePlaces(places, activeCodes, activeSeasons), [places, activeCodes, activeSeasons]);
   const cityNormals = useMemo(() => ({ Orlando: MONTHLY_NORMALS["Orlando, FL"], Panama: MONTHLY_NORMALS["Panama City"] }), []);
-  const showReported = reported && trail !== null && actuals !== null;
+  // Reported weather (owner, 2026-12-11): for the #X trail and for any checked location.
+  const reportedAvailable = actuals !== null && (trail !== null || visible.length > 0);
+  const showReported = reported && reportedAvailable;
   const { points, reportedYears } = useMemo(() => {
     // Trail first (adds its rows), then locations fill every row, then the trail again
     // fills the rows locations added, so no line is broken by the other's rows.
-    // With Reported weather on, the trail gets a row for every day of its stops.
+    // With Reported weather on, the trail and the locations get a row for every day.
     const step = showReported ? 1 : 7;
-    const base = addTrailToChart(addPlacesToChart(addTrailToChart(chart.points, trail, places, cityNormals, step), visible), trail, places, cityNormals, step);
+    const base = addTrailToChart(addPlacesToChart(addTrailToChart(chart.points, trail, places, cityNormals, step), visible, step), trail, places, cityNormals, step);
     if (!showReported) return { points: base, reportedYears: new Set<number>() };
     const r = addReportedToChart(base, trail, actuals!);
-    return { points: r.points, reportedYears: r.years };
+    const rp = addPlaceReportedToChart(r.points, visible, actuals!);
+    return { points: rp.points, reportedYears: new Set(Array.from(r.years).concat(Array.from(rp.years))) };
   }, [chart.points, visible, trail, places, cityNormals, showReported, actuals]);
   const reportedLabel = reportedYears.has(2027)
     ? (reportedYears.has(2026) ? "reported (2027; 2026 same dates where not yet in)" : "reported 2027")
     : "reported 2026 (same dates)";
   const showCaution = companion && trail !== null && caution !== null;
+  // Pollen by month for checked locations (owner, 2026-12-11), shown in the table under the chart.
+  const showPlaceCaution = companion && caution !== null && visible.length > 0;
+  const placeReported = useMemo(() => (showReported ? placeReportedSummary(visible, actuals!) : []), [showReported, visible, actuals]);
   // Phones: no labels on the band (they would overlap); the hover still names the causes.
   const narrowScreen = typeof window !== "undefined" && window.innerWidth < 640;
   const cautionBand = useMemo(() => (showCaution ? cautionRuns(caution!, trail!) : []), [showCaution, caution, trail]);
@@ -218,13 +232,13 @@ export default function WeatherPage() {
     if (caution) for (const t of TRAILS) m.set(t.id, cautionScore(caution, t));
     return m;
   }, [caution]);
-  // Small pollen strip per option in the #5 list (shown once the caution data is loaded).
+  // Small pollen strip per option in the #X list (shown once the caution data is loaded).
   const miniBands = useMemo(() => {
     const m = new Map<string, ReturnType<typeof cautionRuns>>();
     if (caution) for (const t of TRAILS) m.set(t.id, cautionRuns(caution, t));
     return m;
   }, [caution]);
-  // One row in the #5 list (grouped or sorted).
+  // One row in the #X list (grouped or sorted).
   const trailRow = (t: (typeof TRAILS)[number]) => (
     <Label key={t.id} className="flex items-start gap-2 text-xs font-normal leading-snug">
       <RadioGroupItem value={t.id} className="mt-0.5" data-testid={`radio-trail-${t.id}`} />
@@ -290,6 +304,9 @@ export default function WeatherPage() {
   const trailTable = useMemo(() => (trail ? trailRows(trail, places, cityNormals) : []), [trail, places, cityNormals]);
   const stopLabel = (code: string) => (code === "Orlando" || code === "Panama" ? code : placeLabel(code));
   const placeTable = useMemo(() => monthlyRows(visible), [visible]);
+  // When every row covers the same months (e.g. the all-year #5 codes), month names go in one header row.
+  const placeTableMonths = placeTable.length > 0 && placeTable.every((r) => r.months.map((m) => m.month).join() === placeTable[0].months.map((m) => m.month).join())
+    ? placeTable[0].months : null;
   const showHigh = hiLo !== "low";
   const showLow = hiLo !== "high";
   const firstT = points[0]?.t;
@@ -431,12 +448,12 @@ export default function WeatherPage() {
                 })}
                 <Popover open={trailAllowed && trailOpen} onOpenChange={(o) => setTrailOpen(trailAllowed && o)}>
                   <PopoverTrigger asChild>
-                    <Button size="sm" variant={trail ? "default" : "outline"} className="h-8 gap-1.5 rounded-full px-3 text-xs" data-testid="button-geo-5">
+                    <Button size="sm" variant={trail ? "default" : "outline"} className="h-8 gap-1.5 rounded-full px-3 text-xs" data-testid="button-trail">
                       <span className="inline-block h-1 w-3 rounded-full ring-1 ring-background" style={{ background: trailColor }} aria-hidden="true" />
-                      #5{trail && <span className="opacity-80">· {trail.id}</span>}
+                      #X{trail && <span className="opacity-80">· {trail.id}</span>}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" collisionPadding={8} className="max-h-[var(--radix-popover-content-available-height,70vh)] w-80 overflow-y-auto p-3" data-testid="popover-geo-5">
+                  <PopoverContent align="start" collisionPadding={8} className="max-h-[var(--radix-popover-content-available-height,70vh)] w-80 overflow-y-auto p-3" data-testid="popover-trail">
                     <div className="flex items-center justify-between gap-2 pb-2">
                       <p className="text-xs font-medium">Year trail</p>
                       {(costs || caution) && (
@@ -478,16 +495,7 @@ export default function WeatherPage() {
                     </RadioGroup>
                   </PopoverContent>
                 </Popover>
-                {trail && actuals && (
-                  <Button
-                    size="sm" variant={reported ? "default" : "outline"} className="h-8 gap-1.5 rounded-full px-3 text-xs"
-                    aria-pressed={reported} onClick={() => setReported((v) => !v)} data-testid="button-reported-weather"
-                  >
-                    <span className="inline-block h-0.5 w-3 rounded-full ring-1 ring-background" style={{ background: trailColor }} aria-hidden="true" />
-                    Reported weather
-                  </Button>
-                )}
-                {trail && caution && (
+                {caution && (trail || visible.length > 0) && (
                   <Button
                     size="sm" variant={companion ? "default" : "outline"} className="h-8 gap-1.5 rounded-full px-3 text-xs"
                     aria-pressed={companion} onClick={() => setCompanion((v) => !v)} data-testid="button-companion"
@@ -497,10 +505,21 @@ export default function WeatherPage() {
                       <span className="h-full w-1/3" style={{ background: CAUTION_COLORS[1] }} />
                       <span className="h-full w-1/3" style={{ background: CAUTION_COLORS[2] }} />
                     </span>
-                    Companion #5
+                    Companion #X
                   </Button>
                 )}
               </div>
+              {/* Reported weather sits right beside High & low (owner, 2026-12-11). */}
+              <div className="flex flex-wrap items-center gap-1.5">
+              {reportedAvailable && (
+                <Button
+                  size="sm" variant={reported ? "default" : "outline"} className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                  aria-pressed={reported} onClick={() => setReported((v) => !v)} data-testid="button-reported-weather"
+                >
+                  <span className="inline-block h-0.5 w-3 rounded-full ring-1 ring-background" style={{ background: trail ? trailColor : "hsl(var(--foreground))" }} aria-hidden="true" />
+                  Reported weather
+                </Button>
+              )}
               <div className="inline-flex rounded-full border p-0.5" role="group" aria-label="Show highs, lows or both">
                 {(["both", "high", "low"] as HiLo[]).map((v) => (
                   <button
@@ -511,6 +530,7 @@ export default function WeatherPage() {
                     {v === "both" ? "High & low" : v}
                   </button>
                 ))}
+              </div>
               </div>
               <div className="inline-flex rounded-full border p-0.5" role="group" aria-label="Show collected days as smooth lines or daily dots">
                 {(["smooth", "dots"] as const).map((v) => (
@@ -540,7 +560,7 @@ export default function WeatherPage() {
               </span>
               {visible.map(({ place }) => (
                 <span key={place.code} className="flex items-center gap-1.5" data-testid={`legend-place-${place.code}`}>
-                  <span className="inline-block h-0.5 w-4" style={{ background: groupColor[place.geo_group] }} aria-hidden="true" />
+                  <span className="inline-block h-0.5 w-4" style={{ background: placeColor(place.code, place.geo_group) }} aria-hidden="true" />
                   {placeLabel(place.code)}
                 </span>
               ))}
@@ -550,9 +570,9 @@ export default function WeatherPage() {
                   {trailTitle(trail)}
                 </span>
               )}
-              {showCaution && (
+              {(showCaution || showPlaceCaution) && (
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="legend-caution">
-                  <span className="text-foreground">Pollen band:</span>
+                  <span className="text-foreground">{showCaution ? "Pollen band:" : "Pollen (table):"}</span>
                   {CAUTION_LEVELS.map((l) => (
                     <span key={l} className="flex items-center gap-1">
                       <span className="inline-block h-2 w-3 rounded-sm" style={{ background: CAUTION_COLORS[l] }} aria-hidden="true" />
@@ -563,8 +583,8 @@ export default function WeatherPage() {
               )}
               {showReported && (
                 <span className="flex items-center gap-1.5" data-testid="legend-reported">
-                  <span className="inline-block h-0.5 w-5" style={{ background: trailColor }} aria-hidden="true" />
-                  {reportedLabel}
+                  <span className="inline-block h-0.5 w-5" style={{ background: trail ? trailColor : "hsl(var(--foreground))" }} aria-hidden="true" />
+                  {reportedLabel}{visible.length > 0 && " · thin solid line in each location's colour"}
                 </span>
               )}
               {visible.length > 0 && showLow && (
@@ -619,22 +639,34 @@ export default function WeatherPage() {
                     })}
                     {/* Planning locations: thin lines over their own months, labelled with their code. */}
                     {visible.flatMap(({ place }) => {
-                      const c = groupColor[place.geo_group];
+                      const c = placeColor(place.code, place.geo_group);
                       const which: ("hi" | "lo")[] = [...(showHigh ? ["hi" as const] : []), ...(showLow ? ["lo" as const] : [])];
-                      return which.map((w) => {
+                      return which.flatMap((w) => {
                         const key = placeKey(place.code, w);
                         const ends = segmentEnds(key);
                         const labelHere = w === "hi" || !showHigh;
-                        return (
+                        // With Reported weather on, the estimate steps back (wider, fainter) and the reported days draw thin and solid.
+                        const rk = placeReportedKey(place.code, w);
+                        const rep = showReported && (
                           <Line
-                            key={key} dataKey={key} stroke={c} strokeWidth={1.5} strokeDasharray={w === "lo" ? "2 3" : undefined}
+                            key={rk} dataKey={rk} stroke={c} strokeWidth={1.25}
+                            type={lineView === "smooth" ? "monotone" : "linear"}
+                            dot={lineView === "dots" ? { r: 2, strokeWidth: 0, fill: c } : false}
+                            activeDot={{ r: 3 }} isAnimationActive={false} connectNulls={false}
+                          />
+                        );
+                        return [
+                          <Line
+                            key={key} dataKey={key} stroke={c} strokeWidth={showReported ? 4 : 1.5} strokeOpacity={showReported ? 0.35 : 1}
+                            strokeLinecap="round" strokeDasharray={w === "lo" ? (showReported ? "1 6" : "2 3") : undefined}
                             dot={false} activeDot={{ r: 3.5 }} isAnimationActive={false} connectNulls={false}
                             label={(props: { x: number; y: number; index: number }) =>
                               labelHere && ends.has(props.index)
                                 ? <text key={`l${props.index}`} x={props.x + 4} y={props.y + nudge(key, props.index)} dy={4} fontSize={10} fill="hsl(var(--foreground))">{placeLabel(place.code)}</text>
                                 : <g key={props.index} />}
-                          />
-                        );
+                          />,
+                          rep,
+                        ].filter(Boolean);
                       });
                     })}
                     {/* Button #5 trail: one thick violet run per stop, labelled at its start. */}
@@ -658,7 +690,7 @@ export default function WeatherPage() {
                       });
                     })}
                     {/* Reported weather: thin solid line (or daily dots) per stop, over the trail's estimate. */}
-                    {showReported && trail!.stops.flatMap((st, i) => {
+                    {showReported && trail && trail.stops.flatMap((st, i) => {
                       const which: ("hi" | "lo")[] = [...(showHigh ? ["hi" as const] : []), ...(showLow ? ["lo" as const] : [])];
                       return which.map((w) => (
                         <Line
@@ -689,7 +721,7 @@ export default function WeatherPage() {
               </div>
             )}
             {failed && <p className="mt-2 text-xs text-muted-foreground">Couldn't load the collected readings just now; showing the estimate only.</p>}
-            {showCaution && (
+            {(showCaution || showPlaceCaution) && (
               <p className="mt-2 text-xs text-muted-foreground" data-testid="caution-text">
                 <span className="font-medium text-foreground">{CAUTION_TEXT}</span>{" "}
                 {trail && cautionByTrail.get(trail.id) && <>This option: {scoreText(cautionByTrail.get(trail.id)!)}. </>}
@@ -765,26 +797,64 @@ export default function WeatherPage() {
               </div>
             )}
             {placeTable.length > 0 && (
-              <div className="mt-4 overflow-x-auto" data-testid="weather-place-table">
+              <div className="mt-4" data-testid="weather-place-table">
+                <div className="overflow-x-auto">
                 <table className="w-full text-xs tabular-nums">
-                  <caption className="pb-1 text-left text-muted-foreground">Estimated average high / low, °F, for each location’s months</caption>
+                  <caption className="pb-1 text-left text-muted-foreground">
+                    Estimated average high / low, °F, for each location’s months
+                    {showPlaceCaution && " · bar under each month: pollen level"}
+                  </caption>
+                  {placeTableMonths && (
+                    <thead>
+                      <tr className="text-left text-[11px] text-muted-foreground">
+                        <th className="py-1 pr-3 font-normal"><span className="sr-only">Location</span></th>
+                        {placeTableMonths.map((m) => <th key={m.month} className="py-1 pr-2 font-normal">{m.label}</th>)}
+                      </tr>
+                    </thead>
+                  )}
                   <tbody>
                     {placeTable.map((r) => (
                       <tr key={r.code} className="border-t">
                         <th scope="row" className="whitespace-nowrap py-1 pr-3 text-left font-medium">
-                          <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: groupColor[r.group] }} aria-hidden="true" />
+                          <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: placeColor(r.code, r.group) }} aria-hidden="true" />
                           {placeLabel(r.code)}
                         </th>
-                        {r.months.map((m) => (
-                          <td key={m.label} className="whitespace-nowrap py-1 pr-3">
-                            <span className="text-muted-foreground">{m.label}</span>{" "}
-                            {hiLo === "low" ? `${m.low}°` : hiLo === "high" ? `${m.high}°` : `${m.high}° / ${m.low}°`}
-                          </td>
-                        ))}
+                        {r.months.map((m) => {
+                          const pc = showPlaceCaution ? cautionMonth(caution!, r.code, m.month) : null;
+                          const pcText = pc ? `Pollen: ${CAUTION_LABEL[pc.level]}${pc.causes.length ? ` (${pc.causes.join(", ")})` : ""}` : undefined;
+                          return (
+                            <td key={m.label} className={cn("whitespace-nowrap py-1 align-top", placeTableMonths ? "pr-2" : "pr-3")} data-testid={`place-month-${r.code}-${m.month}`}>
+                              {!placeTableMonths && <><span className="text-muted-foreground">{m.label}</span>{" "}</>}
+                              {hiLo === "low" ? `${m.low}°` : hiLo === "high" ? `${m.high}°` : placeTableMonths ? `${m.high}/${m.low}°` : `${m.high}° / ${m.low}°`}
+                              {pc && (
+                                <span className="mt-0.5 block" title={pcText}>
+                                  <span className="block h-1 w-full rounded-sm" style={{ background: CAUTION_COLORS[pc.level] }} aria-hidden="true" />
+                                  <span className="sr-only">{pcText}</span>
+                                  {pc.level >= 1 && <span className="block text-[10px] text-muted-foreground">{CAUTION_LABEL[pc.level]}</span>}
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
+                {showReported && placeReported.length > 0 && (
+                  <p className="mt-2 text-xs text-muted-foreground" data-testid="place-reported-summary">
+                    <span className="font-medium text-foreground">Reported vs estimate</span> ({reportedLabel}, average per day):{" "}
+                    {placeReported.map((r, i) => (
+                      <span key={r.code} className="whitespace-nowrap">
+                        {i > 0 && " · "}
+                        {placeLabel(r.code)}{" "}
+                        {r.days === 0
+                          ? "no reports yet"
+                          : `${showHigh && r.diffHigh != null ? `highs ${signed(r.diffHigh)}` : ""}${showHigh && showLow ? ", " : ""}${showLow && r.diffLow != null ? `lows ${signed(r.diffLow)}` : ""} (${r.days} days)`}
+                      </span>
+                    ))}
+                  </p>
+                )}
               </div>
             )}
           </CardContent>

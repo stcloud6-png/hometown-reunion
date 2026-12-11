@@ -3,6 +3,7 @@ import { cautionDay, cautionFor, cautionRuns, cautionScore, type CautionData } f
 import { pollenWeight, sortTrails } from "../client/src/lib/weather-places";
 import { addReportedToChart, indexActuals, reportedFor, reportedKey, reportedSummary, signed } from "../client/src/lib/weather-places";
 import { addPlacesToChart, addTrailToChart, DEMO_PLACES, monthlyRows, placeKey, placeWindows, trailCost, trailKey, trailRows, TRAILS, type CostRow, visiblePlaces, windowsFor, type Season } from "../client/src/lib/weather-places";
+import { addPlaceReportedToChart, cautionMonth, GEO_GROUPS, placeReportedKey, placeReportedSummary } from "../client/src/lib/weather-places";
 import { buildChart, toDay } from "../client/src/lib/weather-estimate";
 
 let n = 0;
@@ -13,13 +14,13 @@ const inGroups = (...g: number[]) => new Set(DEMO_PLACES.filter((p) => g.include
 
 t("groups match the owner's buttons", () => {
   const g = (k: number) => DEMO_PLACES.filter((p) => p.geo_group === k).map((p) => p.code).join(",");
-  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca,De,Bi,St"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu");
+  assert.equal(g(1), "B,E"); assert.equal(g(2), "I,Al,Se,Po1,Po2,Ma,Sc,En,Ta,Ri,Gd,Ca,De,Bi,St"); assert.equal(g(3), "O,N1,N2"); assert.equal(g(4), "Qu,Pu,Sa,Bu"); assert.equal(g(5), "Ti,Du,Vl,Sr");
 });
 t("periods match the owner's list", () => {
   const s = (id: Season) => DEMO_PLACES.filter((p) => p.seasons.includes(id)).map((p) => p.code).sort().join(",");
-  assert.equal(s("spring"), "B,Ca,E,Ma,O,Po1,Se");
-  assert.equal(s("summer"), "Bu,En,I,N1,Po2,Pu,Qu,Sa,Sc,Ta");
-  assert.equal(s("fall"), "Al,Bi,De,Gd,N2,O,Po2,Ri,St");
+  assert.equal(s("spring"), "B,Ca,Du,E,Ma,O,Po1,Se,Sr,Ti,Vl");
+  assert.equal(s("summer"), "Bu,Du,En,I,N1,Po2,Pu,Qu,Sa,Sc,Sr,Ta,Ti,Vl");
+  assert.equal(s("fall"), "Al,Bi,De,Du,Gd,N2,O,Po2,Ri,Sr,St,Ti,Vl");
 });
 t("O shows in two separate windows; Po2 summer+fall merge into one", () => {
   assert.equal(windowsFor(P("O"), all).length, 2);
@@ -283,5 +284,38 @@ t("R: overlays Ma and St are shown but not costed; Bi → De is exactly 90 Schen
   const r = TRAILS.find((t) => t.id === "R")!;
   assert.deepEqual(r.stops.filter((s) => s.displayOnly).map((s) => s.code), ["Ma", "St"]);
   assert.equal(schengenMax("R"), 90);
+});
+t("#5 (2026-12-11): four codes over the whole year, Al in #2 unchanged", () => {
+  assert.deepEqual([...GEO_GROUPS], [1, 2, 3, 4, 5]);
+  for (const c of ["Ti", "Du", "Vl", "Sr"]) {
+    assert.deepEqual(placeWindows(P(c)), [[toDay("2027-01-01"), toDay("2027-12-31")]]);
+    assert.equal(monthlyRows(visiblePlaces(DEMO_PLACES, new Set([c]), all))[0].months.map((m) => m.month).join(","), "1,2,3,4,5,6,7,8,9,10,11,12");
+  }
+  assert.equal(placeWindows(P("Al")).length, 2);
+});
+t("location reported weather: daily rows in the window, falls back a year, summary vs estimate", () => {
+  const vis = visiblePlaces(DEMO_PLACES, new Set(["Ti"]), all);
+  const pts = addPlacesToChart([], vis, 1);
+  assert.equal(pts.length, 365);
+  const ti = P("Ti");
+  const idx = indexActuals([{ code: "Ti", observed_on: "2026-01-15", high_f: ti.normals[0][0] + 3, low_f: ti.normals[0][1] - 1 }]);
+  const r = addPlaceReportedToChart(pts, vis, idx);
+  const row = (r.points as unknown as Record<string, number>[]).find((p) => p.t === toDay("2027-01-15"))!;
+  assert.equal(row[placeReportedKey("Ti", "hi")], ti.normals[0][0] + 3);
+  assert.deepEqual([...r.years], [2026]);
+  const sum = placeReportedSummary(vis, idx)[0];
+  assert.equal(sum.days, 1);
+  assert.ok(sum.diffHigh! > 2 && sum.diffHigh! < 4);
+  assert.ok(sum.diffLow! < 0);
+});
+t("cautionMonth: highest level in the month, date windows included", () => {
+  const data: CautionData = {
+    months: [{ code: "Ti", month: 4, level: 1, causes: ["Oak"] }],
+    dates: [{ code: "Ti", from: "04-10", to: "04-20", level: 2, causes: ["Plane"] }],
+    places: [],
+  };
+  assert.deepEqual(cautionMonth(data, "Ti", 4), { level: 2, causes: ["Plane"] });
+  assert.equal(cautionMonth(data, "Ti", 5), null);
+  assert.equal(cautionMonth(data, "Du", 4), null);
 });
 console.log(`weather-places: ${n} passed`);
