@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { MaintJulyStatus } from "@/components/maint-july-status";
 import { PassingReviewDialog, ReportPassingDialog } from "@/components/passing-report";
 import { VenueDialog } from "@/components/venue-dialog";
+import { EventJoinPrompt, EventPageDialog, LeadProgressPanel } from "@/components/event-page";
 const view = new URLSearchParams(window.location.search).get("view") ?? "memorial";
 const opts = { stub: true, accessToken: null };
 const missing = async () => [
@@ -20,6 +21,9 @@ function App() {
   if (view === "july") return <div className="mx-auto max-w-3xl p-4"><MaintJulyStatus isDemo /></div>;
   if (view === "missing") return <MissingPhotosDialog open={open} onOpenChange={setOpen} fetchPhotos={missing} showWatermarks showRip orgOpts={opts} />;
   if (view === "yearbook") return <YearbookViewer open={open} onOpenChange={setOpen} fetchOverlays={async () => [{ page: 14, box: [69.29, 10.41, 19.59, 21.45], watermark: null, honor: true, categories: [] }] as any} fetchMissingPhotos={missing} memorialOpts={opts} />;
+  if (view === "event") return <EventPageDialog open={open} onOpenChange={setOpen} opts={opts} activityId="coronado" />;
+  if (view === "event-prompt") return <EventJoinPrompt opts={opts} enabled onOpen={() => undefined} />;
+  if (view === "lead-progress") return <div className="mx-auto max-w-xl p-4"><LeadProgressPanel opts={opts} /></div>;
   if (view === "venue") return <VenueDialog open={open} onOpenChange={setOpen} opts={opts} signedIn />;
   if (view === "venue-out") return <VenueDialog open={open} onOpenChange={setOpen} opts={opts} signedIn={false} onSignIn={() => undefined} />;
   if (view === "report") return <ReportPassingDialog open={open} onOpenChange={setOpen} opts={opts} signedIn />;

@@ -137,6 +137,9 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "tribute declined") return `declined a classmate's words on ${who}'s memorial page`;
       if (c.new?.startsWith("photo")) return `${c.new === "photo added" ? "added a memorial photo for" : c.new === "photo approved" ? "approved the memorial photo for" : c.new === "photo turned down" ? "turned down the memorial photo for" : c.new === "photo removed" ? "removed the memorial photo for" : "added a memorial photo (waiting for approval) for"} ${who}`;
       return `set ${who}'s In Memory year to ${c.new ?? "unknown"}`;
+    case "lead_nudge":
+      // Organizer nudged an event lead (part 4, 2026-12-11); new = the step they were on.
+      return `nudged ${who} about the next step (${c.new === "plan" ? "set the plan" : c.new === "group" ? "create the WhatsApp group" : "invite classmates"})`;
     case "passing_report":
       // Report of a classmate's passing (2026-12-11).
       return c.new === "confirmed" ? `confirmed a report that ${who} has passed away (added to In Memory)`
