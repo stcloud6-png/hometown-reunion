@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import {
-  approveMemorialPhoto, diedLabel, fetchMemorialMe, fetchMemorials, fetchPageCounts, fetchQueue, pageImage, portraitCrop, reviewTribute, saveMemorial,
+  SHOW_LIFE_STORIES, approveMemorialPhoto, diedLabel, fetchMemorialMe, fetchMemorials, fetchPageCounts, fetchQueue, pageImage, portraitCrop, reviewTribute, saveMemorial,
   type Memorial, type MemorialMe, type PageCounts, type QueueItem,
 } from "@/lib/memorial";
 import { MemorialPageView } from "@/components/memorial-page";
@@ -114,7 +114,7 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
   const openPerson = (k: string | null) => { setPerson(k); setShowQueue(false); scroller.current?.scrollTo({ top: 0 }); };
   const missingDates = (rows ?? []).filter((r) => !r.died_year).length;
   const waiting = (me.pending_tributes ?? 0) + (me.can_approve ? me.pending_photos ?? 0 : 0);
-  const emptyPages = (rows ?? []).filter((r) => !counts[r.key]?.has_bio).length;
+  const emptyPages = SHOW_LIFE_STORIES ? (rows ?? []).filter((r) => !counts[r.key]?.has_bio).length : 0;
   return (
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setPerson(null); setShowQueue(false); } }}>
       <DialogContent ref={scroller} className="max-h-[90vh] max-w-3xl overflow-y-auto bg-[#f1ede4]" data-testid="dialog-memorial">
@@ -206,9 +206,9 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
                     )}
                   </div>
                   <button type="button" className="text-center font-serif text-sm hover:underline" onClick={() => openPerson(m.key)}>{m.name}</button>
-                  {counts[m.key] && (counts[m.key].has_bio || counts[m.key].photos > 0 || counts[m.key].tributes > 0) && (
+                  {counts[m.key] && ((SHOW_LIFE_STORIES && counts[m.key].has_bio) || counts[m.key].photos > 0 || counts[m.key].tributes > 0) && (
                     <span className="-mt-1 flex items-center gap-2 text-[11px] text-muted-foreground" data-testid="memorial-card-counts">
-                      {counts[m.key].has_bio && <span className="inline-flex items-center gap-0.5" title="Life story"><BookOpen className="h-3 w-3" /> Story</span>}
+                      {SHOW_LIFE_STORIES && counts[m.key].has_bio && <span className="inline-flex items-center gap-0.5" title="Life story"><BookOpen className="h-3 w-3" /> Story</span>}
                       {counts[m.key].photos > 0 && <span className="inline-flex items-center gap-0.5" title="Photos"><Images className="h-3 w-3" /> {counts[m.key].photos}</span>}
                       {counts[m.key].tributes > 0 && <span className="inline-flex items-center gap-0.5" title="Messages"><MessageSquare className="h-3 w-3" /> {counts[m.key].tributes}</span>}
                     </span>

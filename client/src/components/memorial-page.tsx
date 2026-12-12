@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
-  addGalleryPhotos, diedLabel, fetchMemorialPage, firstNameOf, memorialLink, paragraphs, reviewGalleryPhoto, reviewTribute,
+  SHOW_LIFE_STORIES, addGalleryPhotos, diedLabel, fetchMemorialPage, firstNameOf, memorialLink, paragraphs, reviewGalleryPhoto, reviewTribute,
   safeLink, saveBio, saveTribute, setGalleryCaption, withdrawTribute,
   type GalleryPhoto, type MemorialMe, type MemorialPage, type Tribute,
 } from "@/lib/memorial";
@@ -252,11 +252,18 @@ function Tributes({ page, opts, me, onChanged }: { page: MemorialPage; opts: Opt
         </ul>
       )}
 
+      <p className="rounded-md border border-dashed border-zinc-300 bg-white/50 p-3 text-sm text-zinc-700" data-testid="memorial-tribute-anyone">
+        <span className="font-medium">Did you know {first}?</span> Family and friends are welcome to share a memory too. If you&rsquo;re not in the Balboa High Class of &rsquo;87,
+        ask any classmate you know to post your words here for you, with your name.
+      </p>
       {page.can_write ? (
         <div className="space-y-1.5 rounded-md border bg-white/80 p-3" data-testid="memorial-tribute-form">
           <label className="block text-sm font-medium" htmlFor="memorial-tribute-text">{editId ? "Edit your message" : `Say a few words about ${first}`}</label>
           <Textarea id="memorial-tribute-text" value={text} onChange={(e) => setText(e.target.value.slice(0, TRIBUTE_MAX))} rows={4} className="bg-white font-serif"
             placeholder="A memory, a story from Balboa, or simply what they meant to you." data-testid="memorial-tribute-input" />
+          <p className="text-[11px] text-muted-foreground" data-testid="memorial-tribute-behalf-tip">
+            Posting for a family member or friend who isn&rsquo;t in the class? Start with their name and how they knew {first}, e.g. &ldquo;From Jane, {first}&rsquo;s cousin: …&rdquo;
+          </p>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-muted-foreground">{text.length} / {TRIBUTE_MAX} · an organizer reads each message before it&rsquo;s posted</span>
             <span className="flex gap-1.5">
@@ -303,10 +310,12 @@ export function MemorialPageView({ memorialKey, opts, me, portrait, onBack, onCh
               </Button>
             </div>
           </header>
-          <section className="space-y-2">
-            <h3 className="font-serif text-lg font-semibold">Life story</h3>
-            <LifeStory page={page} opts={opts} me={me} onSaved={changed} />
-          </section>
+          {SHOW_LIFE_STORIES && (
+            <section className="space-y-2">
+              <h3 className="font-serif text-lg font-semibold">Life story</h3>
+              <LifeStory page={page} opts={opts} me={me} onSaved={changed} />
+            </section>
+          )}
           <Gallery page={page} opts={opts} me={me} onChanged={changed} />
           <Tributes page={page} opts={opts} me={me} onChanged={changed} />
         </>

@@ -91,6 +91,12 @@ export async function orgAddMissingPhoto(o: Opts, rosterId: string, photo: File)
 }
 
 // ================================================================ Memorial pages (2026-12-11)
+/**
+ * Life stories are kept but not shown (owner, 2026-12-11): "let's not post them until we have several; for now
+ * classmates add their own words". Flip to true to show the Life Story section, the "Story" marker on the cards and
+ * the organizers' "pages still need a life story" prompt again. Stories already saved (e.g. Sandi's) reappear as-is.
+ */
+export const SHOW_LIFE_STORIES = false;
 // Tap a classmate on the In Memory page → their own page: life story / obituary (any organizer writes it),
 // a photo gallery (Media + top level go live at once, other organizers' photos wait), and "Say a few words"
 // from signed-in classmates, shown only once an organizer approves. Everything approved is public (owner).
