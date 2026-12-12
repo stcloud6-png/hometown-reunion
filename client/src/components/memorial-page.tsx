@@ -310,9 +310,14 @@ export function MemorialPageView({ memorialKey, opts, me, portrait, onBack, onCh
               </Button>
             </div>
           </header>
-          {SHOW_LIFE_STORIES && (
-            <section className="space-y-2">
+          {(SHOW_LIFE_STORIES || me.can_edit) && (
+            <section className={SHOW_LIFE_STORIES ? "space-y-2" : "space-y-2 rounded-md border border-dashed border-zinc-400 p-3"} data-testid="memorial-life-story">
               <h3 className="font-serif text-lg font-semibold">Life story</h3>
+              {!SHOW_LIFE_STORIES && (
+                <p className="text-xs font-medium text-amber-900" data-testid="memorial-bio-draft-note">
+                  Draft: only organizers see this. Life stories will be posted together once several are ready.
+                </p>
+              )}
               <LifeStory page={page} opts={opts} me={me} onSaved={changed} />
             </section>
           )}

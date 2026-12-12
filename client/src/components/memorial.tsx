@@ -114,7 +114,7 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
   const openPerson = (k: string | null) => { setPerson(k); setShowQueue(false); scroller.current?.scrollTo({ top: 0 }); };
   const missingDates = (rows ?? []).filter((r) => !r.died_year).length;
   const waiting = (me.pending_tributes ?? 0) + (me.can_approve ? me.pending_photos ?? 0 : 0);
-  const emptyPages = SHOW_LIFE_STORIES ? (rows ?? []).filter((r) => !counts[r.key]?.has_bio).length : 0;
+  const emptyPages = (rows ?? []).filter((r) => !counts[r.key]?.has_bio).length;
   return (
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setPerson(null); setShowQueue(false); } }}>
       <DialogContent ref={scroller} className="max-h-[90vh] max-w-3xl overflow-y-auto bg-[#f1ede4]" data-testid="dialog-memorial">
@@ -166,7 +166,7 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
         )}
         {me.can_edit && rows && (waiting > 0 || emptyPages > 0) && (
           <div className="flex flex-wrap items-center justify-center gap-2 rounded-md bg-amber-50 p-2 text-center text-xs text-amber-950" data-testid="memorial-organizer-pages">
-            {emptyPages > 0 && <span>{emptyPages} memorial page{emptyPages === 1 ? "" : "s"} still need a life story. Tap a classmate to start one.</span>}
+            {emptyPages > 0 && <span>{emptyPages} memorial page{emptyPages === 1 ? "" : "s"} still need a life story. Tap a classmate to start one{SHOW_LIFE_STORIES ? "" : " (drafts stay private until they're posted together)"}.</span>}
             {(me.pending_tributes ?? 0) > 0 && (
               <Button size="sm" className="h-7 gap-1 text-xs" onClick={() => setShowQueue(true)} data-testid="memorial-open-queue">
                 <MessageSquare className="h-3.5 w-3.5" /> {me.pending_tributes} message{me.pending_tributes === 1 ? "" : "s"} waiting for approval
@@ -206,9 +206,9 @@ export function MemorialDialog({ open, onOpenChange, opts, initialKey = null }: 
                     )}
                   </div>
                   <button type="button" className="text-center font-serif text-sm hover:underline" onClick={() => openPerson(m.key)}>{m.name}</button>
-                  {counts[m.key] && ((SHOW_LIFE_STORIES && counts[m.key].has_bio) || counts[m.key].photos > 0 || counts[m.key].tributes > 0) && (
+                  {counts[m.key] && (((SHOW_LIFE_STORIES || me.can_edit) && counts[m.key].has_bio) || counts[m.key].photos > 0 || counts[m.key].tributes > 0) && (
                     <span className="-mt-1 flex items-center gap-2 text-[11px] text-muted-foreground" data-testid="memorial-card-counts">
-                      {SHOW_LIFE_STORIES && counts[m.key].has_bio && <span className="inline-flex items-center gap-0.5" title="Life story"><BookOpen className="h-3 w-3" /> Story</span>}
+                      {(SHOW_LIFE_STORIES || me.can_edit) && counts[m.key].has_bio && <span className="inline-flex items-center gap-0.5" title={SHOW_LIFE_STORIES ? "Life story" : "Life story (draft, organizers only)"}><BookOpen className="h-3 w-3" /> Story</span>}
                       {counts[m.key].photos > 0 && <span className="inline-flex items-center gap-0.5" title="Photos"><Images className="h-3 w-3" /> {counts[m.key].photos}</span>}
                       {counts[m.key].tributes > 0 && <span className="inline-flex items-center gap-0.5" title="Messages"><MessageSquare className="h-3 w-3" /> {counts[m.key].tributes}</span>}
                     </span>
