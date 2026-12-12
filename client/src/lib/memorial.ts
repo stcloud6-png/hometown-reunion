@@ -91,6 +91,13 @@ export async function orgAddMissingPhoto(o: Opts, rosterId: string, photo: File)
 }
 
 // ================================================================ Memorial pages (2026-12-11)
+/**
+ * Life stories are drafted behind the scenes and posted together later (owner, 2026-12-11): "let's not post them
+ * until we have several; for now classmates add their own words, but keep the reminder for organizers".
+ * While false: organizers still see the Life Story section (marked as a draft), the "Story" marker and the
+ * "pages still need a life story" prompt; classmates and visitors see no life stories. Flip to true to post them all.
+ */
+export const SHOW_LIFE_STORIES = false;
 // Tap a classmate on the In Memory page → their own page: life story / obituary (any organizer writes it),
 // a photo gallery (Media + top level go live at once, other organizers' photos wait), and "Say a few words"
 // from signed-in classmates, shown only once an organizer approves. Everything approved is public (owner).
