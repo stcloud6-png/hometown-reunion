@@ -20,7 +20,7 @@ function App() {
   const [open, setOpen] = useState(true);
   if (view === "july") return <div className="mx-auto max-w-3xl p-4"><MaintJulyStatus isDemo /></div>;
   if (view === "missing") return <MissingPhotosDialog open={open} onOpenChange={setOpen} fetchPhotos={missing} showWatermarks showRip orgOpts={opts} />;
-  if (view === "yearbook") return <YearbookViewer open={open} onOpenChange={setOpen} fetchOverlays={async () => [{ page: 14, box: [69.29, 10.41, 19.59, 21.45], watermark: null, honor: true, categories: [] }] as any} fetchMissingPhotos={missing} memorialOpts={opts} />;
+  if (view === "yearbook") return <YearbookViewer open={open} onOpenChange={setOpen} fetchOverlays={async () => [{ page: 14, box: [69.29, 10.41, 19.59, 21.45], watermark: null, honor: true, categories: [] }] as any} fetchMissingPhotos={missing} memorialOpts={opts} searchYearbook={async () => []} />;
   if (view === "event") return <EventPageDialog open={open} onOpenChange={setOpen} opts={opts} activityId="coronado" />;
   if (view === "event-prompt") return <EventJoinPrompt opts={opts} enabled onOpen={() => undefined} />;
   if (view === "lead-progress") return <div className="mx-auto max-w-xl p-4"><LeadProgressPanel opts={opts} /></div>;
