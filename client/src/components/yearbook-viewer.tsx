@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { ChevronLeft, ChevronRight, BookOpen, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
 import { YearbookMagnifier } from "@/components/yearbook-magnifier";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MissingPhotosDialog, watermarkText } from "@/components/missing-photos";
 import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
@@ -352,7 +353,6 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const [memorialOpen, setMemorialOpen] = useState(initialMemorialOpen);
   useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
   const [zoom, setZoom] = useState<number>(90);
-  const [peopleOpen, setPeopleOpen] = useState(false);
   // Magnifier (owner, 2026-12-11): off by default; 2.5× or 3.5×.
   const [magnify, setMagnify] = useState(false);
   const [magZoom, setMagZoom] = useState(2.5);
@@ -588,31 +588,6 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
                 RIP
               </button>
             )}
-            {/* One People button (owner, 2026-12-09): hover or tap for Missing photos / In Memory of. */}
-            {(fetchMissingPhotos || memorialOpts) && (
-              <Popover open={peopleOpen} onOpenChange={setPeopleOpen}>
-                <PopoverTrigger asChild>
-                  <button type="button" className={cn("yb-chip", peopleOpen && "yb-chip-on")} title="Missing photos · In Memory of" aria-label="Missing photos and In Memory of"
-                    onMouseEnter={() => setPeopleOpen(true)} data-testid="button-yearbook-people">
-                    <Users className="h-3.5 w-3.5" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent side="top" align="start" sideOffset={4} className="w-44 p-1" onMouseLeave={() => setPeopleOpen(false)} data-testid="menu-yearbook-people">
-                  {fetchMissingPhotos && (
-                    <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
-                      onClick={() => { setPeopleOpen(false); setControlsOpen(false); setMissingOpen(true); }} data-testid="button-yearbook-missing-photos">
-                      <Users className="h-3.5 w-3.5" /> Missing photos
-                    </button>
-                  )}
-                  {memorialOpts && (
-                    <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
-                      onClick={() => { setPeopleOpen(false); setControlsOpen(false); setMemorialOpen(true); }} data-testid="button-yearbook-memorial">
-                      <span className="w-3.5 text-center">&#10013;</span> In Memory of
-                    </button>
-                  )}
-                </PopoverContent>
-              </Popover>
-            )}
             <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
             {legend.map((c) => {
               const on = activeCats.includes(c);
@@ -638,11 +613,16 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
 
   const searchBox = searchYearbook && (
     <Popover open={searchOpen} onOpenChange={(v) => { setSearchOpen(v); if (!v) { setSearchText(""); setHits(null); } }}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" data-testid="button-yearbook-search">
-          <Search className="h-3.5 w-3.5" /> Find
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="icon" className="h-8 w-8 sm:h-7 sm:w-7" aria-label="Find a classmate" data-testid="button-yearbook-search">
+              <Search className="h-4 w-4" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Find a classmate</TooltipContent>
+      </Tooltip>
       <PopoverContent align="end" sideOffset={6} className="w-[min(92vw,320px)] space-y-2 p-3" data-testid="popover-yearbook-search">
         <Input autoFocus value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Type part of a name…"
           className="h-8 text-sm" data-testid="input-yearbook-search" />
@@ -685,16 +665,40 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         className="flex h-[96vh] max-h-[96vh] w-[98vw] max-w-5xl flex-col gap-1.5 overflow-hidden p-2.5 supports-[height:100dvh]:h-[96dvh] supports-[height:100dvh]:max-h-[96dvh] sm:p-3"
       >
         {/* One slim bar: title + page controls, so the yearbook gets the height. */}
+        <TooltipProvider delayDuration={250}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-11 sm:pr-8">
           <DialogTitle className="mr-auto flex items-center gap-1.5 text-sm font-semibold">
             <BookOpen className="h-4 w-4" /> BHS &rsquo;87 Yearbook
           </DialogTitle>
+          {/* In Memory of / Missing Photos (owner, 2026-12-11): small buttons in the header, just before the page controls. */}
+          {(memorialOpts || fetchMissingPhotos) && (
+            <div className="flex items-center gap-1" data-testid="yearbook-people-buttons">
+              {memorialOpts && (
+                <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11px] font-medium" onClick={() => { setControlsOpen(false); setMemorialOpen(true); }}
+                  data-testid="button-yearbook-memorial">
+                  <span aria-hidden="true">&#10013;</span> In Memory of
+                </Button>
+              )}
+              {fetchMissingPhotos && (
+                <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11px] font-medium" onClick={() => { setControlsOpen(false); setMissingOpen(true); }}
+                  data-testid="button-yearbook-missing-photos">
+                  <Users className="h-3 w-3" /> Missing Photos
+                </Button>
+              )}
+            </div>
+          )}
           {!isPhone && <div className="flex items-center gap-x-2">{navControls}</div>}
           <div className="flex items-center gap-1">
-            <Button variant={magnify ? "default" : "outline"} size="sm" className="h-8 gap-1 px-2.5 text-xs sm:h-7" aria-pressed={magnify}
-              onClick={() => setMagnify((v) => !v)} title="Magnifier: enlarge the small print" data-testid="button-yearbook-magnify">
-              <ZoomIn className="h-4 w-4" /> {magnify ? "Magnify on" : "Magnify"}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant={magnify ? "default" : "outline"} size="icon" className="h-8 w-8 sm:h-7 sm:w-7" aria-pressed={magnify}
+                  aria-label={magnify ? "Magnify is on (tap to turn it off)" : "Magnify: enlarge the small print"}
+                  onClick={() => setMagnify((v) => !v)} data-testid="button-yearbook-magnify">
+                  <ZoomIn className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{magnify ? "Magnify is on (tap to turn it off)" : "Magnify: enlarge the small print"}</TooltipContent>
+            </Tooltip>
             {magnify && (
               <Button variant="outline" size="sm" className="h-8 px-2 text-xs tabular-nums sm:h-7" onClick={() => setMagZoom((z) => (z === 2.5 ? 3.5 : 2.5))}
                 title="How much to enlarge" data-testid="button-yearbook-magnify-level">
@@ -727,6 +731,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             </PopoverContent>
           </Popover>}
         </div>
+        </TooltipProvider>
 
         <div
           ref={stageRef}
@@ -738,7 +743,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             <>
               <YearbookMagnifier zoom={magZoom} onDone={() => setMagnify(false)} />
               <p className="pointer-events-none absolute inset-x-0 top-1 z-30 mx-auto w-fit rounded-full bg-black/65 px-3 py-1 text-center text-[11px] text-white" data-testid="yearbook-magnify-hint">
-                {isPhone ? "Drag your finger over the page to enlarge it" : "Move the mouse over the page to enlarge it"} · tap Magnify to turn pages again
+                {isPhone ? "Drag your finger over the page to enlarge it" : "Move the mouse over the page to enlarge it"} · tap the magnifier button again to turn pages
               </p>
             </>
           )}
