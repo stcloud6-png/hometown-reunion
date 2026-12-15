@@ -5,6 +5,30 @@
   "outputDirectory": "dist/public",
   "rewrites": [
     {
+      "source": "/in-memory",
+      "destination": "/api/in-memory"
+    },
+    {
+      "source": "/in-memory/:slug/portrait.jpg",
+      "destination": "/api/memorial-image?slug=:slug&v=portrait"
+    },
+    {
+      "source": "/in-memory/:slug/share.jpg",
+      "destination": "/api/memorial-image?slug=:slug&v=share"
+    },
+    {
+      "source": "/in-memory/:slug/photo/:id.jpg",
+      "destination": "/api/memorial-image?slug=:slug&v=photo&id=:id"
+    },
+    {
+      "source": "/in-memory/:slug",
+      "destination": "/api/in-memory?slug=:slug"
+    },
+    {
+      "source": "/sitemap-in-memory.xml",
+      "destination": "/api/sitemap-in-memory"
+    },
+    {
       "source": "/about",
       "destination": "/about/index.html"
     },
@@ -60,5 +84,17 @@
       "source": "/weather",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/memorial-image.ts": {
+      "memory": 1024,
+      "maxDuration": 15
+    },
+    "api/in-memory.ts": {
+      "maxDuration": 10
+    },
+    "api/sitemap-in-memory.ts": {
+      "maxDuration": 10
+    }
+  }
 }

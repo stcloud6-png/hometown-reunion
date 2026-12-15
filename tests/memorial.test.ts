@@ -25,7 +25,9 @@ console.log("memorial: ok");
 // Memorial pages (2026-12-11)
 import { firstNameOf, memorialLink, paragraphs, safeLink } from "@/lib/memorial";
 assert.equal(firstNameOf("Sandi Graves (Rogers)"), "Sandi");
-assert.equal(memorialLink("yb:Demo Name", "https://bhs87.com"), "https://bhs87.com/#/?tab=in-memory&person=yb%3ADemo%20Name");
+assert.equal(memorialLink("yb:Demo Name", null, "https://bhs87.com"), "https://bhs87.com/#/?tab=in-memory&person=yb%3ADemo%20Name");
+assert.equal(memorialLink("yb:Demo Name", "demo-name", "https://bhs87.com"), "https://bhs87.com/in-memory/demo-name");
+assert.equal(memorialLink("yb:Demo Name", "demo-name", "http://localhost:5000"), "https://bhs87.com/in-memory/demo-name");
 assert.deepEqual(paragraphs("One\nline two\n\n  Two  \n\n\n"), ["One\nline two", "Two"]);
 assert.deepEqual(paragraphs(null), []);
 assert.equal(safeLink("javascript:alert(1)"), null);

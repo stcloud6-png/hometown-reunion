@@ -305,7 +305,7 @@ export function MemorialPageView({ memorialKey, opts, me, portrait, onBack, onCh
               {page.yearbook_name && page.yearbook_name !== page.name && <p className="text-sm text-muted-foreground">Yearbook: {page.yearbook_name}</p>}
               <p className="font-serif text-lg text-zinc-700">Balboa High School, Class of &rsquo;87{label ? ` · RIP ${label}` : ""}</p>
               <Button size="sm" variant="ghost" className="-ml-2 h-7 gap-1 text-xs text-muted-foreground"
-                onClick={() => { void navigator.clipboard?.writeText(memorialLink(page.key)).then(() => toast({ title: "Link copied" })).catch(() => undefined); }} data-testid="memorial-page-copy-link">
+                onClick={() => { void navigator.clipboard?.writeText(memorialLink(page.key, page.slug)).then(() => toast({ title: "Link copied" })).catch(() => undefined); }} data-testid="memorial-page-copy-link">
                 <Link2 className="h-3.5 w-3.5" /> Copy link to this page
               </Button>
             </div>

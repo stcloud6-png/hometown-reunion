@@ -106,7 +106,7 @@ export interface GalleryPhoto { id: string; url: string | null; caption: string 
 export interface Tribute { id: string; author: string; body: string; created_at: string; status: "pending" | "approved" | "declined"; mine: boolean }
 export interface MemorialPage extends Memorial {
   bio: string | null; bio_link: string | null; bio_by: string | null; bio_at: string | null;
-  photos: GalleryPhoto[]; tributes: Tribute[]; can_write: boolean;
+  photos: GalleryPhoto[]; tributes: Tribute[]; can_write: boolean; slug?: string | null;
 }
 export interface PageCounts { has_bio: boolean; photos: number; tributes: number }
 export interface QueueItem { id: string; key: string; name: string; author: string; body: string; created_at: string }
@@ -115,9 +115,11 @@ export interface QueueItem { id: string; key: string; name: string; author: stri
 export function firstNameOf(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
 }
-/** Short link straight to a classmate's memorial page. */
-export function memorialLink(key: string, origin = typeof window !== "undefined" ? window.location.origin : "https://bhs87.com"): string {
-  return `${origin}/#/?tab=in-memory&person=${encodeURIComponent(key)}`;
+/** Link to a classmate's memorial page: the public page bhs87.com/in-memory/<slug> (search engines and link
+ *  previews read it) when the slug is known, otherwise the in-app view. */
+export function memorialLink(key: string, slug?: string | null, origin = typeof window !== "undefined" ? window.location.origin : "https://bhs87.com"): string {
+  const base = origin.includes("localhost") || origin.includes("127.0.0.1") ? "https://bhs87.com" : origin;
+  return slug ? `${base}/in-memory/${slug}` : `${origin}/#/?tab=in-memory&person=${encodeURIComponent(key)}`;
 }
 /** Paragraphs from plain text (blank line = new paragraph). */
 export function paragraphs(text: string | null): string[] {
@@ -167,7 +169,7 @@ export async function fetchMemorialPage(o: Opts, key: string): Promise<MemorialP
   type Raw = { key: string; name: string; yearbook_name: string | null; page: number | null; box: [number, number, number, number] | null;
     died_year: number | null; died_on: string | null; photo_path: string | null; missing_photo_path: string | null;
     bio: string | null; bio_link: string | null; bio_by: string | null; bio_at: string | null;
-    photos: { id: string; path: string; caption: string | null; pending: boolean }[]; tributes: Tribute[]; can_write: boolean };
+    photos: { id: string; path: string; caption: string | null; pending: boolean }[]; tributes: Tribute[]; can_write: boolean; slug?: string | null };
   const r = await supabaseRpc<Raw | null>("memorial_page", { p_key: key }, o.accessToken);
   if (!r) return null;
   const paths = [r.photo_path, r.missing_photo_path, ...r.photos.map((p) => p.path)].filter((p): p is string => !!p && !p.startsWith(STATIC_PREFIX));
@@ -178,7 +180,7 @@ export async function fetchMemorialPage(o: Opts, key: string): Promise<MemorialP
     photo_url: url(r.photo_path) ?? url(r.missing_photo_path), photo_pending: false,
     bio: r.bio, bio_link: r.bio_link, bio_by: r.bio_by, bio_at: r.bio_at,
     photos: r.photos.map((p) => ({ id: p.id, url: url(p.path), caption: p.caption, pending: p.pending })),
-    tributes: r.tributes, can_write: r.can_write,
+    tributes: r.tributes, can_write: r.can_write, slug: r.slug ?? null,
   };
 }
 
