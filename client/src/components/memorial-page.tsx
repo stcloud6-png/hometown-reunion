@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
-  SHOW_LIFE_STORIES, addGalleryPhotos, diedLabel, fetchMemorialPage, firstNameOf, memorialLink, paragraphs, reviewGalleryPhoto, reviewTribute,
+  CLASSMATE_PHOTO_BATCH, SHOW_LIFE_STORIES, addGalleryPhotos, sendGalleryPhotos, withdrawGalleryPhoto, diedLabel, fetchMemorialPage, firstNameOf, memorialLink, paragraphs, reviewGalleryPhoto, reviewTribute,
   safeLink, saveBio, saveTribute, setGalleryCaption, withdrawTribute,
   type GalleryPhoto, type MemorialMe, type MemorialPage, type Tribute,
 } from "@/lib/memorial";
@@ -92,17 +92,21 @@ function Gallery({ page, opts, me, onChanged }: { page: MemorialPage; opts: Opts
   const [busy, setBusy] = useState(false);
   const [editCap, setEditCap] = useState<{ id: string; text: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Organizers use their own path (top level / Media approve at once); classmates' photos always wait.
+  const classmate = !me.can_edit && page.can_write;
+  const canAdd = me.can_edit || classmate;
   const upload = async () => {
     setBusy(true);
     try {
-      await addGalleryPhotos(opts, page.key, files, caption, me.can_approve);
+      if (classmate) await sendGalleryPhotos(opts, page.key, files, caption);
+      else await addGalleryPhotos(opts, page.key, files, caption, me.can_approve);
       toast({ title: me.can_approve ? `${files.length === 1 ? "Photo" : `${files.length} photos`} added.` : "Thanks! The photos show once Derek (Media), Ralph, John or Frank approves them." });
       setFiles([]); setCaption(""); onChanged();
     } catch (e) { toast({ title: "Upload didn't finish", description: errText(e), variant: "destructive" }); onChanged(); }
     finally { setBusy(false); }
   };
   const act = async (fn: () => Promise<void>) => { try { await fn(); onChanged(); } catch (e) { toast({ title: errText(e), variant: "destructive" }); } };
-  if (page.photos.length === 0 && !me.can_edit) return null;
+  if (page.photos.length === 0 && !canAdd) return null;
   return (
     <section className="space-y-2" data-testid="memorial-gallery">
       <h3 className="font-serif text-lg font-semibold">Photos</h3>
@@ -117,6 +121,13 @@ function Gallery({ page, opts, me, onChanged }: { page: MemorialPage; opts: Opts
                 {p.pending && <span className="absolute left-1 top-1 rounded bg-amber-400 px-1 text-[10px] font-semibold text-amber-950">Waiting</span>}
               </button>
               {p.caption && editCap?.id !== p.id && <p className="line-clamp-2 text-[11px] leading-tight text-muted-foreground">{p.caption}</p>}
+              {me.can_edit && p.sent_by && <p className="text-[10px] leading-tight text-amber-800" data-testid="memorial-photo-sender">Sent by {p.sent_by}</p>}
+              {!me.can_edit && p.mine && p.pending && (
+                <Button size="sm" variant="ghost" className="h-6 gap-0.5 px-1.5 text-[10px] text-red-700"
+                  onClick={() => { if (window.confirm("Take back this photo?")) void act(() => withdrawGalleryPhoto(opts, p.id)); }} data-testid="memorial-photo-withdraw">
+                  <Trash2 className="h-3 w-3" /> Take back
+                </Button>
+              )}
               {me.can_edit && editCap?.id === p.id && (
                 <div className="flex gap-1">
                   <Input value={editCap.text} onChange={(e) => setEditCap({ id: p.id, text: e.target.value.slice(0, 300) })} className="h-6 px-1 text-[11px]" />
@@ -142,21 +153,24 @@ function Gallery({ page, opts, me, onChanged }: { page: MemorialPage; opts: Opts
           ))}
         </ul>
       )}
-      {me.can_edit && (
+      {canAdd && (
         <div className="space-y-1.5 rounded-md border bg-white/70 p-2" data-testid="memorial-gallery-add">
-          <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 20))} />
+          {classmate && <p className="text-xs text-zinc-700">Have a photo of {firstNameOf(page.name)}? Add up to {CLASSMATE_PHOTO_BATCH} at a time. Family and friends can send theirs through you: say who it's from in the caption.</p>}
+          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple className="hidden"
+            onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, classmate ? CLASSMATE_PHOTO_BATCH : 20))} />
           <div className="flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant="outline" className="gap-1" onClick={() => input.current?.click()} data-testid="memorial-gallery-pick">
               <ImagePlus className="h-3.5 w-3.5" /> {files.length ? `${files.length} photo${files.length === 1 ? "" : "s"} chosen` : "Add photos"}
             </Button>
             {files.length > 0 && (
               <>
-                <Input value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 300))} placeholder="Caption (optional), e.g. Senior prom, 1987" className="h-8 min-w-[12rem] flex-1 text-xs" />
+                <Input value={caption} onChange={(e) => setCaption(e.target.value.slice(0, 300))} placeholder={classmate ? `Caption, e.g. Senior prom, 1987 · From Jane, ${firstNameOf(page.name)}'s cousin` : "Caption (optional), e.g. Senior prom, 1987"}
+                  maxLength={classmate ? 200 : 300} className="h-8 min-w-[12rem] flex-1 text-xs" data-testid="memorial-gallery-caption" />
                 <Button size="sm" disabled={busy} onClick={() => void upload()} data-testid="memorial-gallery-upload">{busy ? "Uploading…" : "Upload"}</Button>
               </>
             )}
           </div>
-          {!me.can_approve && <p className="text-[11px] text-muted-foreground">Your photos show once Derek (Media), Ralph, John or Frank approves them.</p>}
+          {!me.can_approve && <p className="text-[11px] text-muted-foreground">Every photo is checked by Derek (Media), Ralph, John or Frank before anyone else sees it. Only you see yours until then.</p>}
         </div>
       )}
       <Dialog open={!!view} onOpenChange={(v) => !v && setView(null)}>

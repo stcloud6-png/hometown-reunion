@@ -132,6 +132,7 @@ export function describeChange(c: { action: string; name: string | null; reunion
     case "memorial":
       // Memorial pages (2026-12-11): life story, gallery, classmates' posts.
       if (c.new?.startsWith("life story")) return `${c.new === "life story added" ? "wrote the life story on" : c.new === "life story removed" ? "removed the life story from" : "edited the life story on"} ${who}'s memorial page`;
+      if (c.new === "gallery photo sent by a classmate") return `sent a photo to ${who}'s memorial page (waiting for approval)`;
       if (c.new?.startsWith("gallery photo")) return `${c.new === "gallery photo added" ? "added a photo to" : c.new === "gallery photo approved" ? "approved a photo on" : c.new === "gallery photo turned down" ? "turned down a photo for" : c.new === "gallery photo removed" ? "removed a photo from" : "added a photo (waiting for approval) to"} ${who}'s memorial page`;
       if (c.new === "tribute approved") return `approved a classmate's words on ${who}'s memorial page`;
       if (c.new === "tribute declined") return `declined a classmate's words on ${who}'s memorial page`;
