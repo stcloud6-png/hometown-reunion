@@ -3,6 +3,7 @@
   "installCommand": "npm ci",
   "buildCommand": "npx vite build",
   "outputDirectory": "dist/public",
+  "trailingSlash": false,
   "rewrites": [
     {
       "source": "/in-memory",
