@@ -32,7 +32,7 @@ export interface RosterEntry {
   id: string;
   display_name: string;
   search_names: string[];
-  status: "unclaimed" | "claimed" | "pending_review";
+  status: "unclaimed" | "claimed" | "pending_review" | "memorial";
   person_id: string | null;
 }
 

@@ -34,7 +34,8 @@ export function RosterClaim({ roster, onSendSignInLink, linkError }: {
     const q = norm(query);
     if (q.length < 2) return [];
     return roster
-      .filter((r) => r.status !== "pending_review")
+      // Departed classmates (In Memory) are never offered as a name to sign in with (owner, 2026-12-15).
+      .filter((r) => r.status !== "pending_review" && r.status !== "memorial")
       .filter((r) => [r.display_name, ...r.search_names].some((n) => norm(n).split(" ").some((w) => w.startsWith(q)) || norm(n).includes(q)))
       .slice(0, 8);
   }, [query, roster]);
