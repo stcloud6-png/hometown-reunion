@@ -9,6 +9,7 @@ Allow: /class-of-1987
 Allow: /share
 Allow: /orlando-2027
 Allow: /in-memory
+Allow: /balboa-high-school
 Disallow: /dashboard
 Disallow: /availability
 Disallow: /entry
