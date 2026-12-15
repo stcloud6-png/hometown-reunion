@@ -25,6 +25,7 @@ import { Crown, ShieldCheck } from "lucide-react";
 import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
+import { MediaDialog } from "@/components/media";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
 import { VenueDialog } from "@/components/venue-dialog";
 import { EventJoinPrompt, EventPageDialog, LeadNudgeNotice } from "@/components/event-page";
@@ -40,10 +41,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "event" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "event" | "media" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "event" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "event" || value === "media" ? value : null;
 }
 
 /** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
@@ -65,7 +66,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -121,6 +122,8 @@ export default function Home() {
   }, [canSeePaidList, data.accessToken]);
   // Class Directory (2026-12-04): signed-in classmates; one-time sign-in popup, then weekly while incomplete.
   const [directoryOpen, setDirectoryOpen] = useState(() => tabParamFromUrl() === "directory");
+  // Media (2026-12-15): old photos and video links, classmates only. bhs87.com/#/?tab=media
+  const [mediaOpen, setMediaOpen] = useState(() => tabParamFromUrl() === "media");
   const [myInfoOpen, setMyInfoOpen] = useState(false);
   const [myInfoPrompt, setMyInfoPrompt] = useState(false);
   const [orgQuestionShowing, setOrgQuestionShowing] = useState(false);
@@ -271,6 +274,9 @@ export default function Home() {
             </Button>
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDirectoryOpen(true)} data-testid="nav-directory">Directory</Button>
+            )}
+            {canSeePaidList && (
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setMediaOpen(true)} data-testid="nav-media">Media</Button>
             )}
             {canSeePaidList && polls.length > 0 && (
               <Button variant="outline" size="sm" className="relative gap-1.5" onClick={() => { setPollCode(null); setPollsOpen(true); }} data-testid="nav-polls">
@@ -568,6 +574,7 @@ export default function Home() {
         </div>
       )}
       <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
+      <MediaDialog open={mediaOpen} onOpenChange={setMediaOpen} opts={dirOpts} canView={canSeePaidList} onSignIn={() => { setMediaOpen(false); goSignIn(); }} />
       <DirectoryDialog open={directoryOpen} onOpenChange={setDirectoryOpen} opts={dirOpts} canView={canSeePaidList} canMessage={canSeePaidList && (org.status.is_organizer || isLead)}
         onSignIn={() => { setDirectoryOpen(false); goSignIn(); }} onEditMine={() => { setMyInfoPrompt(false); setMyInfoOpen(true); }} />
       <MyInfoDialog open={myInfoOpen} onOpenChange={setMyInfoOpen} opts={dirOpts} asPrompt={myInfoPrompt} />

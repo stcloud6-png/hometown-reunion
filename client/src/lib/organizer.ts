@@ -138,6 +138,17 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "tribute declined") return `declined a classmate's words on ${who}'s memorial page`;
       if (c.new?.startsWith("photo")) return `${c.new === "photo added" ? "added a memorial photo for" : c.new === "photo approved" ? "approved the memorial photo for" : c.new === "photo turned down" ? "turned down the memorial photo for" : c.new === "photo removed" ? "removed the memorial photo for" : "added a memorial photo (waiting for approval) for"} ${who}`;
       return `set ${who}'s In Memory year to ${c.new ?? "unknown"}`;
+    case "media": {
+      // Media page (2026-12-15). name = who added the item (for approvals) or the album title.
+      const v = c.new ?? "";
+      if (v === "media album added") return `added the Media album "${c.name}"`;
+      if (v === "media album removed") return "removed a Media album";
+      if (v === "media approved") return `approved a Media item from ${c.name ?? "a classmate"}`;
+      if (v === "media turned down") return `turned down a Media item from ${c.name ?? "a classmate"}`;
+      if (v === "media removed") return "removed an item from Media";
+      const kind = v.includes("video") ? "a video link" : "a photo";
+      return v.endsWith("waiting for approval") ? `sent ${kind} to Media (waiting for approval)` : `added ${kind} to Media`;
+    }
     case "lead_nudge":
       // Organizer nudged an event lead (part 4, 2026-12-11); new = the step they were on.
       return `nudged ${who} about the next step (${c.new === "plan" ? "set the plan" : c.new === "group" ? "create the WhatsApp group" : "invite classmates"})`;
