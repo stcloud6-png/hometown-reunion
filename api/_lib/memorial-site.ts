@@ -1,6 +1,6 @@
 // Public memorial pages: bhs87.com/in-memory and bhs87.com/in-memory/<slug> (owner-approved 2026-12-15).
 // Plain HTML built on the server from public data only (database call memorial_public_pages: approved
-// photos and words, short author names, never life stories), so search engines and link previews
+// photos and words, authors as initials ("D.M."; full names only when signed in), never life stories), so search engines and link previews
 // (Facebook, WhatsApp, texts) see the real page. Same look as /class-of-1987.
 
 export const SITE = "https://bhs87.com";

@@ -1,5 +1,5 @@
 -- Public memorial pages (bhs87.com/in-memory/<slug>), owner-approved 2026-12-15.
---  * private.short_name: "Derek M." for authors on public pages (owner: first name + last initial;
+--  * private.short_name: author names shown to visitors (now initials "D.M.": see 20261215_memorial_author_initials.sql;
 --    full names only for signed-in classmates and organizers).
 --  * private.memorial_slugs: one stable web address per memorial ("alex-hand").
 --  * public.memorial_public_pages: everything the public pages may show. Approved items only, no life

@@ -22,14 +22,14 @@ const m = (o: Partial<PublicMemorial>): PublicMemorial => ({
   slug: "demo-classmate", key: "yb:Demo Classmate", name: "Demo Classmate", page: 27, box: [11, 35, 19, 20], died_year: 2026, died_on: "2026-05-23",
   photo_path: null, missing_photo_path: null, photos: [], tributes: [], updated_at: "2026-12-15T10:00:00Z", ...o,
 });
-const a = m({ tributes: [{ id: "t1", author: "Derek M.", body: "Great friend.\n\nMiss you <3", created_at: "2026-12-12T15:00:00Z" }],
+const a = m({ tributes: [{ id: "t1", author: "D.M.", body: "Great friend.\n\nMiss you <3", created_at: "2026-12-12T15:00:00Z" }],
   photos: [{ id: "11111111-2222-3333-4444-555555555555", path: "uploads/memorial/x.jpg", caption: "Senior trip" }] });
 const b = m({ slug: "no-portrait", key: "r:x", name: "No Portrait", page: null, box: null, died_on: null, died_year: null });
 const html = renderMemorialPage(a, [a, b]);
 assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, "exactly one H1");
 assert.ok(html.includes('<link rel="canonical" href="https://bhs87.com/in-memory/demo-classmate" />'));
 assert.ok(html.includes('content="https://bhs87.com/in-memory/demo-classmate/share.jpg"'), "share image");
-assert.ok(html.includes("Derek M. · December 12, 2026"));
+assert.ok(html.includes("D.M. · December 12, 2026"));
 assert.ok(html.includes("Miss you &lt;3") && !html.includes("Miss you <3"), "words escaped");
 assert.ok(html.includes("Passed away May 23, 2026"));
 assert.ok(html.includes('/in-memory/demo-classmate/photo/11111111-2222-3333-4444-555555555555.jpg'));
