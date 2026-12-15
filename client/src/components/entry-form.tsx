@@ -1372,7 +1372,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
             onMouseLeave={scheduleHideYachtOverlay}
             data-testid="video-yacht-club"
           >
-            <source src={`${import.meta.env.BASE_URL}videos/yacht-club-dinner-dance.mp4`} type="video/mp4" />
+            <source src={`${import.meta.env.BASE_URL}videos/bhs87-dinner-dance.mp4`} type="video/mp4" />
           </video>
         </div>
       )}
