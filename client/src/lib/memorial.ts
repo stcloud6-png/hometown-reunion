@@ -53,6 +53,7 @@ export async function fetchMemorials(o: Opts): Promise<Memorial[]> {
   }));
 }
 export async function fetchMemorialMe(o: Opts): Promise<MemorialMe> {
+  if (o.stub && stubRole === "classmate") return { can_edit: false, can_approve: false };
   if (o.stub) return { can_edit: true, can_approve: true, pending_tributes: stubTributes.filter((t) => t.status === "pending").length, pending_photos: stubPhotos.filter((p) => p.pending).length };
   if (!o.accessToken) return { can_edit: false, can_approve: false };
   return supabaseRpc<MemorialMe>("org_memorial_me", {}, o.accessToken).catch(() => ({ can_edit: false, can_approve: false }));
@@ -102,7 +103,7 @@ export const SHOW_LIFE_STORIES = false;
 // a photo gallery (Media + top level go live at once, other organizers' photos wait), and "Say a few words"
 // from signed-in classmates, shown only once an organizer approves. Everything approved is public (owner).
 
-export interface GalleryPhoto { id: string; url: string | null; caption: string | null; pending: boolean }
+export interface GalleryPhoto { id: string; url: string | null; caption: string | null; pending: boolean; mine?: boolean; sent_by?: string | null }
 export interface Tribute { id: string; author: string; body: string; created_at: string; status: "pending" | "approved" | "declined"; mine: boolean }
 export interface MemorialPage extends Memorial {
   bio: string | null; bio_link: string | null; bio_by: string | null; bio_at: string | null;
@@ -137,8 +138,11 @@ let stubBios: Record<string, { bio: string | null; bio_link: string | null; bio_
 };
 let stubPhotos: (GalleryPhoto & { key: string })[] = [
   { id: "p1", key: "yb:Demo Portrait", url: "/yearbook/page-014.jpg", caption: "Demo caption", pending: false },
-  { id: "p2", key: "yb:Demo Portrait", url: "/yearbook/page-027.jpg", caption: null, pending: true },
+  { id: "p2", key: "yb:Demo Portrait", url: "/yearbook/page-027.jpg", caption: "From Demo Cousin", pending: true, sent_by: "Demo Classmate Two" },
 ];
+/** Stub harness only: view the page as an organizer (default) or as a signed-in classmate. */
+let stubRole: "organizer" | "classmate" = "organizer";
+export function setStubRole(r: "organizer" | "classmate") { stubRole = r; }
 let stubTributes: (Tribute & { key: string })[] = [
   { id: "t1", key: "yb:Demo Portrait", author: "Demo Classmate One", body: "Demo approved words.", created_at: "2026-12-10T12:00:00Z", status: "approved", mine: false },
   { id: "t2", key: "yb:Demo Portrait", author: "Demo Classmate Two", body: "Demo words waiting for an organizer.", created_at: "2026-12-11T09:00:00Z", status: "pending", mine: false },
@@ -161,7 +165,8 @@ export async function fetchMemorialPage(o: Opts, key: string): Promise<MemorialP
     if (!base) return null;
     return structuredClone({
       ...base, ...(stubBios[key] ?? { bio: null, bio_link: null, bio_by: null, bio_at: null }),
-      photos: stubPhotos.filter((p) => p.key === key).map(({ key: _k, ...p }) => p),
+      photos: stubPhotos.filter((p) => p.key === key && (stubRole === "organizer" || !p.pending || p.mine))
+        .map(({ key: _k, ...p }) => (stubRole === "organizer" ? p : { ...p, sent_by: null })),
       tributes: stubTributes.filter((t) => t.key === key).map(({ key: _k, ...t }) => t),
       can_write: true,
     });
@@ -169,7 +174,7 @@ export async function fetchMemorialPage(o: Opts, key: string): Promise<MemorialP
   type Raw = { key: string; name: string; yearbook_name: string | null; page: number | null; box: [number, number, number, number] | null;
     died_year: number | null; died_on: string | null; photo_path: string | null; missing_photo_path: string | null;
     bio: string | null; bio_link: string | null; bio_by: string | null; bio_at: string | null;
-    photos: { id: string; path: string; caption: string | null; pending: boolean }[]; tributes: Tribute[]; can_write: boolean; slug?: string | null };
+    photos: { id: string; path: string; caption: string | null; pending: boolean; mine?: boolean; sent_by?: string | null }[]; tributes: Tribute[]; can_write: boolean; slug?: string | null };
   const r = await supabaseRpc<Raw | null>("memorial_page", { p_key: key }, o.accessToken);
   if (!r) return null;
   const paths = [r.photo_path, r.missing_photo_path, ...r.photos.map((p) => p.path)].filter((p): p is string => !!p && !p.startsWith(STATIC_PREFIX));
@@ -179,7 +184,7 @@ export async function fetchMemorialPage(o: Opts, key: string): Promise<MemorialP
     key: r.key, name: r.name, yearbook_name: r.yearbook_name, page: r.page, box: r.box, died_year: r.died_year, died_on: r.died_on,
     photo_url: url(r.photo_path) ?? url(r.missing_photo_path), photo_pending: false,
     bio: r.bio, bio_link: r.bio_link, bio_by: r.bio_by, bio_at: r.bio_at,
-    photos: r.photos.map((p) => ({ id: p.id, url: url(p.path), caption: p.caption, pending: p.pending })),
+    photos: r.photos.map((p) => ({ id: p.id, url: url(p.path), caption: p.caption, pending: p.pending, mine: !!p.mine, sent_by: p.sent_by ?? null })),
     tributes: r.tributes, can_write: r.can_write, slug: r.slug ?? null,
   };
 }
@@ -198,6 +203,23 @@ export async function addGalleryPhotos(o: Opts, key: string, files: File[], capt
     await supabaseUpload(PHOTO_BUCKET, path, blob, o.accessToken);
     await supabaseRpc("org_memorial_photo_add", { p_key: key, p_path: path, p_caption: caption.trim() || null }, o.accessToken);
   }
+}
+/** Classmates (claimed name) send photos; each waits for Derek (Media), Ralph, John or Frank (2026-12-15). */
+export const CLASSMATE_PHOTO_BATCH = 5;
+export async function sendGalleryPhotos(o: Opts, key: string, files: File[], caption: string): Promise<void> {
+  for (const f of files.slice(0, CLASSMATE_PHOTO_BATCH)) {
+    if (o.stub) { stubPhotos = [...stubPhotos, { id: crypto.randomUUID(), key, url: URL.createObjectURL(f), caption: caption.trim() || null, pending: true, mine: true }]; continue; }
+    if (!o.accessToken) throw new Error("Please sign in to send photos.");
+    const blob = await shrinkImage(f, 1600);
+    const path = `uploads/memorial/${crypto.randomUUID()}.jpg`;
+    await supabaseUpload(PHOTO_BUCKET, path, blob, o.accessToken);
+    await supabaseRpc("memorial_photo_submit", { p_key: key, p_path: path, p_caption: caption.trim() || null }, o.accessToken);
+  }
+}
+/** A classmate takes back one of their own waiting photos. */
+export async function withdrawGalleryPhoto(o: Opts, id: string): Promise<void> {
+  if (o.stub) { stubPhotos = stubPhotos.filter((p) => !(p.id === id && p.mine && p.pending)); return; }
+  await supabaseRpc("memorial_photo_withdraw", { p_id: id }, o.accessToken);
 }
 /** approve = true: approve a waiting photo. false: turn down a waiting photo, or remove a live one. */
 export async function reviewGalleryPhoto(o: Opts, id: string, approve: boolean): Promise<void> {

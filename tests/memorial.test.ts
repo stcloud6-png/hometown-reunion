@@ -38,3 +38,4 @@ assert.equal(describeChange({ ...base, action: "memorial", old: null, new: "gall
 assert.equal(describeChange({ ...base, action: "memorial", old: "pending", new: "tribute approved" }), "approved a classmate's words on Demo Classmate's memorial page");
 assert.equal(describeChange({ ...base, action: "memorial", old: null, new: "photo added" }), "added a memorial photo for Demo Classmate");
 console.log("memorial pages ok");
+assert.equal(describeChange({ name: "Demo Classmate", reunion: null, action: "memorial", old: null, new: "gallery photo sent by a classmate" }), "sent a photo to Demo Classmate's memorial page (waiting for approval)");
