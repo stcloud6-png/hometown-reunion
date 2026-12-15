@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { MemorialDialog } from "@/components/memorial";
 import { setStubRole } from "@/lib/memorial";
+import { MediaDialog } from "@/components/media";
+import { setStubMediaApprover } from "@/lib/media";
 import { MissingPhotosDialog } from "@/components/missing-photos";
 import YearbookViewer from "@/components/yearbook-viewer";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,6 +15,7 @@ import { EventJoinPrompt, EventPageDialog, LeadProgressPanel } from "@/component
 const view = new URLSearchParams(window.location.search).get("view") ?? "memorial";
 const opts = { stub: true, accessToken: null };
 if (view === "memorial-classmate") setStubRole("classmate");
+if (view === "media-classmate") setStubMediaApprover(false);
 const missing = async () => [
   { id: "a", display_name: "Demo Missing A", url: null, watermark: "2026", titles: [] },
   { id: "b", display_name: "Demo Missing (RIP)", url: null, watermark: null, titles: [], rip: true },
@@ -32,6 +35,8 @@ function App() {
   if (view === "report-signedout") return <ReportPassingDialog open={open} onOpenChange={setOpen} opts={opts} signedIn={false} onSignIn={() => undefined} />;
   if (view === "review") return <PassingReviewDialog open={open} onOpenChange={setOpen} opts={opts} />;
   if (view === "memorial-page") return <MemorialDialog open={open} onOpenChange={setOpen} opts={opts} initialKey="yb:Demo Portrait" />;
+  if (view === "media" || view === "media-classmate") return <MediaDialog open={open} onOpenChange={setOpen} opts={opts} canView onSignIn={() => undefined} />;
+  if (view === "media-signedout") return <MediaDialog open={open} onOpenChange={setOpen} opts={opts} canView={false} onSignIn={() => undefined} />;
   if (view === "memorial-classmate") return <MemorialDialog open={open} onOpenChange={setOpen} opts={opts} initialKey="yb:Demo Portrait" />;
   if (view === "memorial-empty") return <MemorialDialog open={open} onOpenChange={setOpen} opts={opts} initialKey="r:demo-2" />;
   return <MemorialDialog open={open} onOpenChange={setOpen} opts={opts} />;
