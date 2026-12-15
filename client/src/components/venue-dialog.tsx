@@ -56,7 +56,7 @@ export function VenueDialog({ open, onOpenChange, opts, signedIn, onSignIn }: { 
             <p className="font-semibold" data-testid="venue-name">{VENUE_NAME}</p>
             <p>{VENUE_ADDRESS}</p>
             <a href={maps} target="_blank" rel="noopener noreferrer" className="text-xs underline">Open in Google Maps</a>
-            <p className="mt-1 text-xs text-muted-foreground">Use the Spanish name, {VENUE_NAME}, with taxis and drivers. It isn&rsquo;t the Balboa Yacht Club on the Amador Causeway.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Use the Spanish name, {VENUE_NAME}, with taxis and drivers.</p>
           </div>
         </div>
         <VenueGateNote opts={opts} signedIn={signedIn} onSignIn={onSignIn ? () => { onOpenChange(false); onSignIn(); } : undefined} />

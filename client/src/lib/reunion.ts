@@ -520,7 +520,7 @@ export interface DateOption {
  */
 /**
  * The venue, by its Spanish name everywhere (owner, 2026-12-11), so classmates and drivers find the right place:
- * Club de Yates y Pesca on Avenida Balboa is not the Balboa Yacht Club on the Amador Causeway.
+ * Club de Yates y Pesca on Avenida Balboa (Balboa Avenue), at the marina on the Bay of Panama.
  */
 export const VENUE_NAME = "Club de Yates y Pesca";
 export const VENUE_ADDRESS = "Avenida Balboa (Balboa Avenue), at the marina on the Bay of Panama, Panama City";
