@@ -100,7 +100,7 @@ function Gallery({ page, opts, me, onChanged }: { page: MemorialPage; opts: Opts
     try {
       if (classmate) await sendGalleryPhotos(opts, page.key, files, caption);
       else await addGalleryPhotos(opts, page.key, files, caption, me.can_approve);
-      toast({ title: me.can_approve ? `${files.length === 1 ? "Photo" : `${files.length} photos`} added.` : "Thanks! The photos show once Derek (Media), Ralph, John or Frank approves them." });
+      toast({ title: me.can_approve ? `${files.length === 1 ? "Photo" : `${files.length} photos`} added.` : "Thanks! Every photo is checked by an organizer to ensure it meets the guidelines." });
       setFiles([]); setCaption(""); onChanged();
     } catch (e) { toast({ title: "Upload didn't finish", description: errText(e), variant: "destructive" }); onChanged(); }
     finally { setBusy(false); }
@@ -170,7 +170,7 @@ function Gallery({ page, opts, me, onChanged }: { page: MemorialPage; opts: Opts
               </>
             )}
           </div>
-          {!me.can_approve && <p className="text-[11px] text-muted-foreground">Every photo is checked by Derek (Media), Ralph, John or Frank before anyone else sees it. Only you see yours until then.</p>}
+          {!me.can_approve && <p className="text-[11px] text-muted-foreground">Every photo is checked by an organizer to ensure it meets the guidelines.</p>}
         </div>
       )}
       <Dialog open={!!view} onOpenChange={(v) => !v && setView(null)}>
