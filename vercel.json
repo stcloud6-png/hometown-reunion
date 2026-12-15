@@ -42,6 +42,10 @@
       "destination": "/class-of-1987/index.html"
     },
     {
+      "source": "/balboa-high-school",
+      "destination": "/balboa-high-school/index.html"
+    },
+    {
       "source": "/share",
       "destination": "/share/index.html"
     },
