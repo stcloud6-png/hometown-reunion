@@ -375,9 +375,10 @@ function AttendanceTab({ org }: { org: OrganizerApi }) {
  * The Organizers window: Classmates (attendance, RIP, Honorary), New names, History, and T-shirts
  * for the reunion shirt manager(s). Each tab shows only for those allowed to use it.
  */
-export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken, stub, pollStart, onPollStartUsed, onPromptAction, activities }: {
+export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, accessToken, stub, pollStart, onPollStartUsed, onPromptAction, activities, shirtRequests, onShirtRequestDecided }: {
   org: OrganizerApi; tshirts?: TshirtApi; open: boolean; onOpenChange: (v: boolean) => void; initialTab?: string; accessToken?: string | null; stub?: boolean; activities?: Activity[];
   pollStart?: "paste" | "new" | null; onPollStartUsed?: () => void; onPromptAction?: (kind: string) => void;
+  shirtRequests?: Record<string, number>; onShirtRequestDecided?: () => void;
 }) {
   const popts = { stub: !!stub, accessToken: accessToken ?? null };
   const p = org.status.powers;
@@ -406,7 +407,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
               {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
               {shirtReunions.map((r) => (
                 <TabsTrigger key={r.code} value={`tshirts-${r.code}`} data-testid={`tab-tshirts-${r.code}`}>
-                  T-shirts{shirtReunions.length > 1 ? ` (${r.label})` : ""}
+                  T-shirts{shirtReunions.length > 1 ? ` (${r.label})` : ""}{shirtRequests?.[r.code] ? <span className="ml-1 rounded-full bg-amber-300 px-1.5 text-[10px] font-semibold text-amber-950">{shirtRequests[r.code]}</span> : null}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -420,7 +421,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
             {isOrg && <TabsContent value="prompts"><MyPromptsTab opts={popts} onAction={onPromptAction} /></TabsContent>}
             {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
             {tshirts && shirtReunions.map((r) => (
-              <TabsContent key={r.code} value={`tshirts-${r.code}`} className="min-w-0"><TshirtOrders api={tshirts} reunion={r.code} label={r.label} /></TabsContent>
+              <TabsContent key={r.code} value={`tshirts-${r.code}`} className="min-w-0"><TshirtOrders api={tshirts} reunion={r.code} label={r.label} opts={popts} onRequestDecided={onShirtRequestDecided} /></TabsContent>
             ))}
           </Tabs>
         )}

@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { CopyPaidList, ShirtRequestsReview } from "@/components/shirt-requests";
+import type { Opts } from "@/lib/shirt-requests";
 import { SIZES, tshirtCsv, tshirtTotals, type Size, type TshirtApi, type TshirtHistoryRow, type TshirtOrder, type TshirtSave } from "@/lib/tshirts";
 
 type Filter = "all" | "paid" | "unpaid" | "nosize";
@@ -111,8 +113,8 @@ function AddOrder({ api, reunion, preset, onAdded, onCancel }: {
 
 const describe = (h: TshirtHistoryRow) => {
   const o = h.old ?? {}, n = h.new ?? {};
-  if (h.action === "add") return `added ${h.name} (${n.qty ?? 1} × ${n.size ?? "no size"}${n.paid ? ", paid" : ""})`;
-  if (h.action === "delete") return `removed ${h.name}'s ${o.size ?? "no-size"} line`;
+  if (h.action.startsWith("add")) return `added ${h.name} (${n.qty ?? 1} × ${n.size ?? "no size"}${n.paid ? ", paid" : ""})`;
+  if (h.action.startsWith("delete")) return `removed ${h.name}'s ${o.size ?? "no-size"} line`;
   const parts: string[] = [];
   if (o.size !== n.size) parts.push(`size ${o.size ?? "?"} → ${n.size ?? "?"}`);
   if (o.qty !== n.qty) parts.push(`qty ${o.qty} → ${n.qty}`);
@@ -123,7 +125,7 @@ const describe = (h: TshirtHistoryRow) => {
 };
 
 /** The T-shirts tab: totals per size, the order list (edit in place), add, export, history. */
-export function TshirtOrders({ api, reunion, label }: { api: TshirtApi; reunion: string; label: string }) {
+export function TshirtOrders({ api, reunion, label, opts, onRequestDecided }: { api: TshirtApi; reunion: string; label: string; opts: Opts; onRequestDecided?: () => void }) {
   const { toast } = useToast();
   const [orders, setOrders] = useState<TshirtOrder[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -174,6 +176,8 @@ export function TshirtOrders({ api, reunion, label }: { api: TshirtApi; reunion:
   return (
     <div className="min-w-0 max-w-full space-y-3">
       <p className="text-xs text-muted-foreground">{label} reunion shirts. Only you can see this list. Changes save as you make them.</p>
+      <ShirtRequestsReview opts={opts} reunion={reunion} onDecided={() => { void load(); onRequestDecided?.(); }} />
+      <CopyPaidList opts={opts} reunion={reunion} refreshKey={orders} />
 
       <div className="overflow-x-auto rounded-md border" data-testid="tshirt-totals">
         <table className="w-full text-xs">
@@ -230,7 +234,7 @@ export function TshirtOrders({ api, reunion, label }: { api: TshirtApi; reunion:
           {(history ?? []).length === 0 && <li className="py-2 text-muted-foreground">No changes yet.</li>}
           {(history ?? []).map((h, i) => (
             <li key={i} className="py-1">
-              {describe(h)}
+              {describe(h)}{h.action.includes("request approved") ? " (request approved)" : ""}
               <span className="ml-1 text-muted-foreground">({new Date(h.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET{h.by_name ? `, ${h.by_name}` : ""})</span>
             </li>
           ))}
