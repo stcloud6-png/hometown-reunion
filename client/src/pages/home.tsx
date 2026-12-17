@@ -18,6 +18,8 @@ import { readMyIdentity, logVisit, ZELLE_PHONE, type MyIdentity } from "@/lib/re
 import { useOrganizer } from "@/lib/organizer";
 import { useTshirts } from "@/lib/tshirts";
 import { PaidListDialog } from "@/components/paid-list-dialog";
+import { ShirtRequestsNotice } from "@/components/shirt-requests";
+import { fetchPendingCounts } from "@/lib/shirt-requests";
 import { ClipboardCheck } from "lucide-react";
 import { OrganizerNotices, OrganizerPanel, OrganizerQuestions } from "@/components/organizer-panel";
 import { LeadDashboard, LeadSignInNudge } from "@/components/lead-dashboard";
@@ -106,6 +108,15 @@ export default function Home() {
   const [organizerOpen, setOrganizerOpen] = useState(false);
   const [organizerTab, setOrganizerTab] = useState<string | undefined>(undefined);
   const [yearbookReload, setYearbookReload] = useState(0);
+  // Treasurer: T-shirt requests waiting for an answer, per reunion.
+  const [shirtRequests, setShirtRequests] = useState<Record<string, number>>({});
+  const managesShirts = tshirts.reunions.length > 0;
+  const loadShirtRequests = () => fetchPendingCounts({ stub: STUB, accessToken: data.accessToken }).then((c) => setShirtRequests(c ?? {})).catch(() => setShirtRequests({}));
+  useEffect(() => {
+    if (managesShirts) void loadShirtRequests(); else setShirtRequests({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [managesShirts, data.accessToken]);
+  const shirtRequestCount = Object.values(shirtRequests).reduce((a, b) => a + b, 0);
   // "Classmate Status" (was "Who's paid"; signed-in classmates only); also opens from the link bhs87.com/#/?tab=paid-list
   const [paidListOpen, setPaidListOpen] = useState(() => tabParamFromUrl() === "paid-list");
   const canSeePaidList = STUB ? !!data.sessionEmail : data.myRoster?.status === "claimed";
@@ -296,7 +307,7 @@ export default function Home() {
             )}
             {(org.status.is_organizer || tshirts.reunions.length > 0) && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setOrganizerTab(undefined); setOrganizerOpen(true); }} data-testid="nav-organizers">
-                <ShieldCheck className="h-4 w-4" /> Organizers
+                <ShieldCheck className="h-4 w-4" /> Organizers{shirtRequestCount > 0 && <span className="rounded-full bg-amber-300 px-1.5 text-[10px] font-semibold text-amber-950" title="T-shirt requests waiting" data-testid="badge-shirt-requests">{shirtRequestCount}</span>}
               </Button>
             )}
             <Button variant={tab === "entry" ? "default" : "ghost"} size="sm" onClick={() => setTab("entry")} data-testid="nav-entry">
@@ -573,7 +584,7 @@ export default function Home() {
           </div>
         </div>
       )}
-      <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} />
+      <PaidListDialog open={paidListOpen} onOpenChange={setPaidListOpen} stub={STUB} accessToken={data.accessToken} canView={canSeePaidList} isOrganizer={org.status.is_organizer || managesShirts} />
       <MediaDialog open={mediaOpen} onOpenChange={setMediaOpen} opts={dirOpts} canView={canSeePaidList} onSignIn={() => { setMediaOpen(false); goSignIn(); }} />
       <DirectoryDialog open={directoryOpen} onOpenChange={setDirectoryOpen} opts={dirOpts} canView={canSeePaidList} canMessage={canSeePaidList && (org.status.is_organizer || isLead)}
         onSignIn={() => { setDirectoryOpen(false); goSignIn(); }} onEditMine={() => { setMyInfoPrompt(false); setMyInfoOpen(true); }} />
@@ -612,7 +623,9 @@ export default function Home() {
         onTake={(c) => { setPollCode(c); setPollsOpen(true); }} />
       <PollApprovalNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen}
         onReview={() => { setOrganizerTab("polls"); setOrganizerOpen(true); }} />
-      <OrganizerPanel org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
+      <ShirtRequestsNotice count={shirtRequestCount} enabled={managesShirts && !otherPopupOpen && !myInfoOpen}
+        onReview={() => { const first = tshirts.reunions.find((r) => shirtRequests[r.code]); if (first) { setOrganizerTab(`tshirts-${first.code}`); setOrganizerOpen(true); } }} />
+      <OrganizerPanel shirtRequests={shirtRequests} onShirtRequestDecided={() => void loadShirtRequests()} org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
         pollStart={pollStart} onPollStartUsed={() => setPollStart(null)} onPromptAction={promptAction} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
       <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
         memorialOpts={dirOpts} initialMemorialOpen={memorialLink} initialMemorialKey={memorialLink ? memorialPersonFromUrl() : null}

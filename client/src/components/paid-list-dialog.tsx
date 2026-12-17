@@ -3,13 +3,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { CopyPaidList, MyShirtOrders } from "@/components/shirt-requests";
+import { shirtError } from "@/lib/shirt-requests";
 import {
-  fetchJulShirt, fetchPaidList, julShirtLine, julShirtOptions, myShirtLine, saveJulShirt, SHIRT_SIZES,
+  fetchJulShirt, fetchPaidList, julShirtLine, julShirtOptions, saveJulShirt, SHIRT_SIZES,
   type JulShirt, type JulShirtChoice, type PaidList,
 } from "@/lib/paid-list";
 
 /** July 2027: the classmate's own shirt choice (use the January shirt, re-order, or a first order). */
-function JulyShirtChoice({ stub, accessToken }: { stub: boolean; accessToken: string | null }) {
+function JulyShirtChoice({ stub, accessToken, onOrdered }: { stub: boolean; accessToken: string | null; onOrdered: () => void }) {
   const [shirt, setShirt] = useState<JulShirt | null>(null);
   const [choice, setChoice] = useState<JulShirtChoice | null>(null);
   const [size, setSize] = useState<string>("");
@@ -21,12 +23,11 @@ function JulyShirtChoice({ stub, accessToken }: { stub: boolean; accessToken: st
   }, [stub, accessToken]);
   if (!shirt) return msg ? <p className="text-xs text-destructive">{msg}</p> : null;
   const ordering = choice === "reorder" || choice === "first";
-  const locked = !!shirt.order?.paid;
   const save = async () => {
     if (!choice) return;
     setBusy(true); setMsg(null);
-    try { const s = await saveJulShirt({ stub, accessToken }, choice, ordering ? size : null, qty); setShirt(s); setMsg("Saved ✓"); }
-    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+    try { const s = await saveJulShirt({ stub, accessToken }, choice, ordering ? size : null, qty); setShirt(s); setMsg("Saved ✓"); if (s.order) onOrdered(); }
+    catch (e) { setMsg(shirtError(e)); }
     finally { setBusy(false); }
   };
   return (
@@ -36,29 +37,28 @@ function JulyShirtChoice({ stub, accessToken }: { stub: boolean; accessToken: st
       <div className="flex flex-col gap-1">
         {julShirtOptions(shirt.has_jan).map((o) => (
           <label key={o.v} className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="radio" name="jul-shirt" checked={choice === o.v} disabled={locked} onChange={() => setChoice(o.v)} data-testid={`jul-shirt-${o.v}`} />
+            <input type="radio" name="jul-shirt" checked={choice === o.v} onChange={() => setChoice(o.v)} data-testid={`jul-shirt-${o.v}`} />
             {o.label}
           </label>
         ))}
       </div>
       {ordering && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <select value={size} disabled={locked} onChange={(e) => setSize(e.target.value)} className="rounded-md border bg-background px-2 py-1" data-testid="jul-shirt-size">
+          <select value={size} onChange={(e) => setSize(e.target.value)} className="rounded-md border bg-background px-2 py-1" data-testid="jul-shirt-size">
             <option value="">Size…</option>
             {SHIRT_SIZES.map((z) => <option key={z} value={z}>{z}</option>)}
           </select>
           <span>Qty</span>
-          <select value={qty} disabled={locked} onChange={(e) => setQty(Number(e.target.value))} className="rounded-md border bg-background px-2 py-1" data-testid="jul-shirt-qty">
+          <select value={qty} onChange={(e) => setQty(Number(e.target.value))} className="rounded-md border bg-background px-2 py-1" data-testid="jul-shirt-qty">
             {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
       )}
-      {ordering && <p className="text-xs text-muted-foreground">The class organizer/treasurer will confirm the cost; pay the same way as the Class Special Night.</p>}
+      {ordering && <p className="text-xs text-muted-foreground">Check the size first: once you save, the order goes to the class organizer/treasurer and any change needs their approval. They will confirm the cost; pay the same way as the Class Special Night.</p>}
       <div className="flex items-center gap-2">
-        <Button size="sm" className="h-7 text-xs" disabled={busy || locked || !choice || (ordering && !size)} onClick={() => void save()} data-testid="jul-shirt-save">Save shirt choice</Button>
+        <Button size="sm" className="h-7 text-xs" disabled={busy || !choice || (ordering && !size)} onClick={() => void save()} data-testid="jul-shirt-save">Save shirt choice</Button>
         <span className="text-xs" data-testid="jul-shirt-line">{msg ?? julShirtLine(shirt)}</span>
       </div>
-      {locked && <p className="text-xs text-muted-foreground">Your July shirt is paid. To change it, contact the class organizer/treasurer.</p>}
     </div>
   );
 }
@@ -67,8 +67,8 @@ function JulyShirtChoice({ stub, accessToken }: { stub: boolean; accessToken: st
  * "Classmate Status" (was "Who's paid"): confirmed attendees and paid T-shirt orders, for signed-in classmates only.
  * Signed-out visitors (e.g. someone opening a shared link) are asked to sign in.
  */
-export function PaidListDialog({ open, onOpenChange, stub, accessToken, canView }: {
-  open: boolean; onOpenChange: (v: boolean) => void; stub: boolean; accessToken: string | null; canView: boolean;
+export function PaidListDialog({ open, onOpenChange, stub, accessToken, canView, isOrganizer = false }: {
+  open: boolean; onOpenChange: (v: boolean) => void; stub: boolean; accessToken: string | null; canView: boolean; isOrganizer?: boolean;
 }) {
   const [list, setList] = useState<PaidList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +79,8 @@ export function PaidListDialog({ open, onOpenChange, stub, accessToken, canView 
     setError(null); setList(null);
     fetchPaidList({ stub, accessToken }, reunion).then(setList).catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [open, canView, stub, accessToken, reunion]);
+
+  const [ordered, setOrdered] = useState(0);
 
   const term = q.trim().toLowerCase();
   const att = useMemo(() => (list?.attending ?? []).filter((n) => !term || n.toLowerCase().includes(term)), [list, term]);
@@ -114,9 +116,12 @@ export function PaidListDialog({ open, onOpenChange, stub, accessToken, canView 
               <p>
                 {meAtt === "yes" ? "Confirmed attending." : meAtt === "no" ? "Marked as not attending." : "Attendance not confirmed yet."}
               </p>
-              {reunion === "jul2027" ? <JulyShirtChoice stub={stub} accessToken={accessToken} /> : <p>{myShirtLine(list.me.shirts)}</p>}
+              <MyShirtOrders key={`${reunion}-${ordered}`} opts={{ stub, accessToken }} reunion={reunion}>
+                {reunion === "jul2027" ? <JulyShirtChoice stub={stub} accessToken={accessToken} onOrdered={() => setOrdered((n) => n + 1)} /> : null}
+              </MyShirtOrders>
               <p className="mt-1 text-xs text-muted-foreground">Something wrong? Contact the class organizer/treasurer or another organizer.</p>
             </div>
+            {isOrganizer && <CopyPaidList opts={{ stub, accessToken }} reunion={reunion} refreshKey={list} />}
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a name" className="h-8 text-sm" data-testid="paid-list-find" />
             <Tabs defaultValue="attending">
               <TabsList>
