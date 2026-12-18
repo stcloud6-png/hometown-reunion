@@ -406,7 +406,7 @@
 }
 
 /* Yearbook overlays (2026-11): hidden until their button is switched on. */
-.yb-wm, .yb-wm-jul, .yb-ring, .yb-rip { display: none; }
+.yb-wm, .yb-wm-jul, .yb-wm-past, .yb-ring, .yb-rip { display: none; }
 .yb-label {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
   border-radius: 2px; padding: 0.4cqw 2cqw; font-weight: 600; line-height: 1.15;
@@ -426,6 +426,12 @@
 .yearbook-stage.show-wm-jul .yb-wm .wm-short { display: none; }
 .yearbook-stage.show-wm-jul .yb-wm .wm-long { display: inline; }
 .yearbook-stage.show-rip .yb-rip { display: flex; }
+/* Past reunion photos (2026-12-18): own stamp; RIP waits for a hover, keyboard focus or tap. */
+.yearbook-stage.show-wm-past .yb-wm-past { display: flex; }
+.yb-rip-reveal { pointer-events: auto; cursor: default; background: transparent; }
+.yb-rip-reveal .rip-text { pointer-events: none; opacity: 0; transition: opacity .2s; }
+@media (hover: hover) { .yb-rip-reveal:hover .rip-text { opacity: 1; } }
+.yb-rip-reveal:focus-visible .rip-text { opacity: 1; }
 /* Per-category show rules are generated in yearbook-viewer.tsx (FRAME_CSS). */
 
 /* RIP label: red letters with a white outline (owner request 2026-11-21). */

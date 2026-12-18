@@ -16,13 +16,14 @@ import {
   storage,
   supabaseAuth,
   supabaseRest,
-  supabaseRpc,
+  reunionPhotoUrl, supabaseRpc,
   canonicalSlots,
   supabaseSignedUrls,
   supabaseUpload,
   shrinkImage,
   parseAuthHashFragment,
 } from "./reunion";
+import type { YearbookReunionPhoto } from "@/lib/yearbook-reunions";
 
 /** Public columns only — member emails are never readable by the public API. */
 const PEOPLE_COLUMNS =
@@ -746,6 +747,16 @@ export function useReunionData(options: { stub?: boolean } = {}) {
     return supabaseRpc<YearbookOverlay[]>("yearbook_overlays", {}, null);
   }, [stub]);
 
+  /** Photos classmates sent in for a past reunion (public), shown over their 1987 portraits. */
+  const fetchReunionPhotos = useCallback(async (code: string): Promise<YearbookReunionPhoto[]> => {
+    if (stub) {
+      const src = `${import.meta.env.BASE_URL}missing/robert-bell.jpg`;
+      return DEMO_OVERLAYS.filter((o) => o.page === 14).slice(0, 4).map((o) => ({ page: o.page, yb_box: o.box, box: o.box, src }));
+    }
+    const rows = await supabaseRpc<(Omit<YearbookReunionPhoto, "src"> & { path: string })[]>("yearbook_reunion_photos", { p_reunion: code }, null);
+    return (rows ?? []).map(({ path, ...r }) => ({ ...r, src: reunionPhotoUrl(path) }));
+  }, [stub]);
+
   /** Yearbook search: part of a name (yearbook or today's name) → portrait page + position. Public. */
   const searchYearbook = useCallback(async (q: string): Promise<YearbookSearchHit[]> => {
     const term = q.trim();
@@ -847,6 +858,7 @@ export function useReunionData(options: { stub?: boolean } = {}) {
     claimPending,
     confirmMyYearbook,
     fetchYearbookOverlays,
+    fetchReunionPhotos,
     people,
     activities,
     clusterResources,

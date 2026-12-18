@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
  */
 export function YearbookMagnifier({ zoom, onDone }: { zoom: number; onDone?: () => void }) {
   const layer = useRef<HTMLDivElement>(null);
-  const [lens, setLens] = useState<{ x: number; y: number; src: string; w: number; h: number; px: number; py: number; touch: boolean } | null>(null);
+  const [lens, setLens] = useState<{ x: number; y: number; src: string; photos: { src: string; l: number; t: number; w: number; h: number }[]; w: number; h: number; px: number; py: number; touch: boolean } | null>(null);
 
   const update = (clientX: number, clientY: number, touch: boolean) => {
     const host = layer.current;
@@ -16,13 +16,18 @@ export function YearbookMagnifier({ zoom, onDone }: { zoom: number; onDone?: () 
     // Find the page scan under the pointer by position (the book's pages ignore pointer events, so
     // elementsFromPoint can't see them). Only pages on show have a size; the last match is the top one.
     const scope = host.parentElement ?? document;
-    const img = Array.from(scope.querySelectorAll<HTMLImageElement>(".yearbook-page img"))
+    const img = Array.from(scope.querySelectorAll<HTMLImageElement>(".yearbook-page img[data-yb-scan]"))
       .filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && clientX >= b.left && clientX <= b.right && clientY >= b.top && clientY <= b.bottom; })
       .pop();
     if (!img) { setLens(null); return; }
     const r = img.getBoundingClientRect();
     const hr = host.getBoundingClientRect();
-    setLens({ x: clientX - hr.left, y: clientY - hr.top, src: img.currentSrc || img.src, w: r.width, h: r.height, px: clientX - r.left, py: clientY - r.top, touch });
+    // Past-reunion photos lying over the scan are enlarged with it.
+    const photos = Array.from(img.parentElement?.querySelectorAll<HTMLImageElement>("img[data-yb-reunion]") ?? []).map((el) => {
+      const b = el.getBoundingClientRect();
+      return { src: el.currentSrc || el.src, l: b.left - r.left, t: b.top - r.top, w: b.width, h: b.height };
+    });
+    setLens({ x: clientX - hr.left, y: clientY - hr.top, src: img.currentSrc || img.src, photos, w: r.width, h: r.height, px: clientX - r.left, py: clientY - r.top, touch });
   };
 
   const size = lens?.touch ? 150 : 190;
@@ -42,7 +47,7 @@ export function YearbookMagnifier({ zoom, onDone }: { zoom: number; onDone?: () 
     >
       {lens && (
         <div
-          className="pointer-events-none absolute rounded-full border-4 border-white shadow-[0_6px_24px_rgba(0,0,0,.45)] ring-1 ring-black/30"
+          className="pointer-events-none absolute overflow-hidden rounded-full border-4 border-white shadow-[0_6px_24px_rgba(0,0,0,.45)] ring-1 ring-black/30"
           data-testid="yearbook-magnifier-lens"
           style={{
             width: size, height: size, left: lens.x - half, top: Math.max(4, top),
@@ -52,7 +57,12 @@ export function YearbookMagnifier({ zoom, onDone }: { zoom: number; onDone?: () 
             backgroundSize: `${lens.w * zoom}px ${lens.h * zoom}px`,
             backgroundPosition: `${-(lens.px * zoom - half)}px ${-(lens.py * zoom - half)}px`,
           }}
-        />
+        >
+          {lens.photos.map((p) => (
+            <img key={p.src} src={p.src} alt="" className="absolute max-w-none object-cover"
+              style={{ left: p.l * zoom - (lens.px * zoom - half), top: p.t * zoom - (lens.py * zoom - half), width: p.w * zoom, height: p.h * zoom }} />
+          ))}
+        </div>
       )}
     </div>
   );

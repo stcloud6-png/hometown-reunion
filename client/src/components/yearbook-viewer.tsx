@@ -3,7 +3,7 @@ import HTMLFlipBook from "react-pageflip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChevronLeft, ChevronRight, BookOpen, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, BookOpen, Check, History, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
 import { YearbookMagnifier } from "@/components/yearbook-magnifier";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -11,6 +11,7 @@ import { MissingPhotosDialog, watermarkText } from "@/components/missing-photos"
 import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
 import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
+import { PAST_REUNIONS, photosByPage, portraitKey, ripMode, type YearbookReunionPhoto } from "@/lib/yearbook-reunions";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
@@ -38,6 +39,8 @@ const DEFAULT_CATS = ["Title", "Honor", "Football", "Cheerleading"];
 const WATERMARKS_ON_UNTIL = Date.parse("2027-02-01T00:00:00-05:00");
 /** Jul 2027 stamps (2026-11-29): off when the yearbook opens; Jan + Jul both on = "Both". */
 const JUL_COLOR = "#7fe3ff";
+/** Past-reunion stamp (2026-12-18): off in the 1987 book, on in a past reunion's view. */
+const PAST_COLOR = "#ffb86b";
 const BUTTONS = ["Title", "Honor", "Football", "Cheerleading", "Basketball", "Baseball", "Other Sports", "Biological Honor Society", "Computer Club"];
 /** Which button a frame kind belongs to. */
 const buttonFor = (kind: string) => (OTHER_SPORTS.includes(kind) ? "Other Sports" : kind);
@@ -103,6 +106,8 @@ interface YearbookViewerProps {
   onOpenChange: (open: boolean) => void;
   /** Public overlay data (watermarks + borders). Optional so the viewer still works without it. */
   fetchOverlays?: () => Promise<YearbookOverlay[]>;
+  /** Photos sent in for a past reunion, shown over the 1987 portraits (public). */
+  fetchReunionPhotos?: (code: string) => Promise<YearbookReunionPhoto[]>;
   /** Approved photos of classmates with no senior portrait (pop-up). */
   fetchMissingPhotos?: () => Promise<MissingPhoto[]>;
   /** Name search (part of a name) → portrait page + position. */
@@ -150,7 +155,9 @@ const PHONE_ZOOM_DEFAULT = 110;
 
 /** A single flip-able page — react-pageflip clones this as a forwardRef so the
  * page element itself is what gets the flip transform applied. */
-const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; onMissingPhotos?: () => void; onMemorial?: () => void; contacts?: { box: [number, number, number, number]; roster_id: string }[]; onContact?: (rosterId: string) => void }>(({ pageNumber, overlays, onMissingPhotos, onMemorial, contacts, onContact }, ref) => {
+const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; photos?: YearbookReunionPhoto[]; showPhotos?: boolean; stamp?: string; onMissingPhotos?: () => void; onMemorial?: () => void; contacts?: { box: [number, number, number, number]; roster_id: string }[]; onContact?: (rosterId: string) => void }>(({ pageNumber, overlays, photos, showPhotos = false, stamp, onMissingPhotos, onMemorial, contacts, onContact }, ref) => {
+  const photoKeys = new Set((photos ?? []).map((p) => portraitKey(p.page, p.yb_box)));
+  const ripKeys = new Set((overlays ?? []).filter((o) => o.categories.includes(RIP)).map((o) => portraitKey(o.page, o.box)));
   return (
     <div className="yearbook-page flex items-center justify-center bg-[#f4ecd8]" ref={ref}>
       {/* Same aspect as the scans, so overlay boxes (in % of the page) line up. */}
@@ -161,11 +168,21 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
           loading="lazy"
           className="h-full w-full select-none object-contain"
           draggable={false}
+          data-yb-scan=""
         />
+        {/* Past reunion view: the photo each classmate sent in lies over the 1987 portrait; everyone else keeps theirs. */}
+        {showPhotos && photos?.map((p) => (
+          <img key={p.src} src={p.src} alt="" loading="lazy" draggable={false} data-yb-reunion="" data-testid="yearbook-reunion-photo"
+            className="absolute select-none object-cover"
+            style={{ left: `${p.box[0]}%`, top: `${p.box[1]}%`, width: `${p.box[2]}%`, height: `${p.box[3]}%` }} />
+        ))}
         {overlays?.map((o, i) => {
           // Frames nest from the outside in (owner, 2026-11-19): yellow Honor outermost, then purple title,
           // football/cheer team colour, Computer Club, Bio Honor Society, then the other sports.
           const isRip = o.categories.includes(RIP);
+          const key = portraitKey(o.page, o.box);
+          const hasPhoto = photoKeys.has(key);
+          const rip = ripMode(isRip, hasPhoto, showPhotos);
           const frames = [...(o.honor ? ["Honor"] : []), ...o.categories.filter((c) => c !== RIP)]
             .map((raw) => parseCat(raw))
             .sort((x, y) => RING_ORDER(x.kind) - RING_ORDER(y.kind));
@@ -212,7 +229,7 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
                   {[...fbCheer, ...otherSports].map((f, k) => label(f, `b-${k}`))}
                 </div>
                 {/* In memoriam: shown in the watermark's place, with its own RIP button (on by default). */}
-                {isRip && (
+                {rip === "shown" && (
                   <div className="yb-rip items-center justify-center" data-testid="yearbook-rip-band">
                     <span className="rip-text whitespace-nowrap leading-none"
                       style={{ fontSize: "16cqw" }} data-testid="yearbook-rip">
@@ -246,12 +263,29 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
                     </span>
                   </div>
                 )}
+                {/* Sent a photo for this past reunion. In Memory classmates have it too: they were with us then. */}
+                {hasPhoto && stamp && (showPhotos || !isRip) && (
+                  <div className="yb-wm-past items-center justify-center" data-testid="yearbook-watermark-past-band">
+                    <span className="whitespace-nowrap font-sans font-bold leading-none [text-shadow:0_0_2px_rgba(0,0,0,.9),0_1px_2px_rgba(0,0,0,.9)]"
+                      style={{ color: PAST_COLOR, fontSize: "9cqw" }} data-testid="yearbook-watermark-past">
+                      {stamp}
+                    </span>
+                  </div>
+                )}
               </div>
+              {rip === "reveal" && (
+                // The tap is handled on the stage: on phones the flipbook shows a copy of the page, which loses its own handlers.
+                <button type="button" className="yb-rip-reveal absolute inset-0 z-10 flex items-center justify-center" data-ybrip={key}
+                  aria-label="In memoriam" data-testid="yearbook-rip-reveal">
+                  <span className="rip-text whitespace-nowrap leading-none" style={{ fontSize: "26cqw" }}>RIP</span>
+                </button>
+              )}
             </div>
           );
         })}
         {/* Class Directory (signed-in classmates): a small Contact button on each portrait that has details. */}
-        {onContact && contacts?.map((c) => (
+        {/* Never on a classmate we have lost (owner, 2026-12-18). */}
+        {onContact && contacts?.filter((c) => !ripKeys.has(portraitKey(pageNumber, c.box))).map((c) => (
           <button
             key={c.roster_id}
             type="button"
@@ -349,7 +383,7 @@ function LetterScrubber({ lit, onPick }: { lit: Set<string>; onPick: (l: string)
  * flipbook (react-pageflip) over the 163 pre-rendered page images in
  * /public/yearbook/. Opened from the Yearbook logo in the sticky header.
  */
-export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false, initialMemorialKey = null }: YearbookViewerProps) {
+export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchReunionPhotos, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false, initialMemorialKey = null }: YearbookViewerProps) {
   const [memorialOpen, setMemorialOpen] = useState(initialMemorialOpen);
   useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
   const [zoom, setZoom] = useState<number>(90);
@@ -436,6 +470,32 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const [showJul, setShowJul] = useState(false);
   const [showRip, setShowRip] = useState(true); // on when the yearbook opens (owner, 2026-11-21)
   const [overlayError, setOverlayError] = useState(false);
+  // Past reunions (owner, 2026-12-18): null = the original 1987 yearbook.
+  const [reunionCode, setReunionCode] = useState<string | null>(null);
+  const [reunionMenuOpen, setReunionMenuOpen] = useState(false);
+  const [showPast, setShowPast] = useState(false);
+  const [reunionPhotos, setReunionPhotos] = useState<YearbookReunionPhoto[] | null>(null);
+  const [reunionError, setReunionError] = useState(false);
+  const past = PAST_REUNIONS[0];
+  const reunion = PAST_REUNIONS.find((r) => r.code === reunionCode) ?? null;
+  // Only the list loads here; the photos themselves load page by page, once the reunion is picked.
+  useEffect(() => {
+    if (!open || !fetchReunionPhotos || (reunionPhotos !== null && !reunionError)) return;
+    let cancelled = false;
+    fetchReunionPhotos(past.code)
+      .then((r) => { if (!cancelled) { setReunionPhotos(r); setReunionError(false); } })
+      .catch(() => { if (!cancelled) { setReunionPhotos([]); setReunionError(true); } });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, fetchReunionPhotos]);
+  const reunionByPage = useMemo(() => photosByPage(reunionPhotos ?? []), [reunionPhotos]);
+  const hasReunion = (reunionPhotos?.length ?? 0) > 0;
+  const [ripTapped, setRipTapped] = useState<string | null>(null);
+  function pickReunion(code: string | null) {
+    setReunionCode(code);
+    setShowPast(code !== null); // the stamp comes on with the reunion and goes off with it; its chip still works
+    setReunionMenuOpen(false);
+  }
   // Honor Graduates frames are on when the yearbook opens; every team is its own button, off until clicked.
   // On by default (owner, 2026-11-19): Titles, Honor Grads, Football, Cheer.
   const [activeCats, setActiveCats] = useState<string[]>(DEFAULT_CATS);
@@ -581,6 +641,13 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
               data-testid="button-yearbook-jul-2027">
               <Stamp className="h-3 w-3" /> Jul 2027
             </button>
+            {hasReunion && (
+              <button type="button" aria-pressed={showPast} onClick={() => setShowPast((v) => !v)} title="Classmates who sent a photo for the 30th Reunion (2017)"
+                className={cn("yb-chip", showPast && "yb-chip-on")} style={showPast ? { backgroundColor: PAST_COLOR, borderColor: "#d98a35", color: "#222" } : undefined}
+                data-testid="button-yearbook-past-stamp">
+                <Stamp className="h-3 w-3" /> 30th photo
+              </button>
+            )}
             {hasRip && (
               <button type="button" aria-pressed={showRip} onClick={() => setShowRip((v) => !v)} title="In memoriam"
                 className={cn("yb-chip", showRip && "yb-chip-on")} style={showRip ? { backgroundColor: "#3f3f46", borderColor: "#27272a", color: "#fff" } : undefined}
@@ -658,6 +725,28 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
     </Popover>
   );
 
+  // Past reunions: switch between the original yearbook and the photos sent in for a reunion.
+  // Phones: beside the title, so the controls keep to their own row.
+  const reunionBox = hasReunion && (
+    <Popover open={reunionMenuOpen} onOpenChange={setReunionMenuOpen}>
+      <PopoverTrigger asChild>
+        <Button variant={reunion ? "default" : "outline"} size="sm" className="h-7 gap-1 px-2 text-[11px] font-medium" data-testid="button-yearbook-reunions">
+          <History className="h-3 w-3" /> {reunion ? reunion.label : "Reunions"}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={6} className="w-60 p-1.5" data-testid="popover-yearbook-reunions">
+        {[{ code: null as string | null, label: "Original 1987 yearbook", sub: "Senior class of 1987" },
+          ...PAST_REUNIONS.map((r) => ({ code: r.code as string | null, label: `${r.label} (${r.year})`, sub: `${reunionPhotos?.length ?? 0} classmates sent a newer photo` }))].map((r) => (
+          <button key={r.code ?? "1987"} type="button" aria-pressed={reunionCode === r.code} onClick={() => pickReunion(r.code)}
+            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-muted" data-testid={`yearbook-reunion-${r.code ?? "1987"}`}>
+            <Check className={cn("h-4 w-4 shrink-0", reunionCode !== r.code && "invisible")} />
+            <span><span className="block text-sm">{r.label}</span><span className="block text-xs text-muted-foreground">{r.sub}</span></span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -670,6 +759,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           <DialogTitle className="mr-auto flex items-center gap-1.5 text-sm font-semibold">
             <BookOpen className="h-4 w-4" /> BHS &rsquo;87 Yearbook
           </DialogTitle>
+          {isPhone && reunionBox}
           {/* In Memory of / Missing Photos (owner, 2026-12-11): small buttons in the header, just before the page controls. */}
           {(memorialOpts || fetchMissingPhotos) && (
             <div className="flex items-center gap-1" data-testid="yearbook-people-buttons">
@@ -687,6 +777,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
               )}
             </div>
           )}
+          {!isPhone && reunionBox}
           {!isPhone && <div className="flex items-center gap-x-2">{navControls}</div>}
           <div className="flex items-center gap-1">
             <Tooltip>
@@ -735,7 +826,11 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
 
         <div
           ref={stageRef}
-          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", isPhone ? "items-start justify-start overflow-auto px-0" : "px-[5.1rem]", showWatermarks && "show-wm", showJul && "show-wm-jul", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
+          onClick={(e) => {
+            const k = (e.target as HTMLElement).closest?.("[data-ybrip]")?.getAttribute("data-ybrip") ?? null;
+            setRipTapped((cur) => (k === cur ? null : k));
+          }}
+          className={cn("yearbook-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted/40 py-1", isPhone ? "items-start justify-start overflow-auto px-0" : "px-[5.1rem]", showWatermarks && "show-wm", showJul && "show-wm-jul", showPast && "show-wm-past", showRip && "show-rip", activeCats.map((c) => `show-${slug(c)}`))}
           data-testid="yearbook-stage"
         >
           <style>{FRAME_CSS}</style>
@@ -800,6 +895,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
               ))}
             </>
           )}
+          {ripTapped && <style>{`[data-ybrip="${ripTapped}"] .rip-text{opacity:1!important}`}</style>}
           {highlight && (
             <style>{`[data-ybbox="${highlight}"]{outline:4px solid #ff1744;outline-offset:3px;border-radius:3px;z-index:6;animation:yb-found 1s ease-in-out 6}
 @keyframes yb-found{0%,100%{outline-color:#ff1744}50%{outline-color:#ffd400}}`}</style>
@@ -844,13 +940,18 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             onInit={(e: any) => { if (e?.data?.mode) setSinglePage(e.data.mode === "portrait"); }}
           >
             {pages.map((p) => (
-              <Page key={p} pageNumber={p} overlays={byPage.get(p)} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} onMemorial={memorialOpts ? () => setMemorialOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
+              <Page key={p} pageNumber={p} overlays={byPage.get(p)} photos={reunionByPage.get(p)} showPhotos={reunion !== null} stamp={past.stamp} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} onMemorial={memorialOpts ? () => setMemorialOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
             ))}
           </HTMLFlipBook>
           </div>
           )}
         </div>
 
+        {reunion && (
+          <p className="text-center text-[11px] leading-snug text-muted-foreground" data-testid="yearbook-reunion-credit">
+            {reunion.credit.text} &ldquo;<a href={reunion.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{reunion.credit.title}</a>&rdquo; by {reunion.credit.by}. To change or remove yours, ask an organizer.
+          </p>
+        )}
         {isPhone && overlays !== null && <LetterScrubber lit={litLetters} onPick={goToLetter} />}
         {hasChips && !isPhone && (
           // One compact row of small chips, so the flipbook keeps its full size (phones use the pop-up instead).
