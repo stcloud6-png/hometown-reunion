@@ -1289,6 +1289,11 @@ function requireEnv(): { url: string; key: string } {
   return { url: SUPABASE_URL, key: SUPABASE_ANON_KEY };
 }
 
+/** Address of a past-reunion photo in the public "reunion-photos" storage. */
+export function reunionPhotoUrl(path: string): string {
+  return `${requireEnv().url}/storage/v1/object/public/reunion-photos/${path}`;
+}
+
 export function parseAuthHashFragment(hash: string): { accessToken?: string; refreshToken?: string; email?: string } {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const accessToken = params.get("access_token") ?? undefined;
