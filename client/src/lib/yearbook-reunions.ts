@@ -61,9 +61,9 @@ export const PAST_REUNIONS: PastReunion[] = [
   {
     // The 1987 portraits stay, except the ten in the small group photo.
     code: "r2007", label: "20th Reunion", year: 2007, stamp: "20th Reunion", choice: "20th \u2013 2007", color: "#b7f07a", border: "#6fae2e",
-    who: (n) => `${n} classmates named in the class photo`,
+    who: (n) => `${n} classmates we know were there`,
     hide2027: true,
-    frost: "Frosted: not named in the 20th class photo (some faces are still unidentified).",
+    frost: "Frosted: not on our 20th list yet (some faces in the class photo are still unidentified).",
     credit: { text: "20th Reunion class photo from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
   },
 ];
