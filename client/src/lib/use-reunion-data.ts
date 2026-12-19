@@ -23,7 +23,7 @@ import {
   shrinkImage,
   parseAuthHashFragment,
 } from "./reunion";
-import type { YearbookReunionPhoto } from "@/lib/yearbook-reunions";
+import type { ReunionPerson } from "@/lib/yearbook-reunions";
 
 /** Public columns only — member emails are never readable by the public API. */
 const PEOPLE_COLUMNS =
@@ -747,14 +747,15 @@ export function useReunionData(options: { stub?: boolean } = {}) {
     return supabaseRpc<YearbookOverlay[]>("yearbook_overlays", {}, null);
   }, [stub]);
 
-  /** Photos classmates sent in for a past reunion (public), shown over their 1987 portraits. */
-  const fetchReunionPhotos = useCallback(async (code: string): Promise<YearbookReunionPhoto[]> => {
+  /** Everyone on a past reunion's list, with the newer photo if they sent one (public). */
+  const fetchReunionPeople = useCallback(async (code: string): Promise<ReunionPerson[]> => {
     if (stub) {
       const src = `${import.meta.env.BASE_URL}missing/robert-bell.jpg`;
-      return DEMO_OVERLAYS.filter((o) => o.page === 14).slice(0, 4).map((o) => ({ page: o.page, yb_box: o.box, box: o.box, src }));
+      const people: ReunionPerson[] = DEMO_OVERLAYS.filter((o) => o.page === 14).slice(0, 4).map((o, i) => ({ name: `Demo Classmate ${i + 1}`, page: o.page, yb_box: o.box, box: o.box, src: i === 3 ? null : src, rip: o.categories.includes("RIP") }));
+      return code === "r2012" ? [...people, { name: "Demo Classmate (Honorary)", page: null, yb_box: null, box: null, src, rip: false }] : people;
     }
-    const rows = await supabaseRpc<(Omit<YearbookReunionPhoto, "src"> & { path: string })[]>("yearbook_reunion_photos", { p_reunion: code }, null);
-    return (rows ?? []).map(({ path, ...r }) => ({ ...r, src: reunionPhotoUrl(path) }));
+    const rows = await supabaseRpc<(Omit<ReunionPerson, "src"> & { path: string | null })[]>("reunion_people", { p_reunion: code }, null);
+    return (rows ?? []).map(({ path, ...r }) => ({ ...r, src: path ? reunionPhotoUrl(path) : null }));
   }, [stub]);
 
   /** Yearbook search: part of a name (yearbook or today's name) → portrait page + position. Public. */
@@ -858,7 +859,7 @@ export function useReunionData(options: { stub?: boolean } = {}) {
     claimPending,
     confirmMyYearbook,
     fetchYearbookOverlays,
-    fetchReunionPhotos,
+    fetchReunionPeople,
     people,
     activities,
     clusterResources,

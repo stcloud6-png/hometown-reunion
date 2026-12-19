@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Check, ImagePlus, Trash2, Upload, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { AdminMissingPhoto, MissingPhoto, MyMissingPhoto, RosterEntry } from "@/lib/use-reunion-data";
+import { withReunionPeople, type ReunionPerson } from "@/lib/yearbook-reunions";
 import { fetchMemorialMe, orgAddMissingPhoto } from "@/lib/memorial";
 
 const MAX_BYTES = 15 * 1024 * 1024; // before shrinking in the browser
@@ -37,7 +38,7 @@ function WatermarkText({ value }: { value: string | null }) {
  * Yearbook pop-up: classmates who missed the senior photo shoot (or graduation), with the photo
  * they gave us. Public, approved photos only.
  */
-export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true, onRipChange, orgOpts }: {
+export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true, onRipChange, orgOpts, reunionLists }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   fetchPhotos?: () => Promise<MissingPhoto[]>;
@@ -49,12 +50,16 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
   onRipChange?: (on: boolean) => void;
   /** Signed-in session; organizers get an "Add photo" button on "Photo coming soon" cards. */
   orgOpts?: { stub: boolean; accessToken: string | null };
+  /** Past reunions: classmates with no portrait get the reunion's stamp, and its photo if they have none here. */
+  reunionLists?: { stamp: string; color: string; people: ReunionPerson[] }[];
 }) {
   // Show / hide switches (owner, 2026-12-11): both off by default, so the page's permanent cards are the
   // classmates who graduated with the class but missed picture day. RIP and Honorary '87 cards appear when switched on.
   const [ripOn, setRipOn] = useState(false);
   const toggleRip = () => setRipOn((v) => !v);
-  const [photos, setPhotos] = useState<MissingPhoto[] | null>(null);
+  const [loaded, setPhotos] = useState<MissingPhoto[] | null>(null);
+  const photos = useMemo(() => loaded && withReunionPeople(loaded, reunionLists ?? [],
+    (id, display_name, url): MissingPhoto => ({ id, display_name, url, titles: [], watermark: null })), [loaded, reunionLists]);
   const [showHonorary, setShowHonorary] = useState(false);
   const ripCount = photos?.filter((p) => p.rip).length ?? 0;
   const honoraryCount = photos?.filter((p) => p.honorary).length ?? 0;
@@ -181,9 +186,12 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
                       <span className="rip-text text-3xl leading-none">RIP</span>
                     </div>
                   )}
-                  {showWatermarks && p.watermark && !(ripOn && p.rip) && (
-                    <div className="absolute inset-x-0 bottom-[8%] flex justify-center" data-testid="missing-photo-watermark">
-                      <WatermarkText value={p.watermark} />
+                  {!(ripOn && p.rip) && ((showWatermarks && p.watermark) || p.reunionStamps.length > 0) && (
+                    <div className="absolute inset-x-0 bottom-[8%] flex flex-col items-center gap-1" data-testid="missing-photo-watermark">
+                      {p.reunionStamps.map((s) => (
+                        <span key={s.text} className="whitespace-nowrap font-sans text-sm font-bold leading-none [text-shadow:0_0_2px_rgba(0,0,0,.9),0_1px_2px_rgba(0,0,0,.9)]" style={{ color: s.color }} data-testid="missing-photo-reunion">{s.text}</span>
+                      ))}
+                      {showWatermarks && <WatermarkText value={p.watermark} />}
                     </div>
                   )}
                 </div>

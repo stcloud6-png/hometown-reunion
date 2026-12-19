@@ -28,6 +28,7 @@ import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
 import { MediaDialog } from "@/components/media";
+import { reunionCodeFromHash } from "@/lib/yearbook-reunions";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
 import { VenueDialog } from "@/components/venue-dialog";
 import { EventJoinPrompt, EventPageDialog, LeadNudgeNotice } from "@/components/event-page";
@@ -43,10 +44,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "event" | "media" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "event" | "media" | "reunions" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "event" || value === "media" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "event" || value === "media" || value === "reunions" ? value : null;
 }
 
 /** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
@@ -68,7 +69,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media" || tabParamFromUrl() === "reunions";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -88,7 +89,7 @@ function pollCodeFromUrl(): string | null {
 }
 
 function initialYearbookOpenFromUrl(): boolean {
-  return tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "in-memory";
+  return tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "in-memory" || tabParamFromUrl() === "reunions";
 }
 
 export default function Home() {
@@ -101,6 +102,8 @@ export default function Home() {
   const [myIdentity, setMyIdentity] = useState<MyIdentity | null>(() => readMyIdentity());
   const [yearbookOpen, setYearbookOpen] = useState(initialYearbookOpenFromUrl);
   const [missingPhotosLink] = useState(missingPhotosLinkFromUrl);
+  // Reunion pages (2026-12-18): bhs87.com/#/?tab=reunions&r=2012
+  const [reunionsLink] = useState(() => (tabParamFromUrl() === "reunions" ? reunionCodeFromHash(window.location.hash) : null));
   // In Memory page: bhs87.com/#/?tab=in-memory, or the organizers' sign-in prompt button.
   const [memorialLink, setMemorialLink] = useState(() => tabParamFromUrl() === "in-memory");
   const org = useOrganizer({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
@@ -627,7 +630,7 @@ export default function Home() {
         onReview={() => { const first = tshirts.reunions.find((r) => shirtRequests[r.code]); if (first) { setOrganizerTab(`tshirts-${first.code}`); setOrganizerOpen(true); } }} />
       <OrganizerPanel shirtRequests={shirtRequests} onShirtRequestDecided={() => void loadShirtRequests()} org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
         pollStart={pollStart} onPollStartUsed={() => setPollStart(null)} onPromptAction={promptAction} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
-      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchReunionPhotos={data.fetchReunionPhotos} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
+      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchReunionPeople={data.fetchReunionPeople} initialReunionPage={reunionsLink} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
         memorialOpts={dirOpts} initialMemorialOpen={memorialLink} initialMemorialKey={memorialLink ? memorialPersonFromUrl() : null}
         contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />
     </div>
