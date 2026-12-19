@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { GROUP_PHOTOS, PAST_REUNIONS, groupPhotoByCode, pageCredit, peopleByPage, portraitCrop, portraitKey, reunionCodeFromHash, ripMode, withReunionPeople, type ReunionPerson } from "../client/src/lib/yearbook-reunions";
+import { GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, groupPhotoByCode, missingPhotoUrl, pageCredit, peopleByPage, portraitCrop, portraitKey, reunionCodeFromHash, ripMode, withReunionPeople, type ReunionPerson } from "../client/src/lib/yearbook-reunions";
 
 assert.equal(portraitKey(9, [10.61, 9.78, 19.49, 21.45]), "9-10.61-9.78");
 const p = (name: string, page: number | null, src: string | null = "a.jpg"): ReunionPerson => ({ name, page, yb_box: page ? [1, 1, 2, 3] : null, box: null, src, rip: false });
@@ -22,6 +22,11 @@ assert.ok(GROUP_PHOTOS.every((g, i) => g.code === `r${g.year}` && /^groups\/\d{4
 assert.ok(GROUP_PHOTOS.flatMap((g) => g.more ?? []).every((m) => /^groups\/\d{4}-[0-9a-f]{16}\.jpg$/.test(m.path) && m.caption));
 assert.deepEqual(PAST_REUNIONS.map((r) => r.code), ["r2022", "r2017", "r2012", "r2007"]);
 assert.equal(pageCredit(groupPhotoByCode("r2022")!), null);
+assert.deepEqual(REUNION_VIDEOS.map((v) => v.label), ["30th Reunion (2017)", "25th Reunion (2012)"]);
+assert.equal(new Set(REUNION_VIDEOS.map((v) => v.url)).size, 2);
+assert.equal(missingPhotoUrl(p("A B", null, null), [{ display_name: "a b", url: "x.jpg" }]), "x.jpg");
+assert.equal(missingPhotoUrl(p("A B", 9, null), [{ display_name: "A B", url: "x.jpg" }]), null);
+assert.equal(missingPhotoUrl(p("A B", null, "own.jpg"), [{ display_name: "A B", url: "x.jpg" }]), null);
 assert.match(pageCredit(groupPhotoByCode("r1997")!)!.text, /^Class photo from the video$/);
 assert.ok(PAST_REUNIONS.every((r) => GROUP_PHOTOS.some((g) => g.code === r.code)));
 const c = portraitCrop("p.jpg", [0, 50, 20, 25]);

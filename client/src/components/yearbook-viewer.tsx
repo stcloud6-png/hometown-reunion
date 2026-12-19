@@ -3,7 +3,7 @@ import HTMLFlipBook from "react-pageflip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChevronLeft, ChevronRight, BookOpen, Check, ChevronDown, History, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, BookOpen, Check, ChevronDown, ExternalLink, History, PlayCircle, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
 import { YearbookMagnifier } from "@/components/yearbook-magnifier";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -12,7 +12,7 @@ import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
 import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
 import { ReunionPageDialog } from "@/components/reunion-page";
-import { DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
@@ -589,10 +589,12 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
   }, [searchText, searchOpen, searchYearbook]);
+  // A reunion page needs Missing Photos only when someone on it has no portrait and no reunion photo.
+  const pageNeedsMissing = pageOpen && !!reunionLists[pageCode]?.some((p) => !p.src && p.page === null);
   useEffect(() => {
-    if (!searchOpen || missingNames !== null || !fetchMissingPhotos) return;
+    if (!(searchOpen || pageNeedsMissing) || missingNames !== null || !fetchMissingPhotos) return;
     fetchMissingPhotos().then(setMissingNames).catch(() => setMissingNames([]));
-  }, [searchOpen, missingNames, fetchMissingPhotos]);
+  }, [searchOpen, pageNeedsMissing, missingNames, fetchMissingPhotos]);
   const missingHits = useMemo(() => {
     const term = searchText.trim().toLowerCase();
     if (term.length < 2) return [];
@@ -794,6 +796,13 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             <Button key={r.code} size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => { setReunionMenuOpen(false); setPageCode(r.code); setPageOpen(true); }} data-testid={`button-reunion-page-${r.code}`}>{r.year === 1987 ? "1987" : r.label.replace(" Reunion", "")}</Button>
           ))}
         </div>
+        <p className="mt-1 border-t px-2 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Reunion videos on YouTube</p>
+        {REUNION_VIDEOS.map((v) => (
+          <a key={v.code} href={v.url} target="_blank" rel="noopener noreferrer" onClick={() => setReunionMenuOpen(false)}
+            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted" data-testid={`link-reunion-video-${v.code}`}>
+            <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" /> {v.label} <ExternalLink className="ml-auto h-3 w-3 text-muted-foreground" aria-hidden="true" />
+          </a>
+        ))}
       </PopoverContent>
     </Popover>
   );
@@ -1022,7 +1031,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         )}
       </DialogContent>
       <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} orgOpts={memorialOpts} reunionLists={missingLists} />
-      <ReunionPageDialog open={pageOpen} onOpenChange={setPageOpen} code={pageCode} onCode={setPageCode} lists={reunionLists} error={reunionError} tagOpts={memorialOpts}
+      <ReunionPageDialog open={pageOpen} onOpenChange={setPageOpen} code={pageCode} onCode={setPageCode} lists={reunionLists} error={reunionError} tagOpts={memorialOpts} missing={missingNames}
         onOpenYearbook={(c) => { setPageOpen(false); pickReunion(c); }} />
       {memorialOpts && <MemorialDialog open={memorialOpen} onOpenChange={setMemorialOpen} opts={memorialOpts} initialKey={initialMemorialKey} />}
     </Dialog>
