@@ -18,9 +18,9 @@ export interface PastReunion {
   code: string;
   label: string;
   year: number;
-  /** Stamp on the portraits, its button, and its colour. */
+  /** Stamp on the portraits, its line in the Reunion Year list, and its colour. */
   stamp: string;
-  chip: string;
+  choice: string;
   color: string;
   border: string;
   /** Who the list covers: shown in the menu and on the reunion's page. */
@@ -36,15 +36,16 @@ export interface PastReunion {
 export const PAST_REUNIONS: PastReunion[] = [
   {
     // "photo" on purpose: for the 30th we know who sent a photo, not who was there.
-    code: "r2017", label: "30th Reunion", year: 2017, stamp: "30th yr photo", chip: "30th photo", color: "#ffb86b", border: "#d98a35",
+    code: "r2017", label: "30th Reunion", year: 2017, stamp: "30th yr photo", choice: "30th \u2013 Jul 2017", color: "#ffb86b", border: "#d98a35",
     who: (n) => `${n} classmates sent a newer photo`,
     hide2027: true,
     frost: "Frosted: no photo sent for the 30th.",
     credit: { text: "30th Reunion photos from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
   },
   {
-    code: "r2012", label: "25th Reunion", year: 2012, stamp: "25th Reunion", chip: "25th", color: "#e6ebf2", border: "#9aa5b4",
+    code: "r2012", label: "25th Reunion", year: 2012, stamp: "25th Reunion", choice: "25th \u2013 Jul 2012", color: "#e6ebf2", border: "#9aa5b4",
     who: (n) => `${n} classmates on the reunion list`,
+    hide2027: true,
     frost: "Frosted: not on the 25th list.",
     credit: { text: "25th Reunion photos from the video", title: "BHS Balboa High School Panama Class of 87 25 Year Reunion", by: "Derek Smith", url: "https://www.youtube.com/watch?v=URzsxYZC_ug" },
   },
