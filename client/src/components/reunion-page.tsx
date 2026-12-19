@@ -54,6 +54,17 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
             <figcaption className="text-center text-xs text-muted-foreground">Class photo, {group.year}. Tap it to open it full size.</figcaption>
           </figure>
         )}
+        {group.more?.map((p) => {
+          const src = reunionPhotoUrl(p.path);
+          return (
+            <figure key={p.path} className="space-y-1.5" data-testid="reunion-more-photo">
+              <a href={src} target="_blank" rel="noopener noreferrer" title="Open the photo full size" className="mx-auto block max-w-2xl overflow-hidden bg-muted shadow-md">
+                <img src={src} alt={p.alt} width={p.width} height={p.height} loading="lazy" className="h-auto w-full" onError={(e) => { const f = e.currentTarget.closest("figure"); if (f) f.hidden = true; }} />
+              </a>
+              <figcaption className="text-center text-xs text-muted-foreground">{p.caption}</figcaption>
+            </figure>
+          );
+        })}
         {!r ? null : !people ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{error ? "Couldn't load the photos just now. Please close this and try again." : "Loading photos…"}</p>
         ) : people.length === 0 ? (

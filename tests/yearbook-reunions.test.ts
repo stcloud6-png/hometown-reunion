@@ -19,6 +19,7 @@ assert.equal(reunionCodeFromHash("#/?tab=reunions"), "r2017");
 assert.equal(reunionCodeFromHash("#/?tab=reunions&r=x"), "r2017");
 assert.equal(reunionCodeFromHash("#/?tab=reunions&r=1997"), "r1997");
 assert.ok(GROUP_PHOTOS.every((g, i) => g.code === `r${g.year}` && /^groups\/\d{4}-[0-9a-f]{16}\.jpg$/.test(g.path) && (i === 0 || g.year < GROUP_PHOTOS[i - 1].year)));
+assert.ok(GROUP_PHOTOS.flatMap((g) => g.more ?? []).every((m) => /^groups\/\d{4}-[0-9a-f]{16}\.jpg$/.test(m.path) && m.caption));
 assert.ok(PAST_REUNIONS.every((r) => GROUP_PHOTOS.some((g) => g.code === r.code)));
 const c = portraitCrop("p.jpg", [0, 50, 20, 25]);
 assert.equal(c.backgroundSize, "500.00% 400.00%"); assert.equal(c.backgroundPosition, "0.00% 66.67%");

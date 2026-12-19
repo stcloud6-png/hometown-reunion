@@ -61,14 +61,17 @@ export interface GroupPhoto {
   width: number;
   height: number;
   alt: string;
+  /** Other photos from the same reunion, shown below the class photo. */
+  more?: { path: string; width: number; height: number; alt: string; caption: string }[];
   /** Taken from Derek's 30th Reunion video. */
   fromVideo?: boolean;
 }
 export const GROUP_PHOTOS: GroupPhoto[] = [
   { code: "r2022", label: "35th Reunion", year: 2022, path: "groups/2022-7ee9731d1320c72b.jpg", width: 1600, height: 804, alt: "Classmates at the 35th Reunion" },
   { code: "r2017", label: "30th Reunion", year: 2017, path: "groups/2017-63c0b548c083f6cb.jpg", width: 1600, height: 1035, alt: "Classmates at the 30th Reunion, seen from above" },
-  { code: "r2012", label: "25th Reunion", year: 2012, path: "groups/2012-d1e154fe60b3d95e.jpg", width: 1056, height: 528, alt: "Classmates at the 25th Reunion", fromVideo: true },
-  { code: "r2007", label: "20th Reunion", year: 2007, path: "groups/2007-5390b4402abd0ccf.jpg", width: 1056, height: 668, alt: "Classmates at the 20th Reunion", fromVideo: true },
+  { code: "r2012", label: "25th Reunion", year: 2012, path: "groups/2012-db91fb2921cbfcad.jpg", width: 1600, height: 688, alt: "Classmates at the 25th Reunion" },
+  { code: "r2007", label: "20th Reunion", year: 2007, path: "groups/2007-5390b4402abd0ccf.jpg", width: 1056, height: 668, alt: "Classmates at the 20th Reunion", fromVideo: true,
+    more: [{ path: "groups/2007-56ce3efc62deb478.jpg", width: 1600, height: 1052, alt: "A small group of classmates at the 20th Reunion", caption: "A small group at the 20th" }] },
   { code: "r1997", label: "10th Reunion", year: 1997, path: "groups/1997-545486eb6a8ab2b3.jpg", width: 1056, height: 694, alt: "Classmates at the 10th Reunion, seen from above", fromVideo: true },
   { code: "r1987", label: "Senior year", year: 1987, path: "groups/1987-320d9664a4d929e1.jpg", width: 1600, height: 959, alt: "The Class of 1987 together on the steps, senior year" },
 ];
