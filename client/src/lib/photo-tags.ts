@@ -4,7 +4,7 @@
  */
 import { supabaseRpc } from "@/lib/reunion";
 
-export interface PhotoTag { id: string; x: number; y: number; name: string; guest: boolean }
+export interface PhotoTag { id: string; x: number; y: number; name: string; guest: boolean; /** In Memory: a small RIP under the name. */ rip?: boolean }
 export interface PhotoTags { can_tag: boolean; tags: PhotoTag[] }
 export interface TagChoice { roster_id: string | null; yearbook_name: string | null; name: string; note: string | null }
 export type TagOpts = { stub: boolean; accessToken: string | null };
@@ -30,7 +30,7 @@ export async function saveTag(o: TagOpts, photo: string, x: number, y: number, w
   if (o.stub) {
     const list = stub[photo] ?? [];
     if (who && list.some((t) => t.name === who.name)) throw new Error("already tagged");
-    stub = { ...stub, [photo]: [...list, { id: `demo-${++stubId}`, x, y, name: who?.name ?? "Guest", guest: !who }] };
+    stub = { ...stub, [photo]: [...list, { id: `demo-${++stubId}`, x, y, name: who?.name ?? "Guest", guest: !who, rip: who?.name === "Demo Teammate" }] };
     return;
   }
   await supabaseRpc("org_group_tag_save", { p_photo: photo, p_x: x, p_y: y, p_roster_id: who?.roster_id ?? null, p_yearbook_name: who?.yearbook_name ?? null }, o.accessToken);
