@@ -34,7 +34,7 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto bg-[#f4ecd8]" data-testid="dialog-reunion-page">
         <DialogTitle className="pr-10 font-serif text-2xl">Class of &rsquo;87 &mdash; {group.label}, {group.year}</DialogTitle>
-        <DialogDescription>{!r ? "The class photo." : people ? `The class photo, and ${r.who(people.length)}${r.page1987 ? ", shown in their 1987 portraits" : ""}.` : "Loading…"}</DialogDescription>
+        <DialogDescription>{!r ? "The class photo." : people ? `The class photo, and ${r.who(people.length)}.` : "Loading…"}</DialogDescription>
         <div className="flex flex-wrap items-center gap-2">
           {GROUP_PHOTOS.map((x) => (
             <Button key={x.code} size="sm" variant={x.code === group.code ? "default" : "outline"} className="h-8 px-2.5" aria-pressed={x.code === group.code} onClick={() => onCode(x.code)} data-testid={`reunion-page-tab-${x.code}`}>
@@ -61,10 +61,8 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
           <ul className="grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-5 md:grid-cols-7" data-testid="list-reunion-people">
             {people.map((p) => {
               const scan = p.page !== null ? `${import.meta.env.BASE_URL}yearbook/page-${String(p.page).padStart(3, "0")}.jpg` : null;
-              const src = r?.page1987 && p.yb_box ? null : p.src;
-              const photo = src
-                ? <img src={src} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
-                
+              const photo = p.src
+                ? <img src={p.src} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
                 : !scan || !p.yb_box ? <div className="flex h-full w-full items-center justify-center p-1 text-center font-serif text-xs text-muted-foreground" data-testid="reunion-no-portrait">No 1987 portrait</div>
                 : <div role="img" aria-label={`${p.name}, 1987`} className="h-full w-full" style={{ ...portraitCrop(scan, p.yb_box), aspectRatio: undefined }} data-testid="reunion-1987-portrait" />;
               const frame = "relative block aspect-[0.705] w-full overflow-hidden bg-muted shadow-md";
@@ -78,7 +76,7 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
                     </button>
                   ) : <div className={frame}>{photo}</div>}
                   <span className="text-center font-serif text-[13px] leading-tight">{p.name}</span>
-                  {!src && scan && !r?.page1987 && <span className="-mt-0.5 text-[11px] text-muted-foreground">1987 portrait</span>}
+                  {!p.src && scan && <span className="-mt-0.5 text-[11px] text-muted-foreground">1987 portrait</span>}
                 </li>
               );
             })}

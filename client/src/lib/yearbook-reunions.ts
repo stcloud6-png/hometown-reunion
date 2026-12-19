@@ -31,8 +31,6 @@ export interface PastReunion {
   frost: string;
   /** Where the photos came from; the 35th's came straight from the owner. */
   credit?: ReunionCredit;
-  /** The reunion's own page shows everyone's 1987 portrait, even where the yearbook view has a newer photo (owner, 2026-12-19). */
-  page1987?: boolean;
 }
 export interface ReunionCredit { text: string; title: string; by: string; url: string }
 
@@ -65,7 +63,6 @@ export const PAST_REUNIONS: PastReunion[] = [
     code: "r2007", label: "20th Reunion", year: 2007, stamp: "20th Reunion", choice: "20th \u2013 2007", color: "#b7f07a", border: "#6fae2e",
     who: (n) => `${n} classmates named in the class photo`,
     hide2027: true,
-    page1987: true,
     frost: "Frosted: not named in the 20th class photo (some faces are still unidentified).",
     credit: { text: "20th Reunion class photo from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
   },
