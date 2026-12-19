@@ -3,14 +3,15 @@ import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { reunionPhotoUrl } from "@/lib/reunion";
+import { GroupPhoto } from "@/components/group-photo";
+import type { TagOpts } from "@/lib/photo-tags";
 import { GROUP_PHOTOS, PAST_REUNIONS, groupPhotoByCode, portraitCrop, reunionByCode, type ReunionPerson } from "@/lib/yearbook-reunions";
 
 /**
  * Reunion page (owner, 2026-12-18): everyone from one past reunion together, instead of page by page in the yearbook.
  * Public, like the yearbook. bhs87.com/#/?tab=reunions&r=2012
  */
-export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, error, onOpenYearbook }: {
+export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, error, onOpenYearbook, tagOpts }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   code: string;
@@ -19,14 +20,13 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
   lists: Record<string, ReunionPerson[]>;
   error?: boolean;
   onOpenYearbook: (code: string) => void;
+  /** Signed-in session: names on the class photos, and tagging for organizers. */
+  tagOpts?: TagOpts;
 }) {
   const group = groupPhotoByCode(code) ?? GROUP_PHOTOS[0];
   // Some years have only the class photo; the 25th and 30th also have everyone's own picture.
   const r = reunionByCode(group.code);
   const people = r ? lists[r.code] : undefined;
-  const [photoFailed, setPhotoFailed] = useState(false);
-  useEffect(() => setPhotoFailed(false), [group.code, open]);
-  const groupSrc = reunionPhotoUrl(group.path);
   const [rip, setRip] = useState<string | null>(null);
   useEffect(() => setRip(null), [code, open]);
   return (
@@ -46,25 +46,12 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
             </Button>
           )}
         </div>
-        {!photoFailed && (
-          <figure className="space-y-1.5" data-testid="reunion-group-photo">
-            <a href={groupSrc} target="_blank" rel="noopener noreferrer" title="Open the photo full size" className="mx-auto block max-w-3xl overflow-hidden bg-muted shadow-md">
-              <img key={group.code} src={groupSrc} alt={group.alt} width={group.width} height={group.height} className="h-auto w-full" onError={() => setPhotoFailed(true)} />
-            </a>
-            <figcaption className="text-center text-xs text-muted-foreground">Class photo, {group.year}. Tap it to open it full size.</figcaption>
-          </figure>
+        {open && (
+          <>
+            <GroupPhoto key={group.path} photo={group} caption={`Class photo, ${group.year}.`} opts={tagOpts} testId="reunion-group-photo" />
+            {group.more?.map((p) => <GroupPhoto key={p.path} photo={p} caption={`${p.caption}.`} opts={tagOpts} maxWidth="max-w-2xl" testId="reunion-more-photo" />)}
+          </>
         )}
-        {group.more?.map((p) => {
-          const src = reunionPhotoUrl(p.path);
-          return (
-            <figure key={p.path} className="space-y-1.5" data-testid="reunion-more-photo">
-              <a href={src} target="_blank" rel="noopener noreferrer" title="Open the photo full size" className="mx-auto block max-w-2xl overflow-hidden bg-muted shadow-md">
-                <img src={src} alt={p.alt} width={p.width} height={p.height} loading="lazy" className="h-auto w-full" onError={(e) => { const f = e.currentTarget.closest("figure"); if (f) f.hidden = true; }} />
-              </a>
-              <figcaption className="text-center text-xs text-muted-foreground">{p.caption}</figcaption>
-            </figure>
-          );
-        })}
         {!r ? null : !people ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{error ? "Couldn't load the photos just now. Please close this and try again." : "Loading photos…"}</p>
         ) : people.length === 0 ? (
