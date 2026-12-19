@@ -821,12 +821,12 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
               ))}
             </div>
           )}
-          {/* Phones (owner, 2026-12-19): both sit under one button. */}
+          {/* Phones (owner, 2026-12-19): both sit under one icon button, to save space. */}
           {isPhone && peopleLinks.length > 0 && (
             <Popover open={peopleMenuOpen} onOpenChange={setPeopleMenuOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11px] font-medium" data-testid="button-yearbook-people">
-                  <Users className="h-3 w-3" /> Classmates <ChevronDown className="h-3 w-3" />
+                <Button variant="outline" size="sm" className="h-8 gap-0.5 px-1.5" aria-label="Classmates: In Memory of, Missing Photos" data-testid="button-yearbook-people">
+                  <Users className="h-4 w-4" /> <ChevronDown className="h-3 w-3" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="end" sideOffset={6} className="w-48 p-1.5" data-testid="popover-yearbook-people">
