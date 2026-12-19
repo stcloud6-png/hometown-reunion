@@ -114,7 +114,7 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
           {shown && (
             <span className="pointer-events-none absolute z-10 w-max max-w-[45%] rounded bg-black/80 px-2 py-1 text-center text-xs font-medium text-white"
               style={{ left: `${Math.min(88, Math.max(12, shown.x))}%`, top: `${shown.y}%`, transform: shown.y < 14 ? "translate(-50%, 14px)" : "translate(-50%, calc(-100% - 14px))" }} data-testid="photo-tag-name">
-              {shown.name}
+              {shown.name}{shown.rip && <span className="rip-text block text-base leading-tight" data-testid="photo-tag-rip">RIP</span>}
             </span>
           )}
         </div>
