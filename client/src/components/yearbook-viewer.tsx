@@ -969,7 +969,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
 
         {reunion && (
           <p className="text-center text-[11px] leading-snug text-muted-foreground" data-testid="yearbook-reunion-credit">
-            {reunion.frost} {reunion.credit.text} &ldquo;<a href={reunion.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{reunion.credit.title}</a>&rdquo; by {reunion.credit.by}. To change or remove yours, ask an organizer.
+            {reunion.frost} {reunion.credit.text} &ldquo;<a href={reunion.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{reunion.credit.title}</a>&rdquo; by {reunion.credit.by}.
           </p>
         )}
         {isPhone && overlays !== null && <LetterScrubber lit={litLetters} onPick={goToLetter} />}

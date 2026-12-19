@@ -37,7 +37,7 @@ export const PAST_REUNIONS: PastReunion[] = [
     code: "r2017", label: "30th Reunion", year: 2017, stamp: "30th yr photo", chip: "30th photo", color: "#ffb86b", border: "#d98a35",
     who: (n) => `${n} classmates sent a newer photo`,
     frost: "Frosted: no photo sent for the 30th.",
-    credit: { text: "30th Reunion photos from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith and Ralph Furlong", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
+    credit: { text: "30th Reunion photos from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
   },
   {
     code: "r2012", label: "25th Reunion", year: 2012, stamp: "25th Reunion", chip: "25th", color: "#e6ebf2", border: "#9aa5b4",

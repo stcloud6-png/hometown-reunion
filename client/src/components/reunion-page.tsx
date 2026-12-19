@@ -68,7 +68,7 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
           </ul>
         )}
         <p className="text-center text-[11px] leading-snug text-muted-foreground">
-          {r.credit.text} &ldquo;<a href={r.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{r.credit.title}</a>&rdquo; by {r.credit.by}. To change or remove yours, ask an organizer.
+          {r.credit.text} &ldquo;<a href={r.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{r.credit.title}</a>&rdquo; by {r.credit.by}.
         </p>
       </DialogContent>
     </Dialog>
