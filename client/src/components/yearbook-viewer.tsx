@@ -3,7 +3,7 @@ import HTMLFlipBook from "react-pageflip";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChevronLeft, ChevronRight, BookOpen, Check, History, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, BookOpen, Check, ChevronDown, History, Search, SlidersHorizontal, Stamp, Users, ZoomIn } from "lucide-react";
 import { YearbookMagnifier } from "@/components/yearbook-magnifier";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -473,6 +473,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   // Past reunions (owner, 2026-12-18): null = the original 1987 yearbook.
   const [reunionCode, setReunionCode] = useState<string | null>(null);
   const [reunionMenuOpen, setReunionMenuOpen] = useState(false);
+  const [yearMenuOpen, setYearMenuOpen] = useState(false);
   const [pastStamps, setPastStamps] = useState<string[]>([]);
   const [reunionLists, setReunionLists] = useState<Record<string, ReunionPerson[]>>({});
   const [reunionError, setReunionError] = useState(false);
@@ -650,28 +651,41 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
       </Button>
     </>
   );
+  // Every reunion with a watermark, newest first.
+  const years = [
+    { code: "jan2027", label: "40th \u2013 Jan 2027", color: "#ffd400", border: "#c9a800", on: showWatermarks, toggle: () => setShowWatermarks((v) => !v) },
+    { code: "jul2027", label: "40th \u2013 Jul 2027", color: JUL_COLOR, border: "#3bb8dc", on: showJul, toggle: () => setShowJul((v) => !v) },
+    ...loadedReunions.map((r) => ({
+      code: r.code, label: r.choice, color: r.color, border: r.border, on: pastStamps.includes(r.code),
+      toggle: () => setPastStamps((cur) => (cur.includes(r.code) ? cur.filter((c) => c !== r.code) : [...cur, r.code])),
+    })),
+  ];
+  const yearsOn = years.filter((y) => y.on);
   const chipControls = (
     <>
-            <button type="button" aria-pressed={showWatermarks} onClick={() => setShowWatermarks((v) => !v)}
-              className={cn("yb-chip", showWatermarks && "yb-chip-on")} style={showWatermarks ? { backgroundColor: "#ffd400", borderColor: "#c9a800", color: "#222" } : undefined}
-              data-testid="button-yearbook-watermarks">
-              <Stamp className="h-3 w-3" /> Jan 27
-            </button>
-            <button type="button" aria-pressed={showJul} onClick={() => setShowJul((v) => !v)} title="Jul 2027 reunion (turn on both stamps to see Jan and Jul together)"
-              className={cn("yb-chip", showJul && "yb-chip-on")} style={showJul ? { backgroundColor: JUL_COLOR, borderColor: "#3bb8dc", color: "#222" } : undefined}
-              data-testid="button-yearbook-jul-2027">
-              <Stamp className="h-3 w-3" /> Jul 2027
-            </button>
-            {loadedReunions.map((r) => {
-              const on = pastStamps.includes(r.code);
-              return (
-                <button key={r.code} type="button" aria-pressed={on} onClick={() => setPastStamps((cur) => (on ? cur.filter((c) => c !== r.code) : [...cur, r.code]))} title={`${r.label} (${r.year}) stamp`}
-                  className={cn("yb-chip", on && "yb-chip-on")} style={on ? { backgroundColor: r.color, borderColor: r.border, color: "#222" } : undefined}
-                  data-testid={`button-yearbook-stamp-${r.code}`}>
-                  <Stamp className="h-3 w-3" /> {r.chip}
+            {/* One button for every reunion's watermark (owner, 2026-12-18); any mix can be on. */}
+            <Popover open={yearMenuOpen} onOpenChange={setYearMenuOpen}>
+              <PopoverTrigger asChild>
+                <button type="button" className={cn("yb-chip", yearsOn.length > 0 && "yb-chip-on")} title="Choose which reunion watermarks to show"
+                  aria-label={`Reunion Watermarks: ${yearsOn.length ? yearsOn.map((y) => y.label).join(", ") : "none on"}`} data-testid="button-yearbook-reunion-year">
+                  <Stamp className="h-3 w-3" /> Reunion Watermarks
+                  {yearsOn.map((y) => <span key={y.code} className="h-2 w-2 shrink-0 rounded-full border" style={{ backgroundColor: y.color, borderColor: y.border }} aria-hidden="true" />)}
+                  <ChevronDown className="h-3 w-3" />
                 </button>
-              );
-            })}
+              </PopoverTrigger>
+              <PopoverContent align="start" side={isPhone ? "bottom" : "top"} sideOffset={6} className="w-52 p-1.5" data-testid="popover-yearbook-reunion-year">
+                <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">Show watermarks for</p>
+                {years.map((y) => (
+                  <button key={y.code} type="button" role="checkbox" aria-checked={y.on} onClick={y.toggle}
+                    className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted" data-testid={`reunion-year-${y.code}`}>
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border" style={y.on ? { backgroundColor: y.color, borderColor: y.border, color: "#222" } : undefined}>
+                      {y.on && <Check className="h-3 w-3" />}
+                    </span>
+                    {y.label}
+                  </button>
+                ))}
+              </PopoverContent>
+            </Popover>
             {hasRip && (
               <button type="button" aria-pressed={showRip} onClick={() => setShowRip((v) => !v)} title="In memoriam"
                 className={cn("yb-chip", showRip && "yb-chip-on")} style={showRip ? { backgroundColor: "#3f3f46", borderColor: "#27272a", color: "#fff" } : undefined}
