@@ -1005,7 +1005,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         )}
       </DialogContent>
       <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} orgOpts={memorialOpts} reunionLists={missingLists} />
-      <ReunionPageDialog open={pageOpen} onOpenChange={setPageOpen} code={pageCode} onCode={setPageCode} lists={reunionLists} error={reunionError}
+      <ReunionPageDialog open={pageOpen} onOpenChange={setPageOpen} code={pageCode} onCode={setPageCode} lists={reunionLists} error={reunionError} tagOpts={memorialOpts}
         onOpenYearbook={(c) => { setPageOpen(false); pickReunion(c); }} />
       {memorialOpts && <MemorialDialog open={memorialOpen} onOpenChange={setMemorialOpen} opts={memorialOpts} initialKey={initialMemorialKey} />}
     </Dialog>
