@@ -31,8 +31,6 @@ export interface PastReunion {
   frost: string;
   /** Where the photos came from; the 35th's came straight from the owner. */
   credit?: ReunionCredit;
-  /** The reunion's own page shows everyone's 1987 portrait, even where the yearbook view has a newer photo (owner, 2026-12-19). */
-  page1987?: boolean;
 }
 export interface ReunionCredit { text: string; title: string; by: string; url: string }
 
@@ -46,11 +44,11 @@ export const PAST_REUNIONS: PastReunion[] = [
     frost: "Frosted: not named in the 35th class photo.",
   },
   {
-    // "photo" on purpose: for the 30th we know who sent a photo, not who was there.
+    // "photo" on purpose: the photos were gathered whether or not someone was attending (owner, 2026-12-19), so this is not attendance.
     code: "r2017", label: "30th Reunion", year: 2017, stamp: "30th yr photo", choice: "30th \u2013 Jul 2017", color: "#ffb86b", border: "#d98a35",
-    who: (n) => `${n} classmates sent a newer photo`,
+    who: (n) => `Updated ${n} classmate photos`,
     hide2027: true,
-    frost: "Frosted: no photo sent for the 30th.",
+    frost: "Frosted: no updated photo for the 30th.",
     credit: { text: "30th Reunion photos from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
   },
   {
@@ -65,13 +63,17 @@ export const PAST_REUNIONS: PastReunion[] = [
     code: "r2007", label: "20th Reunion", year: 2007, stamp: "20th Reunion", choice: "20th \u2013 2007", color: "#b7f07a", border: "#6fae2e",
     who: (n) => `${n} classmates named in the class photo`,
     hide2027: true,
-    page1987: true,
     frost: "Frosted: not named in the 20th class photo (some faces are still unidentified).",
     credit: { text: "20th Reunion class photo from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
   },
 ];
 /** Opens first when a link names no year. */
 export const DEFAULT_REUNION_PAGE = "r2017";
+/** The two reunion videos, linked at the bottom of the Reunions menu (owner, 2026-12-19). */
+export const REUNION_VIDEOS = ["r2017", "r2012"].flatMap((code) => {
+  const r = PAST_REUNIONS.find((x) => x.code === code);
+  return r?.credit ? [{ code, label: `${r.label} (${r.year})`, url: r.credit.url }] : [];
+});
 export const reunionByCode = (code: string | null) => PAST_REUNIONS.find((r) => r.code === code) ?? null;
 
 /** Class photo per reunion, newest first (owner, 2026-12-18). Files live in the "reunion-photos" storage, not in this repo. */
@@ -130,6 +132,12 @@ export function ripMode(isRip: boolean, onList: boolean, reunionOn: boolean): "n
   return reunionOn && onList ? "reveal" : "shown";
 }
 
+/** Someone with no senior portrait and no reunion photo: their picture from Missing Photos, by name. */
+export function missingPhotoUrl(p: ReunionPerson, missing: { display_name: string; url: string | null }[] | null | undefined): string | null {
+  if (p.src || p.page !== null) return null;
+  const n = p.name.trim().toLowerCase();
+  return missing?.find((m) => m.display_name.trim().toLowerCase() === n)?.url ?? null;
+}
 /** Yearbook page scans are 980 × 1268. */
 const PAGE_RATIO = 980 / 1268;
 /** CSS that shows just one portrait out of a page scan, filling its frame. */
