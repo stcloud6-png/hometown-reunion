@@ -27,10 +27,12 @@ function describe(code: number | null): { Icon: typeof Sun; text: string } {
 }
 
 const num = (v: number | string | null) => (v == null || v === "" ? null : Math.round(Number(v)));
-const toC = (f: number) => Math.round(((f - 32) * 5) / 9);
 const SHORT: Record<string, string> = { "Orlando, FL": "Orlando", "Panama City": "Panama" };
 
-/** Latest stored reading per city, shown small in a corner of the splash page. */
+/**
+ * A small weather icon in the corner of the front page (owner, 2026-12-19). Hover or keyboard focus shows the
+ * current temps; a click or tap opens the Reunion Weather planner.
+ */
 export function WeatherCorner({ rows, className }: { rows: WeatherRow[]; className?: string }) {
   const latest = new Map<string, WeatherRow>();
   for (const r of rows) {
@@ -38,36 +40,28 @@ export function WeatherCorner({ rows, className }: { rows: WeatherRow[]; classNa
     if (!cur || r.observed_on > cur.observed_on) latest.set(r.city, r);
   }
   const cities = ["Orlando, FL", "Panama City"].map((c) => latest.get(c)).filter(Boolean) as WeatherRow[];
-  if (!cities.length) return null;
+  const temps = cities.map((r) => ({ city: SHORT[r.city] ?? r.city, t: num(r.temp_f), ...describe(r.weather_code) }));
+  const spoken = temps.filter((c) => c.t != null).map((c) => `${c.city} ${c.t}\u00b0F`).join(", ");
   return (
-    // The whole corner (label + temps) opens the Reunion Weather chart page.
-    <a href="#/weather" className={cn("group flex flex-col items-start gap-1 no-underline", className)} aria-label="Current temps – open the Reunion Weather chart" data-testid="link-weather-page">
-    <span className="pl-1 text-[11px] font-medium text-muted-foreground group-hover:text-foreground group-hover:underline underline-offset-2" data-testid="text-weather-label">
-      Current Temps – plan your Reunion Weather
-    </span>
-    <div className="flex items-center gap-3 rounded-full border bg-card/80 px-3 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur transition-colors group-hover:border-foreground/40" data-testid="weather-corner">
-      {cities.map((r) => {
-        const { Icon, text } = describe(r.weather_code);
-        const t = num(r.temp_f), hi = num(r.high_f), lo = num(r.low_f);
-        const asOf = new Date(r.fetched_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-        return (
-          <Tooltip key={r.city}>
-            <TooltipTrigger asChild>
-              <span className="flex cursor-pointer items-center gap-1" data-testid={`weather-${SHORT[r.city] ?? r.city}`}>
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="font-medium text-foreground">{SHORT[r.city] ?? r.city}</span>
-                {t != null && <span>{t}°F</span>}
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <a href="#/weather" aria-label={`Current temps \u2013 plan your Reunion Weather${spoken ? `. ${spoken}` : ""}`} data-testid="link-weather-page"
+          className={cn("flex h-10 w-10 items-center justify-center rounded-full border bg-card/80 text-muted-foreground shadow-sm transition-colors hover:border-foreground/40 hover:text-foreground", className)}>
+          <CloudSun className="h-5 w-5" aria-hidden="true" />
+        </a>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="start" className="text-xs" data-testid="weather-corner">
+        <p className="font-medium">Current Temps &ndash; plan your Reunion Weather</p>
+        {temps.length > 0 && (
+          <p className="mt-1 flex items-center gap-4">
+            {temps.map(({ city, t, Icon }) => (
+              <span key={city} className="flex items-center gap-1" data-testid={`weather-${city}`}>
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" /> <span className="font-medium">{city}</span> {t != null && <span>{t}&deg;F</span>}
               </span>
-            </TooltipTrigger>
-            <TooltipContent className="text-xs">
-              <p className="font-medium">{r.city}{text ? ` · ${text}` : ""}</p>
-              {t != null && <p>{t}°F / {toC(t)}°C{hi != null && lo != null ? ` · high ${hi}° · low ${lo}°` : ""}</p>}
-              <p className="text-muted-foreground">Checked {asOf} · click for the Reunion Weather chart</p>
-            </TooltipContent>
-          </Tooltip>
-        );
-      })}
-    </div>
-    </a>
+            ))}
+          </p>
+        )}
+      </TooltipContent>
+    </Tooltip>
   );
 }
