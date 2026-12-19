@@ -389,8 +389,8 @@ export default function Home() {
                 so the sign-in / availability form always starts right below the button. */}
             <div className={cn("mb-8", data.tickets.length > 0 && "lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8")}>
             <div className={cn("relative flex flex-col items-center gap-3 text-center", data.tickets.length > 0 && "lg:min-h-[480px] lg:justify-center")}>
-              {/* Small, info-only weather in the top-left corner of the splash. */}
-              <WeatherCorner rows={data.weather} className="self-start sm:absolute sm:left-0 sm:top-0" />
+              {/* Small weather icon in the top-left corner of the splash. */}
+              <WeatherCorner rows={data.weather} className="absolute left-0 top-0" />
               <img src={`${import.meta.env.BASE_URL}reunion-logo.jpg`} alt="CZR BHS87 Reunion" className="h-20 w-20 rounded-full object-cover shadow-md" />
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground" data-testid="text-hero-kicker">Balboa High School &middot; Class of 1987 &middot; 40th Reunion</p>
               <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">CZR BHS87</h1>

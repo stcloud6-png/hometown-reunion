@@ -29,11 +29,22 @@ export interface PastReunion {
   hide2027?: boolean;
   /** What a frosted portrait means. */
   frost: string;
-  credit: { text: string; title: string; by: string; url: string };
+  /** Where the photos came from; the 35th's came straight from the owner. */
+  credit?: ReunionCredit;
+  /** The reunion's own page shows everyone's 1987 portrait, even where the yearbook view has a newer photo (owner, 2026-12-19). */
+  page1987?: boolean;
 }
+export interface ReunionCredit { text: string; title: string; by: string; url: string }
 
 /** Newest first. Add later reunions here; their people go in yearbook_reunion_photos under the same code. */
 export const PAST_REUNIONS: PastReunion[] = [
+  {
+    // Photos cut from the class photo. "named in" on purpose: one face is still unidentified, and not everyone there may be in it.
+    code: "r2022", label: "35th Reunion", year: 2022, stamp: "35th Reunion", choice: "35th \u2013 2022", color: "#ff9ecb", border: "#d1608f",
+    who: (n) => `${n} classmates named in the class photo`,
+    hide2027: true,
+    frost: "Frosted: not named in the 35th class photo.",
+  },
   {
     // "photo" on purpose: for the 30th we know who sent a photo, not who was there.
     code: "r2017", label: "30th Reunion", year: 2017, stamp: "30th yr photo", choice: "30th \u2013 Jul 2017", color: "#ffb86b", border: "#d98a35",
@@ -49,7 +60,18 @@ export const PAST_REUNIONS: PastReunion[] = [
     frost: "Frosted: not on the 25th list.",
     credit: { text: "25th Reunion photos from the video", title: "BHS Balboa High School Panama Class of 87 25 Year Reunion", by: "Derek Smith", url: "https://www.youtube.com/watch?v=URzsxYZC_ug" },
   },
+  {
+    // The 1987 portraits stay, except the ten in the small group photo.
+    code: "r2007", label: "20th Reunion", year: 2007, stamp: "20th Reunion", choice: "20th \u2013 2007", color: "#b7f07a", border: "#6fae2e",
+    who: (n) => `${n} classmates named in the class photo`,
+    hide2027: true,
+    page1987: true,
+    frost: "Frosted: not named in the 20th class photo (some faces are still unidentified).",
+    credit: { text: "20th Reunion class photo from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
+  },
 ];
+/** Opens first when a link names no year. */
+export const DEFAULT_REUNION_PAGE = "r2017";
 export const reunionByCode = (code: string | null) => PAST_REUNIONS.find((r) => r.code === code) ?? null;
 
 /** Class photo per reunion, newest first (owner, 2026-12-18). Files live in the "reunion-photos" storage, not in this repo. */
@@ -80,7 +102,15 @@ export const groupPhotoByCode = (code: string) => GROUP_PHOTOS.find((g) => g.cod
 /** Reunion page link: #/?tab=reunions&r=2012. Any year with a class photo or a list of people; otherwise the 30th. */
 export function reunionCodeFromHash(hash: string): string {
   const y = new URLSearchParams(hash.split("?")[1] ?? "").get("r");
-  return reunionByCode(`r${y}`)?.code ?? groupPhotoByCode(`r${y}`)?.code ?? PAST_REUNIONS[0].code;
+  return reunionByCode(`r${y}`)?.code ?? groupPhotoByCode(`r${y}`)?.code ?? DEFAULT_REUNION_PAGE;
+}
+
+/** Footnote on a reunion's page: its own credit, or the 30th video for a class photo taken from it. */
+export function pageCredit(g: GroupPhoto): ReunionCredit | null {
+  const own = reunionByCode(g.code)?.credit;
+  if (own) return own;
+  const video = reunionByCode("r2017")?.credit;
+  return g.fromVideo && video ? { ...video, text: "Class photo from the video" } : null;
 }
 
 export const portraitKey = (page: number, box: readonly number[]) => `${page}-${box[0]}-${box[1]}`;

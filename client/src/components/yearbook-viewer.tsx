@@ -12,7 +12,7 @@ import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
 import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
 import { ReunionPageDialog } from "@/components/reunion-page";
-import { GROUP_PHOTOS, PAST_REUNIONS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
@@ -397,6 +397,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   }, [contacts]);
   const [missingOpen, setMissingOpen] = useState(initialMissingOpen);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [peopleMenuOpen, setPeopleMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [hits, setHits] = useState<YearbookSearchHit[] | null>(null);
@@ -477,7 +478,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const [pastStamps, setPastStamps] = useState<string[]>([]);
   const [reunionLists, setReunionLists] = useState<Record<string, ReunionPerson[]>>({});
   const [reunionError, setReunionError] = useState(false);
-  const [pageCode, setPageCode] = useState(initialReunionPage ?? PAST_REUNIONS[0].code);
+  const [pageCode, setPageCode] = useState(initialReunionPage ?? DEFAULT_REUNION_PAGE);
   const [pageOpen, setPageOpen] = useState(false);
   useEffect(() => { if (open && initialReunionPage) setPageOpen(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const reunion = reunionByCode(reunionCode);
@@ -763,6 +764,12 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
     </Popover>
   );
 
+  const openPeople = (open: (v: boolean) => void) => () => { setPeopleMenuOpen(false); setControlsOpen(false); open(true); };
+  const peopleLinks = [
+    ...(memorialOpts ? [{ id: "memorial", label: "In Memory of", icon: <span aria-hidden="true">&#10013;</span>, open: openPeople(setMemorialOpen) }] : []),
+    ...(fetchMissingPhotos ? [{ id: "missing-photos", label: "Missing Photos", icon: <Users className="h-3 w-3" />, open: openPeople(setMissingOpen) }] : []),
+  ];
+
   // Past reunions: switch between the original yearbook and the photos sent in for a reunion.
   // Phones: beside the title, so the controls keep to their own row.
   const reunionBox = loadedReunions.length > 0 && (
@@ -805,21 +812,31 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           </DialogTitle>
           {isPhone && reunionBox}
           {/* In Memory of / Missing Photos (owner, 2026-12-11): small buttons in the header, just before the page controls. */}
-          {(memorialOpts || fetchMissingPhotos) && (
+          {!isPhone && (memorialOpts || fetchMissingPhotos) && (
             <div className="flex items-center gap-1" data-testid="yearbook-people-buttons">
-              {memorialOpts && (
-                <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11px] font-medium" onClick={() => { setControlsOpen(false); setMemorialOpen(true); }}
-                  data-testid="button-yearbook-memorial">
-                  <span aria-hidden="true">&#10013;</span> In Memory of
+              {peopleLinks.map((l) => (
+                <Button key={l.id} variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11px] font-medium" onClick={l.open} data-testid={`button-yearbook-${l.id}`}>
+                  {l.icon} {l.label}
                 </Button>
-              )}
-              {fetchMissingPhotos && (
-                <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-[11px] font-medium" onClick={() => { setControlsOpen(false); setMissingOpen(true); }}
-                  data-testid="button-yearbook-missing-photos">
-                  <Users className="h-3 w-3" /> Missing Photos
-                </Button>
-              )}
+              ))}
             </div>
+          )}
+          {/* Phones (owner, 2026-12-19): both sit under one icon button, to save space. */}
+          {isPhone && peopleLinks.length > 0 && (
+            <Popover open={peopleMenuOpen} onOpenChange={setPeopleMenuOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 gap-0.5 px-1.5" aria-label="Classmates: In Memory of, Missing Photos" data-testid="button-yearbook-people">
+                  <Users className="h-4 w-4" /> <ChevronDown className="h-3 w-3" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" sideOffset={6} className="w-48 p-1.5" data-testid="popover-yearbook-people">
+                {peopleLinks.map((l) => (
+                  <button key={l.id} type="button" onClick={l.open} className="flex min-h-[44px] w-full items-center gap-2 rounded px-2 text-left text-sm hover:bg-muted" data-testid={`button-yearbook-${l.id}`}>
+                    <span className="flex w-4 justify-center">{l.icon}</span> {l.label}
+                  </button>
+                ))}
+              </PopoverContent>
+            </Popover>
           )}
           {!isPhone && reunionBox}
           {!isPhone && <div className="flex items-center gap-x-2">{navControls}</div>}
@@ -993,7 +1010,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
 
         {reunion && (
           <p className="text-center text-[11px] leading-snug text-muted-foreground" data-testid="yearbook-reunion-credit">
-            {reunion.frost} {reunion.credit.text} &ldquo;<a href={reunion.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{reunion.credit.title}</a>&rdquo; by {reunion.credit.by}.
+            {reunion.frost}{reunion.credit && <> {reunion.credit.text} &ldquo;<a href={reunion.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{reunion.credit.title}</a>&rdquo; by {reunion.credit.by}.</>}
           </p>
         )}
         {isPhone && overlays !== null && <LetterScrubber lit={litLetters} onPick={goToLetter} />}

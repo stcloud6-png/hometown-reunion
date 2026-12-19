@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils";
 import { GroupPhoto } from "@/components/group-photo";
 import type { TagOpts } from "@/lib/photo-tags";
-import { GROUP_PHOTOS, PAST_REUNIONS, groupPhotoByCode, portraitCrop, reunionByCode, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { GROUP_PHOTOS, groupPhotoByCode, pageCredit, portraitCrop, reunionByCode, type ReunionPerson } from "@/lib/yearbook-reunions";
 
 /**
  * Reunion page (owner, 2026-12-18): everyone from one past reunion together, instead of page by page in the yearbook.
@@ -24,7 +24,8 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
   tagOpts?: TagOpts;
 }) {
   const group = groupPhotoByCode(code) ?? GROUP_PHOTOS[0];
-  // Some years have only the class photo; the 25th and 30th also have everyone's own picture.
+  const credit = pageCredit(group);
+  // Some years have only the class photo; the others also have everyone's own picture.
   const r = reunionByCode(group.code);
   const people = r ? lists[r.code] : undefined;
   const [rip, setRip] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto bg-[#f4ecd8]" data-testid="dialog-reunion-page">
         <DialogTitle className="pr-10 font-serif text-2xl">Class of &rsquo;87 &mdash; {group.label}, {group.year}</DialogTitle>
-        <DialogDescription>{!r ? "The class photo." : people ? `The class photo, and ${r.who(people.length)}.` : "Loading…"}</DialogDescription>
+        <DialogDescription>{!r ? "The class photo." : people ? `The class photo, and ${r.who(people.length)}${r.page1987 ? ", shown in their 1987 portraits" : ""}.` : "Loading…"}</DialogDescription>
         <div className="flex flex-wrap items-center gap-2">
           {GROUP_PHOTOS.map((x) => (
             <Button key={x.code} size="sm" variant={x.code === group.code ? "default" : "outline"} className="h-8 px-2.5" aria-pressed={x.code === group.code} onClick={() => onCode(x.code)} data-testid={`reunion-page-tab-${x.code}`}>
@@ -60,9 +61,12 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
           <ul className="grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-5 md:grid-cols-7" data-testid="list-reunion-people">
             {people.map((p) => {
               const scan = p.page !== null ? `${import.meta.env.BASE_URL}yearbook/page-${String(p.page).padStart(3, "0")}.jpg` : null;
-              const photo = p.src
-                ? <img src={p.src} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
-                : scan && p.yb_box && <div role="img" aria-label={`${p.name}, 1987`} className="h-full w-full" style={{ ...portraitCrop(scan, p.yb_box), aspectRatio: undefined }} data-testid="reunion-1987-portrait" />;
+              const src = r?.page1987 && p.yb_box ? null : p.src;
+              const photo = src
+                ? <img src={src} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
+                
+                : !scan || !p.yb_box ? <div className="flex h-full w-full items-center justify-center p-1 text-center font-serif text-xs text-muted-foreground" data-testid="reunion-no-portrait">No 1987 portrait</div>
+                : <div role="img" aria-label={`${p.name}, 1987`} className="h-full w-full" style={{ ...portraitCrop(scan, p.yb_box), aspectRatio: undefined }} data-testid="reunion-1987-portrait" />;
               const frame = "relative block aspect-[0.705] w-full overflow-hidden bg-muted shadow-md";
               return (
                 <li key={p.name} className="flex flex-col items-center gap-1" data-testid="reunion-person">
@@ -74,15 +78,15 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
                     </button>
                   ) : <div className={frame}>{photo}</div>}
                   <span className="text-center font-serif text-[13px] leading-tight">{p.name}</span>
-                  {!p.src && <span className="-mt-0.5 text-[11px] text-muted-foreground">1987 portrait</span>}
+                  {!src && scan && !r?.page1987 && <span className="-mt-0.5 text-[11px] text-muted-foreground">1987 portrait</span>}
                 </li>
               );
             })}
           </ul>
         )}
-        {(r || group.fromVideo) && (
-          <p className="text-center text-[11px] leading-snug text-muted-foreground">
-            {r ? r.credit.text : "Class photo from the video"} &ldquo;<a href={(r ?? PAST_REUNIONS[0]).credit.url} target="_blank" rel="noopener noreferrer" className="underline">{(r ?? PAST_REUNIONS[0]).credit.title}</a>&rdquo; by {(r ?? PAST_REUNIONS[0]).credit.by}.
+        {credit && (
+          <p className="text-center text-[11px] leading-snug text-muted-foreground" data-testid="reunion-page-credit">
+            {credit.text} &ldquo;<a href={credit.url} target="_blank" rel="noopener noreferrer" className="underline">{credit.title}</a>&rdquo; by {credit.by}.
           </p>
         )}
       </DialogContent>
