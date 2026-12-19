@@ -502,7 +502,17 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   })), [loadedReunions, pastStamps, reunionLists, reunionCode]);
   const missingLists = useMemo(() => loadedReunions.map((r) => ({ stamp: r.stamp, color: r.color, people: reunionLists[r.code] })), [loadedReunions, reunionLists]);
   const [ripTapped, setRipTapped] = useState<string | null>(null);
+  // The 2027 stamps as they were before a reunion view switched them off; put back on leaving it.
+  const saved2027 = useRef<{ jan: boolean; jul: boolean } | null>(null);
   function pickReunion(code: string | null) {
+    const hide = !!reunionByCode(code)?.hide2027;
+    if (hide && !saved2027.current) {
+      saved2027.current = { jan: showWatermarks, jul: showJul };
+      setShowWatermarks(false); setShowJul(false);
+    } else if (!hide && saved2027.current) {
+      setShowWatermarks(saved2027.current.jan); setShowJul(saved2027.current.jul);
+      saved2027.current = null;
+    }
     setReunionCode(code);
     setPastStamps(code ? [code] : []); // the stamp comes on with the reunion and goes off with it; the chips still work
     setReunionMenuOpen(false);

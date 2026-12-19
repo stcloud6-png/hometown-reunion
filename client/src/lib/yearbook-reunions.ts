@@ -25,6 +25,8 @@ export interface PastReunion {
   border: string;
   /** Who the list covers: shown in the menu and on the reunion's page. */
   who: (n: number) => string;
+  /** Opens with the 2027 stamps off (owner, 2026-12-18); their buttons still work. */
+  hide2027?: boolean;
   /** What a frosted portrait means. */
   frost: string;
   credit: { text: string; title: string; by: string; url: string };
@@ -36,6 +38,7 @@ export const PAST_REUNIONS: PastReunion[] = [
     // "photo" on purpose: for the 30th we know who sent a photo, not who was there.
     code: "r2017", label: "30th Reunion", year: 2017, stamp: "30th yr photo", chip: "30th photo", color: "#ffb86b", border: "#d98a35",
     who: (n) => `${n} classmates sent a newer photo`,
+    hide2027: true,
     frost: "Frosted: no photo sent for the 30th.",
     credit: { text: "30th Reunion photos from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
   },
