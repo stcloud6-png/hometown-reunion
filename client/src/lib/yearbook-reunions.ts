@@ -18,7 +18,7 @@ export interface PastReunion {
   code: string;
   label: string;
   year: number;
-  /** Stamp on the portraits, its line in the Reunion Year list, and its colour. */
+  /** Stamp on the portraits, its line in the Reunion Watermarks list, and its colour. */
   stamp: string;
   choice: string;
   color: string;

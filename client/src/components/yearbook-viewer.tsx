@@ -667,8 +667,8 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             <Popover open={yearMenuOpen} onOpenChange={setYearMenuOpen}>
               <PopoverTrigger asChild>
                 <button type="button" className={cn("yb-chip", yearsOn.length > 0 && "yb-chip-on")} title="Choose which reunion watermarks to show"
-                  aria-label={`Reunion Year watermarks: ${yearsOn.length ? yearsOn.map((y) => y.label).join(", ") : "none on"}`} data-testid="button-yearbook-reunion-year">
-                  <Stamp className="h-3 w-3" /> Reunion Year
+                  aria-label={`Reunion Watermarks: ${yearsOn.length ? yearsOn.map((y) => y.label).join(", ") : "none on"}`} data-testid="button-yearbook-reunion-year">
+                  <Stamp className="h-3 w-3" /> Reunion Watermarks
                   {yearsOn.map((y) => <span key={y.code} className="h-2 w-2 shrink-0 rounded-full border" style={{ backgroundColor: y.color, borderColor: y.border }} aria-hidden="true" />)}
                   <ChevronDown className="h-3 w-3" />
                 </button>
