@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { PAST_REUNIONS, peopleByPage, portraitCrop, portraitKey, reunionCodeFromHash, ripMode, withReunionPeople, type ReunionPerson } from "../client/src/lib/yearbook-reunions";
+import { GROUP_PHOTOS, PAST_REUNIONS, peopleByPage, portraitCrop, portraitKey, reunionCodeFromHash, ripMode, withReunionPeople, type ReunionPerson } from "../client/src/lib/yearbook-reunions";
 
 assert.equal(portraitKey(9, [10.61, 9.78, 19.49, 21.45]), "9-10.61-9.78");
 const p = (name: string, page: number | null, src: string | null = "a.jpg"): ReunionPerson => ({ name, page, yb_box: page ? [1, 1, 2, 3] : null, box: null, src, rip: false });
@@ -17,6 +17,9 @@ assert.ok(PAST_REUNIONS.every((r) => !/pa(id|y)/i.test(r.who(3) + r.stamp + r.fr
 assert.equal(reunionCodeFromHash("#/?tab=reunions&r=2012"), "r2012");
 assert.equal(reunionCodeFromHash("#/?tab=reunions"), "r2017");
 assert.equal(reunionCodeFromHash("#/?tab=reunions&r=x"), "r2017");
+assert.equal(reunionCodeFromHash("#/?tab=reunions&r=1997"), "r1997");
+assert.ok(GROUP_PHOTOS.every((g, i) => g.code === `r${g.year}` && /^groups\/\d{4}-[0-9a-f]{16}\.jpg$/.test(g.path) && (i === 0 || g.year < GROUP_PHOTOS[i - 1].year)));
+assert.ok(PAST_REUNIONS.every((r) => GROUP_PHOTOS.some((g) => g.code === r.code)));
 const c = portraitCrop("p.jpg", [0, 50, 20, 25]);
 assert.equal(c.backgroundSize, "500.00% 400.00%"); assert.equal(c.backgroundPosition, "0.00% 66.67%");
 const rows = [{ id: "1", display_name: "Robert Bell", url: "own.jpg" as string | null }, { id: "2", display_name: "Michael Grimes", url: null }];

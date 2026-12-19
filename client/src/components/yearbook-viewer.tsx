@@ -12,7 +12,7 @@ import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
 import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
 import { ReunionPageDialog } from "@/components/reunion-page";
-import { PAST_REUNIONS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { GROUP_PHOTOS, PAST_REUNIONS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
@@ -781,10 +781,10 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             <span><span className="block text-sm">{r.label}</span><span className="block text-xs text-muted-foreground">{r.sub}</span></span>
           </button>
         ))}
-        <p className="mt-1 border-t px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">Everyone on one page</p>
+        <p className="mt-1 border-t px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">Class photos and everyone on one page</p>
         <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
-          {loadedReunions.map((r) => (
-            <Button key={r.code} size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => { setReunionMenuOpen(false); setPageCode(r.code); setPageOpen(true); }} data-testid={`button-reunion-page-${r.code}`}>{r.label}</Button>
+          {GROUP_PHOTOS.map((r) => (
+            <Button key={r.code} size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => { setReunionMenuOpen(false); setPageCode(r.code); setPageOpen(true); }} data-testid={`button-reunion-page-${r.code}`}>{r.year === 1987 ? "1987" : r.label.replace(" Reunion", "")}</Button>
           ))}
         </div>
       </PopoverContent>

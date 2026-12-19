@@ -52,10 +52,32 @@ export const PAST_REUNIONS: PastReunion[] = [
 ];
 export const reunionByCode = (code: string | null) => PAST_REUNIONS.find((r) => r.code === code) ?? null;
 
-/** Reunion page link: #/?tab=reunions&r=2012. Defaults to the newest. */
+/** Class photo per reunion, newest first (owner, 2026-12-18). Files live in the "reunion-photos" storage, not in this repo. */
+export interface GroupPhoto {
+  code: string;
+  label: string;
+  year: number;
+  path: string;
+  width: number;
+  height: number;
+  alt: string;
+  /** Taken from Derek's 30th Reunion video. */
+  fromVideo?: boolean;
+}
+export const GROUP_PHOTOS: GroupPhoto[] = [
+  { code: "r2022", label: "35th Reunion", year: 2022, path: "groups/2022-7ee9731d1320c72b.jpg", width: 1600, height: 804, alt: "Classmates at the 35th Reunion" },
+  { code: "r2017", label: "30th Reunion", year: 2017, path: "groups/2017-63c0b548c083f6cb.jpg", width: 1600, height: 1035, alt: "Classmates at the 30th Reunion, seen from above" },
+  { code: "r2012", label: "25th Reunion", year: 2012, path: "groups/2012-d1e154fe60b3d95e.jpg", width: 1056, height: 528, alt: "Classmates at the 25th Reunion", fromVideo: true },
+  { code: "r2007", label: "20th Reunion", year: 2007, path: "groups/2007-5390b4402abd0ccf.jpg", width: 1056, height: 668, alt: "Classmates at the 20th Reunion", fromVideo: true },
+  { code: "r1997", label: "10th Reunion", year: 1997, path: "groups/1997-545486eb6a8ab2b3.jpg", width: 1056, height: 694, alt: "Classmates at the 10th Reunion, seen from above", fromVideo: true },
+  { code: "r1987", label: "Senior year", year: 1987, path: "groups/1987-320d9664a4d929e1.jpg", width: 1600, height: 959, alt: "The Class of 1987 together on the steps, senior year" },
+];
+export const groupPhotoByCode = (code: string) => GROUP_PHOTOS.find((g) => g.code === code) ?? null;
+
+/** Reunion page link: #/?tab=reunions&r=2012. Any year with a class photo or a list of people; otherwise the 30th. */
 export function reunionCodeFromHash(hash: string): string {
   const y = new URLSearchParams(hash.split("?")[1] ?? "").get("r");
-  return reunionByCode(`r${y}`)?.code ?? PAST_REUNIONS[0].code;
+  return reunionByCode(`r${y}`)?.code ?? groupPhotoByCode(`r${y}`)?.code ?? PAST_REUNIONS[0].code;
 }
 
 export const portraitKey = (page: number, box: readonly number[]) => `${page}-${box[0]}-${box[1]}`;

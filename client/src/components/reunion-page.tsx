@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { PAST_REUNIONS, portraitCrop, reunionByCode, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { reunionPhotoUrl } from "@/lib/reunion";
+import { GROUP_PHOTOS, PAST_REUNIONS, groupPhotoByCode, portraitCrop, reunionByCode, type ReunionPerson } from "@/lib/yearbook-reunions";
 
 /**
  * Reunion page (owner, 2026-12-18): everyone from one past reunion together, instead of page by page in the yearbook.
@@ -19,27 +20,41 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
   error?: boolean;
   onOpenYearbook: (code: string) => void;
 }) {
-  const r = reunionByCode(code) ?? PAST_REUNIONS[0];
-  const people = lists[r.code];
-  const tabs = useMemo(() => PAST_REUNIONS.filter((x) => x.code === r.code || (lists[x.code]?.length ?? 0) > 0), [lists, r.code]);
+  const group = groupPhotoByCode(code) ?? GROUP_PHOTOS[0];
+  // Some years have only the class photo; the 25th and 30th also have everyone's own picture.
+  const r = reunionByCode(group.code);
+  const people = r ? lists[r.code] : undefined;
+  const [photoFailed, setPhotoFailed] = useState(false);
+  useEffect(() => setPhotoFailed(false), [group.code, open]);
+  const groupSrc = reunionPhotoUrl(group.path);
   const [rip, setRip] = useState<string | null>(null);
   useEffect(() => setRip(null), [code, open]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto bg-[#f4ecd8]" data-testid="dialog-reunion-page">
-        <DialogTitle className="pr-10 font-serif text-2xl">Class of &rsquo;87 &mdash; {r.label}, {r.year}</DialogTitle>
-        <DialogDescription>{people ? `${r.who(people.length)}.` : "Loading…"}</DialogDescription>
+        <DialogTitle className="pr-10 font-serif text-2xl">Class of &rsquo;87 &mdash; {group.label}, {group.year}</DialogTitle>
+        <DialogDescription>{!r ? "The class photo." : people ? `The class photo, and ${r.who(people.length)}.` : "Loading…"}</DialogDescription>
         <div className="flex flex-wrap items-center gap-2">
-          {tabs.map((x) => (
-            <Button key={x.code} size="sm" variant={x.code === r.code ? "default" : "outline"} className="h-8" aria-pressed={x.code === r.code} onClick={() => onCode(x.code)} data-testid={`reunion-page-tab-${x.code}`}>
-              {x.label}
+          {GROUP_PHOTOS.map((x) => (
+            <Button key={x.code} size="sm" variant={x.code === group.code ? "default" : "outline"} className="h-8 px-2.5" aria-pressed={x.code === group.code} onClick={() => onCode(x.code)} data-testid={`reunion-page-tab-${x.code}`}>
+              {x.year === 1987 ? "1987" : x.label.replace(" Reunion", "")}
             </Button>
           ))}
-          <Button size="sm" variant="outline" className="ml-auto h-8 gap-1.5" onClick={() => onOpenYearbook(r.code)} data-testid="button-reunion-page-yearbook">
-            <BookOpen className="h-4 w-4" /> See it in the yearbook
-          </Button>
+          {r && (
+            <Button size="sm" variant="outline" className="ml-auto h-8 gap-1.5" onClick={() => onOpenYearbook(r.code)} data-testid="button-reunion-page-yearbook">
+              <BookOpen className="h-4 w-4" /> See it in the yearbook
+            </Button>
+          )}
         </div>
-        {!people ? (
+        {!photoFailed && (
+          <figure className="space-y-1.5" data-testid="reunion-group-photo">
+            <a href={groupSrc} target="_blank" rel="noopener noreferrer" title="Open the photo full size" className="mx-auto block max-w-3xl overflow-hidden bg-muted shadow-md">
+              <img key={group.code} src={groupSrc} alt={group.alt} width={group.width} height={group.height} className="h-auto w-full" onError={() => setPhotoFailed(true)} />
+            </a>
+            <figcaption className="text-center text-xs text-muted-foreground">Class photo, {group.year}. Tap it to open it full size.</figcaption>
+          </figure>
+        )}
+        {!r ? null : !people ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{error ? "Couldn't load the photos just now. Please close this and try again." : "Loading photos…"}</p>
         ) : people.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">No photos yet.</p>
@@ -67,9 +82,11 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
             })}
           </ul>
         )}
-        <p className="text-center text-[11px] leading-snug text-muted-foreground">
-          {r.credit.text} &ldquo;<a href={r.credit.url} target="_blank" rel="noopener noreferrer" className="underline">{r.credit.title}</a>&rdquo; by {r.credit.by}.
-        </p>
+        {(r || group.fromVideo) && (
+          <p className="text-center text-[11px] leading-snug text-muted-foreground">
+            {r ? r.credit.text : "Class photo from the video"} &ldquo;<a href={(r ?? PAST_REUNIONS[0]).credit.url} target="_blank" rel="noopener noreferrer" className="underline">{(r ?? PAST_REUNIONS[0]).credit.title}</a>&rdquo; by {(r ?? PAST_REUNIONS[0]).credit.by}.
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );
