@@ -1,15 +1,25 @@
 import assert from "node:assert/strict";
-import { PAST_REUNIONS, photosByPage, portraitKey, ripMode } from "../client/src/lib/yearbook-reunions";
+import { PAST_REUNIONS, peopleByPage, portraitCrop, portraitKey, reunionCodeFromHash, ripMode, withReunionPeople, type ReunionPerson } from "../client/src/lib/yearbook-reunions";
 
 assert.equal(portraitKey(9, [10.61, 9.78, 19.49, 21.45]), "9-10.61-9.78");
-const p = (page: number, x: number) => ({ page, yb_box: [x, 1, 2, 3] as [number, number, number, number], box: [x, 1, 2, 3] as [number, number, number, number], src: "a.jpg" });
-const m = photosByPage([p(9, 1), p(9, 2), p(12, 1)]);
-assert.equal(m.get(9)?.length, 2); assert.equal(m.get(12)?.length, 1); assert.equal(m.get(10), undefined);
-// In the 1987 book, and for anyone with no 30th photo, the RIP always shows straight away.
+const p = (name: string, page: number | null, src: string | null = "a.jpg"): ReunionPerson => ({ name, page, yb_box: page ? [1, 1, 2, 3] : null, box: null, src, rip: false });
+const m = peopleByPage([p("A", 9), p("B", 9, null), p("C", null)]);
+assert.equal(m.get(9)?.length, 2); assert.equal(m.size, 1);
+// In the 1987 book, and for anyone not on the reunion's list, the RIP always shows straight away.
 assert.equal(ripMode(true, true, false), "shown");
 assert.equal(ripMode(true, false, true), "shown");
 assert.equal(ripMode(true, true, true), "reveal");
 assert.equal(ripMode(false, true, true), "none");
 assert.equal(new Set(PAST_REUNIONS.map((r) => r.code)).size, PAST_REUNIONS.length);
 assert.ok(PAST_REUNIONS.every((r) => /^r\d{4}$/.test(r.code) && r.credit.url.startsWith("https://")));
+// Neutral wording: nothing public says anything about payment.
+assert.ok(PAST_REUNIONS.every((r) => !/pa(id|y)/i.test(r.who(3) + r.stamp + r.frost)));
+assert.equal(reunionCodeFromHash("#/?tab=reunions&r=2012"), "r2012");
+assert.equal(reunionCodeFromHash("#/?tab=reunions"), "r2017");
+assert.equal(reunionCodeFromHash("#/?tab=reunions&r=x"), "r2017");
+const c = portraitCrop("p.jpg", [0, 50, 20, 25]);
+assert.equal(c.backgroundSize, "500.00% 400.00%"); assert.equal(c.backgroundPosition, "0.00% 66.67%");
+const rows = [{ id: "1", display_name: "Robert Bell", url: "own.jpg" as string | null }, { id: "2", display_name: "Michael Grimes", url: null }];
+const out = withReunionPeople(rows, [{ stamp: "25th Reunion", color: "#fff", people: [p("robert bell", null), p("Michael Grimes", null, "g.jpg"), p("Marcy Amaro", null, "m.jpg"), p("In Book", 9)] }], (id, display_name, url) => ({ id, display_name, url }));
+assert.deepEqual(out.map((r) => [r.display_name, r.url, r.reunionStamps.length]), [["Marcy Amaro", "m.jpg", 1], ["Michael Grimes", "g.jpg", 1], ["Robert Bell", "own.jpg", 1]]);
 console.log("ok yearbook-reunions");
