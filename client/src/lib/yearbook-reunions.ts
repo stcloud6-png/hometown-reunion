@@ -74,6 +74,8 @@ export const REUNION_VIDEOS = ["r2017", "r2012"].flatMap((code) => {
   const r = PAST_REUNIONS.find((x) => x.code === code);
   return r?.credit ? [{ code, label: `${r.label} (${r.year})`, url: r.credit.url }] : [];
 });
+/** Button on the portrait pages of a reunion's view: straight to its class photo and people. */
+export const reunionLinkLabel = (r: { label: string }) => `${r.label}: class photo & everyone on one page`;
 export const reunionByCode = (code: string | null) => PAST_REUNIONS.find((r) => r.code === code) ?? null;
 
 /** Class photo per reunion, newest first (owner, 2026-12-18). Files live in the "reunion-photos" storage, not in this repo. */
