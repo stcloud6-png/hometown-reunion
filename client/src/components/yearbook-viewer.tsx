@@ -12,7 +12,7 @@ import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
 import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
 import { ReunionPageDialog } from "@/components/reunion-page";
-import { reunionLinkLabel, DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { reunionLinkLabel, stampText, whoLine, withReunionPeople, DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
@@ -515,11 +515,15 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   }, [open, fetchReunionPeople]);
   const loadedReunions = useMemo(() => PAST_REUNIONS.filter((r) => (reunionLists[r.code]?.length ?? 0) > 0), [reunionLists]);
   const reunionPeople = useMemo(() => peopleByPage(reunionCode ? reunionLists[reunionCode] ?? [] : []), [reunionLists, reunionCode]);
-  const stampSets = useMemo(() => loadedReunions.filter((r) => pastStamps.includes(r.code)).map((r) => ({
-    code: r.code, text: r.stamp, color: r.color, current: r.code === reunionCode,
-    keys: new Set(reunionLists[r.code].flatMap((p) => (p.page !== null && p.yb_box ? [portraitKey(p.page, p.yb_box)] : []))),
-  })), [loadedReunions, pastStamps, reunionLists, reunionCode]);
-  const missingLists = useMemo(() => loadedReunions.map((r) => ({ stamp: r.stamp, color: r.color, people: reunionLists[r.code] })), [loadedReunions, reunionLists]);
+  // One set per wording: the 30th's stamp differs for someone with no updated photo.
+  const stampSets = useMemo(() => loadedReunions.filter((r) => pastStamps.includes(r.code)).flatMap((r) => (r.stampNoPhoto ? [r.stamp, r.stampNoPhoto] : [r.stamp]).map((text) => ({
+    code: r.code, text, color: r.color, current: r.code === reunionCode,
+    keys: new Set(reunionLists[r.code].flatMap((p) => (p.page !== null && p.yb_box && stampText(r, p) === text ? [portraitKey(p.page, p.yb_box)] : []))),
+  }))), [loadedReunions, pastStamps, reunionLists, reunionCode]);
+  const missingLists = useMemo(() => loadedReunions.map((r) => ({ stamp: r.stamp, stampNoPhoto: r.stampNoPhoto, color: r.color, people: reunionLists[r.code] })), [loadedReunions, reunionLists]);
+  // Same pictures as the Missing Photos pop-up: someone with none of their own there has their reunion photo.
+  const missingPictures = useMemo(() => missingNames && withReunionPeople(missingNames, missingLists,
+    (id, display_name, url): MissingPhoto => ({ id, display_name, url, titles: [], watermark: null })), [missingNames, missingLists]);
   const [ripTapped, setRipTapped] = useState<string | null>(null);
   // The 2027 stamps as they were before a reunion view switched them off; put back on leaving it.
   const saved2027 = useRef<{ jan: boolean; jul: boolean } | null>(null);
@@ -800,7 +804,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={6} className="w-60 p-1.5" data-testid="popover-yearbook-reunions">
         {[{ code: null as string | null, label: "Original 1987 yearbook", sub: "Senior class of 1987" },
-          ...loadedReunions.map((r) => ({ code: r.code as string | null, label: `${r.label} (${r.year})`, sub: r.who(reunionLists[r.code].length) }))].map((r) => (
+          ...loadedReunions.map((r) => ({ code: r.code as string | null, label: `${r.label} (${r.year})`, sub: whoLine(r, reunionLists[r.code]) }))].map((r) => (
           <button key={r.code ?? "1987"} type="button" aria-pressed={reunionCode === r.code} onClick={() => pickReunion(r.code)}
             className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-muted" data-testid={`yearbook-reunion-${r.code ?? "1987"}`}>
             <Check className={cn("h-4 w-4 shrink-0", reunionCode !== r.code && "invisible")} />
@@ -1049,7 +1053,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         )}
       </DialogContent>
       <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} orgOpts={memorialOpts} reunionLists={missingLists} />
-      <ReunionPageDialog open={pageOpen} onOpenChange={setPageOpen} code={pageCode} onCode={setPageCode} lists={reunionLists} error={reunionError} tagOpts={memorialOpts} missing={missingNames}
+      <ReunionPageDialog open={pageOpen} onOpenChange={setPageOpen} code={pageCode} onCode={setPageCode} lists={reunionLists} error={reunionError} tagOpts={memorialOpts} missing={missingPictures}
         onOpenYearbook={(c) => { setPageOpen(false); pickReunion(c); }} />
       {memorialOpts && <MemorialDialog open={memorialOpen} onOpenChange={setMemorialOpen} opts={memorialOpts} initialKey={initialMemorialKey} />}
     </Dialog>

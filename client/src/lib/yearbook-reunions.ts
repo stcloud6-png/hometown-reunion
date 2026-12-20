@@ -23,6 +23,10 @@ export interface PastReunion {
   choice: string;
   color: string;
   border: string;
+  /** Stamp for someone who was there but sent no newer photo, when `stamp` is about the photo (the 30th). */
+  stampNoPhoto?: string;
+  /** Count only the newer photos in `who`, not everyone on the list. */
+  countPhotos?: boolean;
   /** Who the list covers: shown in the menu and on the reunion's page. */
   who: (n: number) => string;
   /** Opens with the 2027 stamps off (owner, 2026-12-18); their buttons still work. */
@@ -47,6 +51,8 @@ export const PAST_REUNIONS: PastReunion[] = [
     // "photo" on purpose: the photos were gathered whether or not someone was attending (owner, 2026-12-19), so this is not attendance.
     code: "r2017", label: "30th Reunion", year: 2017, stamp: "30th yr photo", choice: "30th \u2013 Jul 2017", color: "#ffb86b", border: "#d98a35",
     who: (n) => `Updated ${n} classmate photos`,
+    // Classmates named in the class photo with no updated photo are on the list too (owner, 2026-12-19).
+    stampNoPhoto: "30th Reunion", countPhotos: true,
     hide2027: true,
     frost: "Frosted: no updated photo for the 30th.",
     credit: { text: "30th Reunion photos from the video", title: "BHS 30th Class of 1987 Reunion HD", by: "Derek Smith", url: "https://www.youtube.com/watch?v=s5gXAHalAzc" },
@@ -117,6 +123,11 @@ export function pageCredit(g: GroupPhoto): ReunionCredit | null {
   return g.fromVideo && video ? { ...video, text: "Class photo from the video" } : null;
 }
 
+/** "Updated 150 classmate photos", "40 classmates we know were there"… */
+export const whoLine = (r: PastReunion, people: ReunionPerson[]) => r.who(r.countPhotos ? people.filter((p) => p.src).length : people.length);
+/** The stamp for one person on a reunion's list. */
+export const stampText = (r: { stamp: string; stampNoPhoto?: string }, p: ReunionPerson) => (p.src ? r.stamp : r.stampNoPhoto ?? r.stamp);
+
 export const portraitKey = (page: number, box: readonly number[]) => `${page}-${box[0]}-${box[1]}`;
 
 export function peopleByPage(people: ReunionPerson[]): Map<number, PlacedPerson[]> {
@@ -134,7 +145,7 @@ export function ripMode(isRip: boolean, onList: boolean, reunionOn: boolean): "n
   return reunionOn && onList ? "reveal" : "shown";
 }
 
-/** Someone with no senior portrait and no reunion photo: their picture from Missing Photos, by name. */
+/** Someone with no senior portrait and no photo for this reunion: their picture from Missing Photos, by name (there it can be one from another reunion). */
 export function missingPhotoUrl(p: ReunionPerson, missing: { display_name: string; url: string | null }[] | null | undefined): string | null {
   if (p.src || p.page !== null) return null;
   const n = p.name.trim().toLowerCase();
@@ -158,7 +169,7 @@ const key = (n: string) => n.trim().toLowerCase();
  * reunion photo when the page has none. Anyone not on the page yet is added.
  */
 export function withReunionPeople<T extends { id: string; display_name: string; url: string | null }>(
-  rows: T[], lists: { stamp: string; color: string; people: ReunionPerson[] }[], make: (id: string, name: string, url: string | null) => T,
+  rows: T[], lists: { stamp: string; stampNoPhoto?: string; color: string; people: ReunionPerson[] }[], make: (id: string, name: string, url: string | null) => T,
 ): (T & { reunionStamps: { text: string; color: string }[] })[] {
   const out = rows.map((r) => ({ ...r, reunionStamps: [] as { text: string; color: string }[] }));
   for (const l of lists) for (const p of l.people) {
@@ -166,7 +177,7 @@ export function withReunionPeople<T extends { id: string; display_name: string; 
     let row = out.find((r) => key(r.display_name) === key(p.name));
     if (!row) { row = { ...make(`reunion-${key(p.name)}`, p.name, p.src), reunionStamps: [] }; out.push(row); }
     if (!row.url) row.url = p.src;
-    row.reunionStamps.push({ text: l.stamp, color: l.color });
+    row.reunionStamps.push({ text: stampText(l, p), color: l.color });
   }
   return out.sort((a, b) => a.display_name.localeCompare(b.display_name));
 }
