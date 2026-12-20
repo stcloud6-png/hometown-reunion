@@ -12,7 +12,7 @@ import { MemorialDialog } from "@/components/memorial";
 import { cn } from "@/lib/utils";
 import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
 import { ReunionPageDialog } from "@/components/reunion-page";
-import { DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { reunionLinkLabel, DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
 import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
@@ -144,9 +144,14 @@ function usePhoneLayout(): boolean {
 
 /** The last senior portrait in the book (Lori Nickisher, viewer page 33): the Missing Photos link sits just after it. */
 const MISSING_LINK_PAGE = 33;
-const MISSING_LINK_BOX = { left: 74.8, top: 12.46 + 18.53 + 4.6, width: 17.14 };
+/** Right edges line up with that portrait, so the buttons never run off the page (owner, 2026-12-19). */
+const MISSING_LINK_BOX = { right: 100 - (74.8 + 17.14), top: 12.46 + 18.53 + 4.6 };
 /** "In Memory of →" sits just below "Missing photos →" on the same page (owner, 2026-12-09). */
-const MEMORIAL_LINK_TOP = MISSING_LINK_BOX.top + 4.2;
+const MEMORIAL_LINK_TOP = MISSING_LINK_BOX.top + 6;
+/** Past reunion views (owner, 2026-12-19): a link to that reunion's page, in the blank space under the portraits, on every
+ *  senior portrait page. On page 33 that is just below the "Senior Editor: Stacy Collins…" caption. */
+const FIRST_PORTRAIT_PAGE = 9;
+const REUNION_LINK_TOP = 90;
 /** The book opens at 90% of the space so the whole page fits (owner, 2026-12-09); 100% is one tap away. */
 const ZOOMS = [80, 90, 100] as const;
 /** Phones (owner, 2026-12-11): 100% already fills the width, so the steps go up: 100 / 110 / 120%, opening at 110% (owner chose 110 after seeing 100/110/120).
@@ -156,7 +161,7 @@ const PHONE_ZOOM_DEFAULT = 110;
 
 /** A single flip-able page — react-pageflip clones this as a forwardRef so the
  * page element itself is what gets the flip transform applied. */
-const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; people?: PlacedPerson[]; reunionOn?: boolean; stamps?: { code: string; text: string; color: string; keys: Set<string>; current: boolean }[]; onMissingPhotos?: () => void; onMemorial?: () => void; contacts?: { box: [number, number, number, number]; roster_id: string }[]; onContact?: (rosterId: string) => void }>(({ pageNumber, overlays, people, reunionOn = false, stamps, onMissingPhotos, onMemorial, contacts, onContact }, ref) => {
+const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: YearbookOverlay[]; people?: PlacedPerson[]; reunionOn?: boolean; reunionLink?: string | null; stamps?: { code: string; text: string; color: string; keys: Set<string>; current: boolean }[]; onMissingPhotos?: () => void; onMemorial?: () => void; contacts?: { box: [number, number, number, number]; roster_id: string }[]; onContact?: (rosterId: string) => void }>(({ pageNumber, overlays, people, reunionOn = false, reunionLink, stamps, onMissingPhotos, onMemorial, contacts, onContact }, ref) => {
   const onList = new Set((people ?? []).map((p) => portraitKey(p.page, p.yb_box)));
   const ripKeys = new Set((overlays ?? []).filter((o) => o.categories.includes(RIP)).map((o) => portraitKey(o.page, o.box)));
   return (
@@ -305,7 +310,7 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
           <button
             type="button"
             className="absolute z-10 flex items-center justify-center whitespace-nowrap rounded-sm border border-[#8a6d3b] bg-[#fff8e6]/95 px-[1.2%] py-[0.5%] font-serif text-[clamp(8px,1.6vh,13px)] font-semibold text-[#5b4320] shadow hover:bg-white"
-            style={{ left: `${MISSING_LINK_BOX.left}%`, top: `${MISSING_LINK_BOX.top}%` }}
+            style={{ right: `${MISSING_LINK_BOX.right}%`, top: `${MISSING_LINK_BOX.top}%` }}
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onMissingPhotos(); }}
@@ -318,13 +323,25 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
           <button
             type="button"
             className="absolute z-10 flex items-center justify-center whitespace-nowrap rounded-sm border border-[#4b4b4b] bg-[#f1ede4]/95 px-[1.2%] py-[0.5%] font-serif text-[clamp(8px,1.6vh,13px)] font-semibold text-[#2f2f2f] shadow hover:bg-white"
-            style={{ left: `${MISSING_LINK_BOX.left}%`, top: `${MEMORIAL_LINK_TOP}%` }}
+            style={{ right: `${MISSING_LINK_BOX.right}%`, top: `${MEMORIAL_LINK_TOP}%` }}
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onMemorial(); }}
             data-testid="link-memorial-page"
           >
             In Memory of &rarr;
+          </button>
+        )}
+        {reunionLink && pageNumber >= FIRST_PORTRAIT_PAGE && pageNumber <= MISSING_LINK_PAGE && (
+          // The tap is handled on the stage, like the RIP reveal: a copied page on phones has no handlers of its own.
+          <button
+            type="button"
+            className="absolute left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-sm border border-[#2d5242] bg-[#f3f8ee]/95 px-[1.6%] py-[0.8%] font-serif text-[clamp(8px,1.6vh,13px)] font-semibold text-[#24463a] shadow hover:bg-white"
+            style={{ top: `${REUNION_LINK_TOP}%` }}
+            data-yb-reunion-link=""
+            data-testid="link-reunion-page"
+          >
+            {reunionLink} &rarr;
           </button>
         )}
       </div>
@@ -897,6 +914,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
         <div
           ref={stageRef}
           onClick={(e) => {
+            if (reunion && (e.target as HTMLElement).closest?.("[data-yb-reunion-link]")) { setPageCode(reunion.code); setPageOpen(true); return; }
             const k = (e.target as HTMLElement).closest?.("[data-ybrip]")?.getAttribute("data-ybrip") ?? null;
             setRipTapped((cur) => (k === cur ? null : k));
           }}
@@ -1010,7 +1028,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
             onInit={(e: any) => { if (e?.data?.mode) setSinglePage(e.data.mode === "portrait"); }}
           >
             {pages.map((p) => (
-              <Page key={p} pageNumber={p} overlays={byPage.get(p)} people={reunionPeople.get(p)} reunionOn={reunion !== null} stamps={stampSets} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} onMemorial={memorialOpts ? () => setMemorialOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
+              <Page key={p} pageNumber={p} overlays={byPage.get(p)} people={reunionPeople.get(p)} reunionOn={reunion !== null} reunionLink={reunion ? reunionLinkLabel(reunion) : null} stamps={stampSets} onMissingPhotos={fetchMissingPhotos ? () => setMissingOpen(true) : undefined} onMemorial={memorialOpts ? () => setMemorialOpen(true) : undefined} contacts={contactsByPage.get(p)} onContact={onContact} />
             ))}
           </HTMLFlipBook>
           </div>
