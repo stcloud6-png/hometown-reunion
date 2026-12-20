@@ -144,9 +144,10 @@ function usePhoneLayout(): boolean {
 
 /** The last senior portrait in the book (Lori Nickisher, viewer page 33): the Missing Photos link sits just after it. */
 const MISSING_LINK_PAGE = 33;
-const MISSING_LINK_BOX = { left: 74.8, top: 12.46 + 18.53 + 4.6, width: 17.14 };
+/** Right edges line up with that portrait, so the buttons never run off the page (owner, 2026-12-19). */
+const MISSING_LINK_BOX = { right: 100 - (74.8 + 17.14), top: 12.46 + 18.53 + 4.6 };
 /** "In Memory of →" sits just below "Missing photos →" on the same page (owner, 2026-12-09). */
-const MEMORIAL_LINK_TOP = MISSING_LINK_BOX.top + 4.2;
+const MEMORIAL_LINK_TOP = MISSING_LINK_BOX.top + 6;
 /** Past reunion views (owner, 2026-12-19): a link to that reunion's page, in the blank space under the portraits, on every
  *  senior portrait page. On page 33 that is just below the "Senior Editor: Stacy Collins…" caption. */
 const FIRST_PORTRAIT_PAGE = 9;
@@ -309,7 +310,7 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
           <button
             type="button"
             className="absolute z-10 flex items-center justify-center whitespace-nowrap rounded-sm border border-[#8a6d3b] bg-[#fff8e6]/95 px-[1.2%] py-[0.5%] font-serif text-[clamp(8px,1.6vh,13px)] font-semibold text-[#5b4320] shadow hover:bg-white"
-            style={{ left: `${MISSING_LINK_BOX.left}%`, top: `${MISSING_LINK_BOX.top}%` }}
+            style={{ right: `${MISSING_LINK_BOX.right}%`, top: `${MISSING_LINK_BOX.top}%` }}
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onMissingPhotos(); }}
@@ -322,7 +323,7 @@ const Page = forwardRef<HTMLDivElement, { pageNumber: number; overlays?: Yearboo
           <button
             type="button"
             className="absolute z-10 flex items-center justify-center whitespace-nowrap rounded-sm border border-[#4b4b4b] bg-[#f1ede4]/95 px-[1.2%] py-[0.5%] font-serif text-[clamp(8px,1.6vh,13px)] font-semibold text-[#2f2f2f] shadow hover:bg-white"
-            style={{ left: `${MISSING_LINK_BOX.left}%`, top: `${MEMORIAL_LINK_TOP}%` }}
+            style={{ right: `${MISSING_LINK_BOX.right}%`, top: `${MEMORIAL_LINK_TOP}%` }}
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onMemorial(); }}
