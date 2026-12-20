@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, groupPhotoByCode, missingPhotoUrl, pageCredit, peopleByPage, portraitCrop, portraitKey, reunionCodeFromHash, ripMode, withReunionPeople, type ReunionPerson } from "../client/src/lib/yearbook-reunions";
+import { GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, groupPhotoByCode, missingPhotoUrl, pageCredit, peopleByPage, portraitCrop, portraitKey, reunionByCode, reunionCodeFromHash, ripMode, stampText, whoLine, withReunionPeople, type ReunionPerson } from "../client/src/lib/yearbook-reunions";
 
 assert.equal(portraitKey(9, [10.61, 9.78, 19.49, 21.45]), "9-10.61-9.78");
 const p = (name: string, page: number | null, src: string | null = "a.jpg"): ReunionPerson => ({ name, page, yb_box: page ? [1, 1, 2, 3] : null, box: null, src, rip: false });
@@ -34,4 +34,9 @@ assert.equal(c.backgroundSize, "500.00% 400.00%"); assert.equal(c.backgroundPosi
 const rows = [{ id: "1", display_name: "Robert Bell", url: "own.jpg" as string | null }, { id: "2", display_name: "Michael Grimes", url: null }];
 const out = withReunionPeople(rows, [{ stamp: "25th Reunion", color: "#fff", people: [p("robert bell", null), p("Michael Grimes", null, "g.jpg"), p("Marcy Amaro", null, "m.jpg"), p("In Book", 9)] }], (id, display_name, url) => ({ id, display_name, url }));
 assert.deepEqual(out.map((r) => [r.display_name, r.url, r.reunionStamps.length]), [["Marcy Amaro", "m.jpg", 1], ["Michael Grimes", "g.jpg", 1], ["Robert Bell", "own.jpg", 1]]);
+// The 30th: people who were there without an updated photo don't count as updated photos, and have their own stamp.
+const r30 = reunionByCode("r2017")!, r20 = reunionByCode("r2007")!, two = [p("A", 9), p("B", 10, null)];
+assert.equal(whoLine(r30, two), "Updated 1 classmate photos"); assert.equal(whoLine(r20, two), "2 classmates we know were there");
+assert.deepEqual(two.map((x) => stampText(r30, x)), ["30th yr photo", "30th Reunion"]);
+assert.equal(stampText(r20, two[1]), "20th Reunion");
 console.log("ok yearbook-reunions");

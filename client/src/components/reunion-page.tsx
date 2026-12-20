@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils";
 import { GroupPhoto } from "@/components/group-photo";
 import type { TagOpts } from "@/lib/photo-tags";
-import { GROUP_PHOTOS, groupPhotoByCode, missingPhotoUrl, pageCredit, portraitCrop, reunionByCode, type ReunionPerson } from "@/lib/yearbook-reunions";
+import { whoLine, GROUP_PHOTOS, groupPhotoByCode, missingPhotoUrl, pageCredit, portraitCrop, reunionByCode, type ReunionPerson } from "@/lib/yearbook-reunions";
 
 /**
  * Reunion page (owner, 2026-12-18): everyone from one past reunion together, instead of page by page in the yearbook.
@@ -36,7 +36,7 @@ export function ReunionPageDialog({ open, onOpenChange, code, onCode, lists, err
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto bg-[#f4ecd8]" data-testid="dialog-reunion-page">
         <DialogTitle className="pr-10 font-serif text-2xl">Class of &rsquo;87 &mdash; {group.label}, {group.year}</DialogTitle>
-        <DialogDescription>{!r ? "The class photo." : people ? `The class photo. ${r.who(people.length)}.` : "Loading…"}</DialogDescription>
+        <DialogDescription>{!r ? "The class photo." : people ? `The class photo. ${whoLine(r, people)}.` : "Loading…"}</DialogDescription>
         <div className="flex flex-wrap items-center gap-2">
           {GROUP_PHOTOS.map((x) => (
             <Button key={x.code} size="sm" variant={x.code === group.code ? "default" : "outline"} className="h-8 px-2.5" aria-pressed={x.code === group.code} onClick={() => onCode(x.code)} data-testid={`reunion-page-tab-${x.code}`}>
