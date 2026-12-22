@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { PhotoShootEventNote, PhotoShootNotice } from "@/components/photo-shoot";
 import {
   LEVEL_CLASS,
   MIEVENTO_TICKETS_URL,
@@ -42,6 +43,7 @@ function TicketLine({ ticket, showDay = true }: { ticket: TicketWatchRow; showDa
         <p className="text-xs text-muted-foreground">
           {[showDay ? formatTicketDay(ticket.event_date) : null, time, ticket.price != null ? `$${ticket.price}` : null].filter(Boolean).join(" · ")}
         </p>
+        {!sold && <PhotoShootEventNote date={ticket.event_date} timeLabel={time} />}
       </div>
       <TicketBadge ticket={ticket} className="mt-0.5" />
     </li>
@@ -83,6 +85,7 @@ export function TicketWatchCard({ tickets, run, onRegister, className, fitHeight
         <p className="mt-1.5 text-xs text-muted-foreground" data-testid="text-ticket-summary">
           <SummaryLine tickets={tickets} />
         </p>
+        <PhotoShootNotice className="mt-2 text-xs" testId="photo-notice-tickets" />
       </div>
 
       <div ref={listRef} className={cn("relative px-4", fitHeight && "min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2")} data-testid="ticket-watch-list">

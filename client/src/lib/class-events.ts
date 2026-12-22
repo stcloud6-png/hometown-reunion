@@ -22,6 +22,7 @@ export type YachtStatus = "planning" | "paid" | "not_attending";
 
 export const YACHT_KEY = "yacht-club";
 export const NAPOLI_KEY = "napoli-lunch-20";
+export const CLASS_PHOTO_KEY = "class-photo-20";
 
 export interface ClassEvent {
   /** Stable key = calendar event id (e.g. "golf-21"), or "mv:<watch_key>" for an unmapped new listing. */
@@ -174,9 +175,15 @@ const NAPOLI_EVENT: ClassEvent = {
   price: null, periods: ["a"], kind: "class", planOnly: true, soldOut: false, lowStock: null,
 };
 
+/** Class photo (owner, 2026-12-21): below Napoli, no ticket. It takes no timeslot, so it never clashes with or blocks anything. */
+const CLASS_PHOTO_EVENT: ClassEvent = {
+  key: CLASS_PHOTO_KEY, date: "2027-01-20", name: "Class Photo (BHS '87)", timeLabel: null,
+  price: null, periods: [], kind: "class", planOnly: true, soldOut: false, lowStock: null,
+};
+
 export function yachtEvent(): ClassEvent { return YACHT_EVENT; }
 
-/** The grid rows: live MiEvento listings by date/time, then Napoli last. (Yacht has its own gate.) */
+/** The grid rows: live MiEvento listings by date/time, then Napoli and the class photo last. (Yacht has its own gate.) */
 export function buildClassEvents(tickets: TicketWatchRow[]): ClassEvent[] {
   const rows: ClassEvent[] = [];
   const seen = new Set<string>();
@@ -202,7 +209,7 @@ export function buildClassEvents(tickets: TicketWatchRow[]): ClassEvent[] {
     });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || startHour(a) - startHour(b) || a.name.localeCompare(b.name));
-  rows.push(NAPOLI_EVENT);
+  rows.push(NAPOLI_EVENT, CLASS_PHOTO_EVENT);
   return rows;
 }
 
@@ -330,7 +337,7 @@ export function answersAfterCalendarEdit(slots: PersonSlots, answers: EventAnswe
   const dropped: ClassEvent[] = [];
   const next = { ...answers };
   for (const event of catalog) {
-    if (!next[event.key]) continue;
+    if (!next[event.key] || event.periods.length === 0) continue; // class photo: not on the calendar
     const still = event.periods.some((p) => slots[event.date]?.[p]?.s === "busy" && slots[event.date]?.[p]?.t === event.key);
     if (!still) { delete next[event.key]; dropped.push(event); }
   }

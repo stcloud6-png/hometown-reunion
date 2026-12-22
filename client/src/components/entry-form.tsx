@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SlotTicketHint } from "@/components/ticket-watch";
 import { ticketsForSlot, type TicketWatchRow } from "@/lib/ticket-watch";
+import { PhotoShootNotice, PhotoShootSlotChip } from "@/components/photo-shoot";
+import { answerForTick, type PhotoAnswer } from "@/lib/photo-shoot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +26,7 @@ import { RosterClaim, YearbookConfirm } from "@/components/roster-claim";
 import { MissingPhotoUpload } from "@/components/missing-photos";
 import {
   buildClassEvents, applyAnswersToSlots, answersAfterCalendarEdit, applyYachtToSlots, checkChoice, clashesWith,
-  openSlots, slotIdLabel, yachtEvent, whoIsGoing, whoPicksPills, effectiveAnswers, effectiveYacht, NAPOLI_KEY, YACHT_KEY,
+  openSlots, slotIdLabel, yachtEvent, whoIsGoing, whoPicksPills, effectiveAnswers, effectiveYacht, NAPOLI_KEY, CLASS_PHOTO_KEY, YACHT_KEY,
   type EventAnswers, type YachtStatus,
 } from "@/lib/class-events";
 import { findRepeat, type DedupeHit } from "@/lib/pill-dedupe";
@@ -77,6 +79,9 @@ import {
 interface EntryFormProps {
   /** Open "Dinner/Dance: getting there" (venue + gate words after sign-in). */
   onVenue?: () => void;
+  /** Class photo: the signed-in classmate's answer (sign-in question), and how to save a change made in the events list. */
+  photoAnswer?: PhotoAnswer | null;
+  onPhotoAnswer?: (answer: PhotoAnswer | null) => Promise<void>;
   initial?: Person | null;
   activities: Activity[];
   eventPlans: EventPlan[];
@@ -160,7 +165,7 @@ const LEGEND_ITEMS: { status: SlotStatus; label: string; hint: string }[] = [
   { status: "private", label: "Private", hint: "Private / unavailable" },
 ];
 
-export default function EntryForm({ initial, activities, eventPlans, tickets = [], onSave, onSuggestActivity, onGoToDashboard, people, isDemo, sessionEmail, onSendSignInLink, onConfirmYachtPaid, onSaveMieventoIntents, onSaveMieventoTicketStatus, myIdentity, onSignOut, linkError, onCheckEmailTaken, roster = [], myRoster = null, claimError, onConfirmYearbook, myMissingPhoto = null, onUploadMissingPhoto, onVenue }: EntryFormProps) {
+export default function EntryForm({ photoAnswer, onPhotoAnswer, initial, activities, eventPlans, tickets = [], onSave, onSuggestActivity, onGoToDashboard, people, isDemo, sessionEmail, onSendSignInLink, onConfirmYachtPaid, onSaveMieventoIntents, onSaveMieventoTicketStatus, myIdentity, onSignOut, linkError, onCheckEmailTaken, roster = [], myRoster = null, claimError, onConfirmYearbook, myMissingPhoto = null, onUploadMissingPhoto, onVenue }: EntryFormProps) {
   const { toast } = useToast();
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
@@ -342,6 +347,17 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
     toast({ title: "Events list updated", description: `Unticked ${dropped.map((e) => e.name).join(", ")} — it's no longer on your calendar.` });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slots]);
+
+  // The sign-in question and the events-list tick are one answer.
+  useEffect(() => {
+    if (!photoAnswer) return;
+    setEventAnswers((prev) => {
+      if ((photoAnswer === "yes") === Boolean(prev[CLASS_PHOTO_KEY])) return prev;
+      const next = { ...prev };
+      if (photoAnswer === "yes") next[CLASS_PHOTO_KEY] = "planning"; else delete next[CLASS_PHOTO_KEY];
+      return next;
+    });
+  }, [photoAnswer]);
 
   function changeYacht(next: YachtStatus) {
     setYachtStatus(next);
@@ -628,6 +644,11 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
         // Only keep slot choices for pills still selected.
         pill_slots: Object.fromEntries(Object.entries(pillSlots).filter(([k, v]) => interests.includes(k) && v.length)),
       });
+      const photo = answerForTick(Boolean(eventAnswers[CLASS_PHOTO_KEY]), photoAnswer ?? null);
+      if (photo !== undefined && onPhotoAnswer) {
+        try { await onPhotoAnswer(photo); }
+        catch { toast({ title: "Your plans are saved, but your class photo answer didn't update", description: "Please save once more in a minute.", variant: "destructive" }); }
+      }
       writeMyIdentity({ name: name.trim(), email: email.trim() });
       setSaved(true);
     } finally {
@@ -1024,6 +1045,7 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
             </section>
           )}
           {eventReviewRequired && <p className="text-sm text-muted-foreground">Review the optional events above to unlock the time-slot grid. Suggestions below are not selected attendance.</p>}
+          {days.some((d) => d.iso === yachtEvent().date) && <PhotoShootNotice testId="photo-notice-slots" />}
           <fieldset disabled={eventReviewRequired || (gatingActive && slotsConfirmed)} className="space-y-3">
           <div className="flex flex-wrap gap-3 rounded-md border bg-muted/40 p-3 text-xs" data-testid="slot-legend">
             {LEGEND_ITEMS.map((item, i) => (
@@ -1075,7 +1097,8 @@ export default function EntryForm({ initial, activities, eventPlans, tickets = [
                         ...groupPlannedEventsForDate(day.iso, eventPlans, activities, period),
                       ];
                       return (
-                        <td key={period} className="px-1 py-2 sm:px-3 sm:py-3">
+                        <td key={period} className="space-y-1 px-1 py-2 sm:px-3 sm:py-3">
+                          <PhotoShootSlotChip iso={day.iso} period={period} />
                           {locked ? (
                             <div
                               className={cn("flex items-start gap-1 rounded-md border px-1.5 py-1.5 text-[11px] text-muted-foreground sm:px-3 sm:py-2 sm:text-sm", "bg-muted")}
