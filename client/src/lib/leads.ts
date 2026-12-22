@@ -58,6 +58,16 @@ export function stepsDone(e: LeadEvent): number {
 /** The lead still has something to do (shown at sign-in until done or snoozed). */
 export const needsAttention = (e: LeadEvent) => stepsDone(e) < 3;
 
+/**
+ * The WhatsApp *group* invite link inside whatever the lead pasted (WhatsApp's own share text included), or null.
+ * Personal chat links (wa.me) are refused: they'd show the lead's own number.
+ */
+export function groupLinkFrom(pasted: string): string | null {
+  const m = /(?:https?:\/\/)?chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9_-]{10,60})/i.exec(pasted);
+  return m ? `https://chat.whatsapp.com/${m[1]}` : null;
+}
+export const GROUP_LINK_HELP = "That doesn't look like a WhatsApp group link. In the group, tap its name, then \"Invite via link\", then \"Copy link\". It starts with https://chat.whatsapp.com/.";
+
 export function groupName(label: string, year = "2027"): string {
   return `BHS '87 · ${label} · ${year}`.slice(0, 100);
 }

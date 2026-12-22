@@ -149,6 +149,7 @@ export default function Home() {
   // Event-lead dashboard (2026-12-09): anyone leading an event; also opens from bhs87.com/#/?tab=lead
   const [leadOpen, setLeadOpen] = useState(() => tabParamFromUrl() === "lead");
   const [leadFocus, setLeadFocus] = useState<string | null>(null);
+  const [leadStep, setLeadStep] = useState<number | null>(null);
   const isLead = (data.ledActivityIds?.length ?? 0) > 0;
   // Class polls (2026-12-08): header button + home card for signed-in classmates; organizers draft, approvers (database list) post.
   const [pollsOpen, setPollsOpen] = useState(() => tabParamFromUrl() === "poll");
@@ -674,9 +675,9 @@ export default function Home() {
         onAction={promptAction}
       />
       <LeadSignInNudge opts={dirOpts} activities={data.activities}
-        enabled={!STUB && isLead && !otherPopupOpen && !myInfoOpen}
-        onOpen={(id) => { setLeadFocus(id); setLeadOpen(true); }} />
-      <LeadDashboard open={leadOpen} onOpenChange={setLeadOpen} opts={dirOpts} activities={data.activities} focus={leadFocus} onChanged={() => void data.refresh()} />
+        enabled={!STUB && isLead && !otherPopupOpen && !myInfoOpen && !photoFirst}
+        onOpen={(id, step) => { setLeadFocus(id); setLeadStep(step ?? null); setLeadOpen(true); }} onSaved={() => void data.refresh()} />
+      <LeadDashboard open={leadOpen} onOpenChange={(v) => { setLeadOpen(v); if (!v) setLeadStep(null); }} startStep={leadStep} opts={dirOpts} activities={data.activities} focus={leadFocus} onChanged={() => void data.refresh()} />
       <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
       <PollsDialog open={pollsOpen} onOpenChange={setPollsOpen} opts={dirOpts} canView={canSeePaidList} focusCode={pollCode} onLoaded={setPolls}
         onSignIn={() => { setPollsOpen(false); goSignIn(); }} />

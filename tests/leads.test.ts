@@ -1,6 +1,6 @@
 // Event leads (2026-12-09): helpers for the Lead dashboard and the organizer change lines.
 import assert from "node:assert/strict";
-import { activityLabel, groupDescription, groupName, inviteMessage, needsAttention, popularDays, slotLabel, stepsDone, type LeadEvent } from "@/lib/leads";
+import { activityLabel, groupDescription, groupLinkFrom, groupName, inviteMessage, needsAttention, popularDays, slotLabel, stepsDone, type LeadEvent } from "@/lib/leads";
 import { describeChange } from "@/lib/organizer";
 
 assert.equal(activityLabel("hiking"), "Hiking");
@@ -39,4 +39,12 @@ assert.equal(describeChange({ ...base, action: "event_lead", old: "Someone", new
 assert.equal(describeChange({ ...base, action: "event_lead", old: "Demo Lead", new: null }), "Demo Lead is no longer leading an event");
 assert.equal(describeChange({ ...base, action: "organizer_role", old: "Media", new: "Media organizer" }), "set Demo Lead's role to Media organizer");
 assert.equal(describeChange({ ...base, action: "organizer_role", old: null, new: "added: Media" }), "added Demo Lead as an organizer, Media");
+// Group link from whatever was pasted (2026-12-22). Made-up codes only.
+const L = "https://chat.whatsapp.com/DemoDemoDemoDemoDemo12";
+assert.equal(groupLinkFrom(L), L);
+assert.equal(groupLinkFrom(`Open this link to join my WhatsApp group: ${L}`), L);
+assert.equal(groupLinkFrom("chat.whatsapp.com/DemoDemoDemoDemoDemo12?mode=x"), L);
+assert.equal(groupLinkFrom("https://wa.me/15555550123"), null); // a personal chat, not a group
+assert.equal(groupLinkFrom("https://example.com/x"), null);
+assert.equal(groupLinkFrom(""), null);
 console.log("leads: ok");
