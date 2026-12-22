@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { deleteTag, fetchPhotoTags, nearestTag, saveTag } from "../client/src/lib/photo-tags";
+import { closeUp, deleteTag, fetchMySuggestions, suggestTag, undoSuggestion, fetchPhotoTags, nearestTag, saveTag } from "../client/src/lib/photo-tags";
 
 const t = (id: string, x: number, y: number) => ({ id, x, y, name: id, guest: false });
 const tags = [t("a", 10, 10), t("b", 14, 10), t("c", 80, 80)];
@@ -13,4 +13,12 @@ let d = (await fetchPhotoTags(o, "p"))!;
 assert.deepEqual(d.tags.map((x) => x.name), ["Demo Classmate", "Guest", "Guest"]);
 await deleteTag(o, "p", d.tags[0].id); d = (await fetchPhotoTags(o, "p"))!; assert.equal(d.tags.length, 2);
 assert.equal(await fetchPhotoTags({ stub: false, accessToken: null }, "p"), null); // signed out: no names asked for
+// Classmates' suggestions: only theirs, and they can take one back.
+await suggestTag(o, "p", 9, 9, who);
+const m = await fetchMySuggestions(o, "p"); assert.deepEqual(m.map((x) => x.name), ["Demo Classmate"]);
+assert.equal((await fetchMySuggestions(o, "other")).length, 0);
+await undoSuggestion(o, m[0].id); assert.equal((await fetchMySuggestions(o, "p")).length, 0);
+// Close-up: centred on the face, but never past the photo's edge.
+assert.deepEqual([closeUp(50, 50, 1000, 500, 100, 1000).left, closeUp(50, 50, 1000, 500, 100, 1000).dotX], [450, 50]);
+assert.deepEqual([closeUp(1, 1, 1000, 500, 100, 1000).left, closeUp(1, 1, 1000, 500, 100, 1000).dotX], [0, 10]);
 console.log("ok photo-tags");

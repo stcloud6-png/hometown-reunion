@@ -4,11 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { reunionPhotoUrl } from "@/lib/reunion";
-import { deleteTag, fetchPhotoTags, nearestTag, saveTag, searchTagNames, type PhotoTag, type PhotoTags, type TagChoice, type TagOpts } from "@/lib/photo-tags";
+import { deleteTag, fetchMySuggestions, fetchPhotoTags, nearestTag, saveTag, searchSuggestNames, searchTagNames, suggestTag, undoSuggestion, type MySuggestion, type PhotoTag, type PhotoTags, type TagChoice, type TagOpts } from "@/lib/photo-tags";
 
 const ZOOMS = [1, 2, 3];
 
-/** One class photo, with names for signed-in classmates and tap-to-tag for organizers. */
+/** One class photo, with names for signed-in classmates. Organizers tap to tag; other classmates tap to suggest a name. */
 export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testId }: {
   photo: { path: string; width: number; height: number; alt: string };
   caption: string;
@@ -29,19 +29,24 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
   const [choices, setChoices] = useState<TagChoice[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mine, setMine] = useState<MySuggestion[]>([]);                // this classmate's suggestions, not approved yet
 
   const stub = !!opts?.stub, token = opts?.accessToken ?? null;
   useEffect(() => {
     if (!opts || (!stub && !token)) { setData(null); return; }
     let cancelled = false;
-    fetchPhotoTags({ stub, accessToken: token }, photo.path).then((d) => { if (!cancelled) setData(d); });
+    fetchPhotoTags({ stub, accessToken: token }, photo.path).then((d) => {
+      if (cancelled) return;
+      setData(d);
+      if (d && !d.can_tag) void fetchMySuggestions({ stub, accessToken: token }, photo.path).then((m) => { if (!cancelled) setMine(m); });
+    });
     return () => { cancelled = true; };
   }, [photo.path, stub, token, reload]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!spot || !opts || q.trim().length < 2) { setChoices(null); return; }
     let cancelled = false;
     const t = window.setTimeout(() => {
-      searchTagNames(opts, q).then((r) => { if (!cancelled) setChoices(r); }).catch(() => { if (!cancelled) setChoices([]); });
+      (data?.can_tag ? searchTagNames : searchSuggestNames)(opts, q).then((r) => { if (!cancelled) setChoices(r); }).catch(() => { if (!cancelled) setChoices([]); });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(t); };
   }, [q, spot]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -49,7 +54,8 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
   if (failed) return null;
   const tags = data?.tags ?? [];
   const canTag = !!data?.can_tag;
-  const interactive = tags.length > 0 || canTag;
+  const canSuggest = !!data && !canTag;
+  const interactive = !!data;
   const shown = tags.find((t) => t.id === active) ?? null;
   const names = Array.from(new Set(tags.filter((t) => !t.guest).map((t) => t.name))).sort((a, b) => a.localeCompare(b));
   const guests = tags.filter((t) => t.guest).length;
@@ -73,8 +79,14 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
   const place = async (who: TagChoice | null) => {
     if (!spot || !opts) return;
     setBusy(true); setError(null);
-    try { await saveTag(opts, photo.path, spot.x, spot.y, who); closeSpot(); setReload((n) => n + 1); } catch (e) {
-      setError(/already tagged/i.test(e instanceof Error ? e.message : "") ? `${who?.name ?? "That person"} is already tagged in this photo. Remove the first tag to move it.` : "Couldn't save that tag. Please try again.");
+    try {
+      if (canSuggest) { if (!who) return; await suggestTag(opts, photo.path, spot.x, spot.y, who); } else await saveTag(opts, photo.path, spot.x, spot.y, who);
+      closeSpot(); setReload((n) => n + 1); } catch (e) {
+      const m = e instanceof Error ? e.message : "";
+      const n = who?.name ?? "That person";
+      setError(/already suggested/i.test(m) ? `You've already sent ${n} for this photo.`
+        : /already tagged/i.test(m) ? (canSuggest ? `${n} is already named in this photo.` : `${n} is already tagged in this photo. Remove the first tag to move it.`)
+        : "Couldn't save that. Please try again.");
     } finally { setBusy(false); }
   };
   const remove = async (t: PhotoTag) => {
@@ -87,10 +99,10 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
     <figure className="space-y-1.5" data-testid={testId}>
       {interactive && (
         <div className={cn("mx-auto flex flex-wrap items-center gap-1.5", maxWidth)}>
-          {canTag && (
+          {(canTag || canSuggest) && (
             <Button size="sm" variant={tagging ? "default" : "outline"} className="h-8 gap-1 px-2.5 text-xs" aria-pressed={tagging}
               onClick={() => { setTagging((v) => !v); closeSpot(); setActive(null); }} data-testid="button-tag-people">
-              <Tag className="h-3.5 w-3.5" /> {tagging ? "Done tagging" : "Tag people"}
+              <Tag className="h-3.5 w-3.5" /> {canTag ? (tagging ? "Done tagging" : "Tag people") : tagging ? "Done" : "Help name people"}
             </Button>
           )}
           <div className="ml-auto flex items-center gap-1" role="group" aria-label="Photo size">
@@ -110,6 +122,9 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
             <span key={t.id} className={cn("pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow", t.guest ? "bg-zinc-500" : "bg-[#2d5242]", t.id === active && "ring-2 ring-amber-400")}
               style={{ left: `${t.x}%`, top: `${t.y}%` }} data-testid="photo-tag-dot" />
           ))}
+          {tagging && canSuggest && mine.map((m) => (
+            <span key={m.id} className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-amber-500 shadow" style={{ left: `${m.x}%`, top: `${m.y}%` }} data-testid="photo-suggestion-dot" />
+          ))}
           {spot && <span className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-[3px] border-amber-400" style={{ left: `${spot.x}%`, top: `${spot.y}%` }} />}
           {shown && (
             <span className="pointer-events-none absolute z-10 w-max max-w-[45%] rounded bg-black/80 px-2 py-1 text-center text-xs font-medium text-white"
@@ -125,7 +140,7 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Who is this? Type part of a name…" className="h-9" data-testid="input-tag-name" />
-                <Button size="sm" variant="outline" className="h-9 shrink-0" disabled={busy} onClick={() => void place(null)} data-testid="button-tag-guest">Guest</Button>
+                {canTag && <Button size="sm" variant="outline" className="h-9 shrink-0" disabled={busy} onClick={() => void place(null)} data-testid="button-tag-guest">Guest</Button>}
                 <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label="Cancel" onClick={closeSpot}><X className="h-4 w-4" /></Button>
               </div>
               {choices && choices.length === 0 && <p className="text-xs text-muted-foreground">No one found by that name.</p>}
@@ -144,10 +159,24 @@ export function GroupPhoto({ photo, caption, opts, maxWidth = "max-w-3xl", testI
           ) : shown ? (
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium">{shown.name}</span>
-              <Button size="sm" variant="outline" className="h-8 gap-1" disabled={busy} onClick={() => void remove(shown)} data-testid="button-tag-remove"><Trash2 className="h-3.5 w-3.5" /> Remove tag</Button>
+              {canTag && <Button size="sm" variant="outline" className="h-8 gap-1" disabled={busy} onClick={() => void remove(shown)} data-testid="button-tag-remove"><Trash2 className="h-3.5 w-3.5" /> Remove tag</Button>}
             </div>
           ) : (
-            <p className="text-muted-foreground">Tap a face to add a name. Tap a dot to check or remove it. Use 2× or 3× for small faces.</p>
+            <p className="text-muted-foreground">{canTag ? "Tap a face to add a name. Tap a dot to check or remove it. Use 2× or 3× for small faces." : "Faces with a green dot already have a name. Know someone without one? Tap their face and pick their name. Use 2× or 3× for small faces."}</p>
+          )}
+          {canSuggest && mine.length > 0 && (
+            <div className="mt-2 border-t pt-2" data-testid="photo-my-suggestions">
+              <p className="text-xs font-medium">Thank you! Sent by you:</p>
+              <ul className="flex flex-wrap gap-1.5 pt-1">
+                {mine.map((m) => (
+                  <li key={m.id} className="flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-xs">
+                    {m.name}
+                    <button type="button" className="rounded-full p-0.5 hover:bg-muted" aria-label={`Take back ${m.name}`} disabled={busy}
+                      onClick={() => { setMine((l) => l.filter((x) => x.id !== m.id)); void undoSuggestion(opts!, m.id).catch(() => setReload((n) => n + 1)); }} data-testid="button-suggestion-undo"><X className="h-3.5 w-3.5" /></button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {error && <p className="mt-1.5 text-xs text-destructive" data-testid="text-tag-error">{error}</p>}
         </div>
