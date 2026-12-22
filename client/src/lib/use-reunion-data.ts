@@ -726,6 +726,7 @@ export function useReunionData(options: { stub?: boolean } = {}) {
       if (/already claimed a name/.test(msg)) writePendingClaim(null);
       setClaimError(/already claimed a name/.test(msg)
         ? "This email is already linked to a name on the list."
+        : /too many requests/.test(msg) ? "We couldn't link that name. Please contact one of the organizers."
         : /already claimed/.test(msg) ? "Someone has already claimed that name. If it's you, sign in with the email you used before, or contact the organizers."
         : "Couldn't link your name just now. Please try again.");
     }
@@ -959,7 +960,8 @@ function stubMyRoster(email: string, pending?: PendingClaim | null): MyRoster | 
   if (/stacy/i.test(email) || picked?.id === "r-2") {
     return { id: "r-2", display_name: "Stacy Payton", status: "claimed", yearbook_name: "Stacy Collins", yearbook_confirmed: false, page: 13, box: [31.02, 10.57, 19.69, 21.21] };
   }
-  if (picked) return { id: picked.id, display_name: picked.display_name, status: "claimed", yearbook_name: null, yearbook_confirmed: true, page: null, box: null };
+  // Demo: waiting@… signs up with an email that isn't on file.
+  if (picked) return { id: picked.id, display_name: picked.display_name, status: /^waiting@/i.test(email) ? "pending_review" : "claimed", yearbook_name: null, yearbook_confirmed: true, page: null, box: null };
   if (pending && !pending.rosterId) return { id: "r-new", display_name: pending.name, status: "pending_review", yearbook_name: null, yearbook_confirmed: false, page: null, box: null };
   return null;
 }

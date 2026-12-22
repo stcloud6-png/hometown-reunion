@@ -745,7 +745,7 @@ export default function EntryForm({ photoAnswer, onPhotoAnswer, initial, activit
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-[hsl(155_48%_25%)] dark:text-[hsl(150_40%_70%)]" />
                 Signed in as <strong>{myRoster.display_name}</strong>
-                {myRoster.status === "pending_review" && <span className="text-xs text-muted-foreground">(new name — the organizers will confirm it)</span>}
+                {myRoster.status === "pending_review" && <span className="text-xs text-muted-foreground">(waiting for an organizer)</span>}
               </span>
               {onSignOut && <Button type="button" size="sm" variant="ghost" onClick={onSignOut} data-testid="button-sign-out">Sign out</Button>}
             </div>
@@ -843,6 +843,11 @@ export default function EntryForm({ photoAnswer, onPhotoAnswer, initial, activit
         </CardContent>
         )}
       </Card>
+      )}
+      {myRoster?.status === "pending_review" && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" data-testid="text-claim-waiting">
+          Thanks! To protect classmates&rsquo; details, an organizer will check it&rsquo;s really you before the directory and class details open. You can fill in your plans now. If you know an organizer, a quick message to them speeds it up.
+        </p>
       )}
       {myRoster && onConfirmYearbook && <YearbookConfirm mine={myRoster} onAnswer={onConfirmYearbook} />}
       {/* No senior portrait (and no open "Is this you?" question): offer to add their own photo. */}

@@ -8,6 +8,7 @@ const tests = ["tests/event-review.test.ts", "tests/class-events.test.ts", "test
 const outdir = "/tmp/reunion-unit";
 await mkdir(outdir, { recursive: true });
 tests.push("tests/cluster-phones.test.ts");
+tests.push("tests/name-claims.test.ts");
 let failed = 0;
 for (const entry of tests) {
   const outfile = `${outdir}/${entry.split("/").pop().replace(/\.ts$/, ".mjs")}`;
