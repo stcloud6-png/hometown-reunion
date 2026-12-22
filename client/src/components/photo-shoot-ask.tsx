@@ -23,7 +23,11 @@ export interface TodoItem { key: string; label: string; detail?: string; onGo: (
  * First thing a classmate sees after signing in (owner, 2026-12-21): the preview photo and clip to break the ice, the class photo
  * question, then what's left for them to do. `onAnswered(answer)` after saving; `onClose(true)` when they saw the to-do list.
  */
-export function PhotoShootAsk({ open, opts, todos, onAnswered, onClose, onDetails }: { open: boolean; opts: Opts; todos: TodoItem[]; onAnswered: (answer?: PhotoAnswer) => void; onClose: (sawTodos: boolean) => void; onDetails: () => void }) {
+export function PhotoShootAsk({ open, opts, todos, onAnswered, onClose, onDetails, startAtTodos = false, beforeTodos }: { open: boolean; opts: Opts; todos: TodoItem[];
+  /** Reopened straight on the to-do list, after the Missing Photos page. */
+  startAtTodos?: boolean;
+  /** Something to show between the question and the list (the Missing Photos page); it reopens this with `startAtTodos`. */
+  beforeTodos?: () => void; onAnswered: (answer?: PhotoAnswer) => void; onClose: (sawTodos: boolean) => void; onDetails: () => void }) {
   const { toast } = useToast();
   const { details: d } = usePhotoShoot();
   const [answer, setAnswer] = useState<PhotoAnswer | null>(null);
@@ -34,11 +38,12 @@ export function PhotoShootAsk({ open, opts, todos, onAnswered, onClose, onDetail
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
     if (!open) return;
-    setStep("photo"); setPlaying(false);
+    setStep(startAtTodos ? "todo" : "photo"); setPlaying(false);
+    if (startAtTodos) return;
     fetchPhotoMedia(opts).then(setMedia).catch(() => setMedia({}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, opts.accessToken]);
-  const next = () => { if (todos.length) { setPlaying(false); setStep("todo"); } else onClose(false); };
+  const next = () => { if (beforeTodos) { setPlaying(false); beforeTodos(); } else if (todos.length) { setPlaying(false); setStep("todo"); } else onClose(false); };
   const later = () => { onAnswered(); void photoAskLater(opts).catch(() => { /* asks again next time */ }); next(); };
   const save = async () => {
     if (!answer) return;

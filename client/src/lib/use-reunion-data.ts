@@ -803,6 +803,7 @@ export function useReunionData(options: { stub?: boolean } = {}) {
     const path = newPhotoPath();
     await supabaseUpload(PHOTO_BUCKET, path, blob, session.accessToken);
     await supabaseRpc("submit_missing_photo", { p_path: path }, session.accessToken);
+    setMyMissingPhoto({ eligible: true, status: "pending", url: URL.createObjectURL(blob) }); // shows straight away; the reload below confirms it
     await load();
   }, [session, stub, load, myRoster]);
 

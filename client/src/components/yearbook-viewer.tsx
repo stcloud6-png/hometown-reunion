@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { LEFT_LETTERS, LETTER_FIRST_PAGE, RIGHT_LETTERS, guideFor, lettersOnScreen, visiblePages } from "@/lib/yearbook-index";
 import { ReunionPageDialog } from "@/components/reunion-page";
 import { reunionLinkLabel, stampText, whoLine, withReunionPeople, DEFAULT_REUNION_PAGE, GROUP_PHOTOS, PAST_REUNIONS, REUNION_VIDEOS, peopleByPage, portraitKey, reunionByCode, ripMode, type PlacedPerson, type ReunionPerson } from "@/lib/yearbook-reunions";
-import type { MissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
+import type { MissingPhoto, MyMissingPhoto, YearbookOverlay, YearbookSearchHit } from "@/lib/use-reunion-data";
 
 /** Border colour per category (Honor Graduates + teams from the sports pages). */
 /** Fixed colours (owner, 2026-11-19). */
@@ -111,6 +111,9 @@ interface YearbookViewerProps {
   initialReunionPage?: string | null;
   /** Approved photos of classmates with no senior portrait (pop-up). */
   fetchMissingPhotos?: () => Promise<MissingPhoto[]>;
+  /** Signed-in classmate with no senior portrait: their upload box on the Missing Photos page. */
+  myMissingPhoto?: MyMissingPhoto | null;
+  onUploadMissingPhoto?: (file: File) => Promise<void>;
   /** Name search (part of a name) → portrait page + position. */
   searchYearbook?: (q: string) => Promise<YearbookSearchHit[]>;
   /** Bump to load the stamps again (e.g. after an organizer change). */
@@ -400,7 +403,7 @@ function LetterScrubber({ lit, onPick }: { lit: Set<string>; onPick: (l: string)
  * flipbook (react-pageflip) over the 163 pre-rendered page images in
  * /public/yearbook/. Opened from the Yearbook logo in the sticky header.
  */
-export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchReunionPeople, initialReunionPage = null, fetchMissingPhotos, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false, initialMemorialKey = null }: YearbookViewerProps) {
+export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetchReunionPeople, initialReunionPage = null, fetchMissingPhotos, myMissingPhoto, onUploadMissingPhoto, searchYearbook, initialMissingOpen = false, reloadKey = 0, contacts, onContact, memorialOpts, initialMemorialOpen = false, initialMemorialKey = null }: YearbookViewerProps) {
   const [memorialOpen, setMemorialOpen] = useState(initialMemorialOpen);
   useEffect(() => { if (initialMemorialOpen) setMemorialOpen(true); }, [initialMemorialOpen]);
   const [zoom, setZoom] = useState<number>(90);
@@ -1053,7 +1056,7 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
           </div>
         )}
       </DialogContent>
-      <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} orgOpts={memorialOpts} reunionLists={missingLists} />
+      <MissingPhotosDialog open={missingOpen} onOpenChange={setMissingOpen} fetchPhotos={fetchMissingPhotos} showWatermarks={showWatermarks} showTitles={activeCats.includes("Title")} orgOpts={memorialOpts} reunionLists={missingLists} mine={myMissingPhoto} onUploadMine={onUploadMissingPhoto} />
       <ReunionPageDialog open={pageOpen} onOpenChange={setPageOpen} code={pageCode} onCode={setPageCode} lists={reunionLists} error={reunionError} tagOpts={memorialOpts} missing={missingPictures}
         onOpenYearbook={(c) => { setPageOpen(false); pickReunion(c); }} />
       {memorialOpts && <MemorialDialog open={memorialOpen} onOpenChange={setMemorialOpen} opts={memorialOpts} initialKey={initialMemorialKey} />}
