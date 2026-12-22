@@ -17,10 +17,12 @@ function norm(s: string) {
  * otherwise an organizer checks it first (2026-12-22), so nobody can claim someone else's name. Not on the list? Ask to be added (organizers check
  * new names against the yearbook).
  */
-export function RosterClaim({ roster, onSendSignInLink, linkError }: {
+export function RosterClaim({ roster, onSendSignInLink, linkError, compact }: {
   roster: RosterEntry[];
   onSendSignInLink: (email: string) => Promise<void>;
   linkError?: string | null;
+  /** Inside the header's "Sign-in Here" drop-down. */
+  compact?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<RosterEntry | null>(null);
@@ -62,14 +64,14 @@ export function RosterClaim({ roster, onSendSignInLink, linkError }: {
   const chosenLabel = picked?.display_name ?? newName;
 
   return (
-    <Card data-testid="card-roster-claim">
-      <CardHeader>
-        <CardTitle>Find your name</CardTitle>
+    <Card className={compact ? "border-0 bg-transparent shadow-none" : undefined} data-testid="card-roster-claim">
+      <CardHeader className={compact ? "p-4 pb-3" : undefined}>
+        <CardTitle className={compact ? "text-base" : undefined}>{compact ? "Enter your name to sign in" : "Find your name"}</CardTitle>
         <p className="text-sm text-muted-foreground">
           Start typing your first or last name — maiden and married names both work.
         </p>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className={compact ? "space-y-4 p-4 pt-0" : "space-y-4"}>
         {linkError && <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{linkError}</p>}
         {!chosenLabel ? (
           <>

@@ -116,6 +116,12 @@ export default function SettingsPopover({
           <Label htmlFor="toggle-pills">Interest pills</Label>
           <Switch id="toggle-pills" checked={showPills} onCheckedChange={onShowPillsChange} data-testid="settings-pills-switch" />
         </div>
+        {sessionEmail && (
+          <div className="flex items-center justify-between gap-2" data-testid="settings-signed-in">
+            <p className="min-w-0 truncate text-sm" title={sessionEmail}>Signed in as {sessionEmail}</p>
+            <Button variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={onSignOut} data-testid="settings-sign-out">Sign out</Button>
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <Label htmlFor="toggle-maintenance">Maintenance</Label>
           {unlocked ? (
