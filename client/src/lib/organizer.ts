@@ -130,7 +130,7 @@ export function describeChange(c: { action: string; name: string | null; reunion
       return `approved the new name ${who}`;
     case "name_claim":
       // Claiming a name (2026-12-22). old = "self" (picked on the class list) or "new" (typed); new = what happened.
-      if (c.new === "email on file") return `${who} signed up with the email we have on file`;
+      if (c.new === "email on file") return `${who} signed up on their own; their email matched our records`;
       if (c.new === "waiting") return c.old === "new" ? `Someone asked to be added as ${who}. Please check it under Organizers → New names` : `Someone asked to be linked to ${who}. Please check it's really them under Organizers → New names`;
       return c.new === "approved" ? `approved the sign-up for ${who}` : `turned down a sign-up for ${who}`;
     case "poll": {

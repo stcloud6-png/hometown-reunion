@@ -857,7 +857,7 @@ function VolunteerLeadForm({
   if (!myIdentity) {
     return (
       <p className="text-sm text-muted-foreground" data-testid={`text-volunteer-signin-${activityId}`}>
-        {waiting ? "Want to lead this? You can as soon as an organizer confirms it's you." : "Want to lead this? Sign in with your class name under My Availability."}
+        {waiting ? "Want to lead this? You can as soon as an organizer confirms it's you." : "Want to lead this? Sign in with your class name first."}
       </p>
     );
   }

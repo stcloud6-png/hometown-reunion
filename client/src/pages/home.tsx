@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Filter, Moon, Sun } from "lucide-react";
+import { ChevronDown, Filter, Moon, Sun } from "lucide-react";
 import EntryForm from "@/components/entry-form";
 import Dashboard from "@/components/dashboard";
 import RollCallBar from "@/components/roll-call-bar";
+import { SignInHere } from "@/components/sign-in-here";
 import SettingsPopover from "@/components/settings-popover";
 import YearbookViewer from "@/components/yearbook-viewer";
 import { AdminMissingPhotos, MissingPhotosDialog } from "@/components/missing-photos";
@@ -101,11 +102,19 @@ function initialYearbookOpenFromUrl(): boolean {
 }
 
 export default function Home() {
-  const [tab, setTab] = useState<"entry" | "dashboard">(initialTabFromUrl);
+  const [chosenTab, setTab] = useState<"entry" | "dashboard">(initialTabFromUrl);
   const { dark, toggle } = useDarkMode();
   const data = useReunionData({ stub: STUB });
   const [showPills, setShowPills] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
+  // Not signed in and no Maintenance PIN (owner, 2026-12-22): no "My availability" or "Group dashboard", just "Sign-in Here".
+  const visitor = !data.sessionEmail && !unlocked;
+  const tab = visitor ? "entry" : chosenTab;
+  // Opens by itself for a dashboard link, or when an emailed link didn't work.
+  const [peek, setPeek] = useState(false); // the Group dashboard, opened from the link near the end of the front page
+  const [signInOpen, setSignInOpen] = useState(() => visitor && chosenTab === "dashboard");
+  useEffect(() => { if (data.linkError) setSignInOpen(true); }, [data.linkError]);
+  useEffect(() => { if (!visitor) setSignInOpen(false); }, [visitor]);
   const [curtainOpen, setCurtainOpen] = useState(false);
   const [myIdentity, setMyIdentity] = useState<MyIdentity | null>(() => readMyIdentity());
   const [yearbookOpen, setYearbookOpen] = useState(initialYearbookOpenFromUrl);
@@ -289,7 +298,8 @@ export default function Home() {
     }).catch(() => setDirLinks([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yearbookOpen, canSeePaidList, data.accessToken]);
-  const goSignIn = () => { setTab("entry"); setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+  // The short wait lets a window that is closing finish first.
+  const goSignIn = () => { setTab("entry"); if (visitor) { window.setTimeout(() => setSignInOpen(true), 250); return; } setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
 
   // What's left for this classmate to do, listed after the class photo question. Only things the site already knows about.
   const myEntry = data.myPerson(data.sessionEmail);
@@ -407,12 +417,18 @@ export default function Home() {
                 <ShieldCheck className="h-4 w-4" /> Organizers{shirtRequestCount > 0 && <span className="rounded-full bg-amber-300 px-1.5 text-[10px] font-semibold text-amber-950" title="T-shirt requests waiting" data-testid="badge-shirt-requests">{shirtRequestCount}</span>}
               </Button>
             )}
-            <Button variant={tab === "entry" ? "default" : "ghost"} size="sm" onClick={() => setTab("entry")} data-testid="nav-entry">
-              My availability
-            </Button>
-            <Button variant={tab === "dashboard" ? "default" : "ghost"} size="sm" onClick={() => setTab("dashboard")} data-testid="nav-dashboard">
-              Group dashboard
-            </Button>
+            {visitor ? (
+              <SignInHere open={signInOpen} onOpenChange={setSignInOpen} roster={data.roster} onSendSignInLink={data.sendSignInLink} linkError={data.linkError} />
+            ) : (
+              <>
+                <Button variant={tab === "entry" ? "default" : "ghost"} size="sm" onClick={() => setTab("entry")} data-testid="nav-entry">
+                  My availability
+                </Button>
+                <Button variant={tab === "dashboard" ? "default" : "ghost"} size="sm" onClick={() => setTab("dashboard")} data-testid="nav-dashboard">
+                  Group dashboard
+                </Button>
+              </>
+            )}
             {tab === "dashboard" && showPills && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -502,7 +518,7 @@ export default function Home() {
                   <Button
                     size="lg"
                     className="mt-2 rounded-full px-8"
-                    onClick={() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    onClick={goSignIn}
                     data-testid="button-mark-availability"
                   >
                     Find my name &amp; plan my week
@@ -537,13 +553,13 @@ export default function Home() {
             )}
             </div>
             <TicketWatchMobile
-              autoOpen={!yearbookOpen && !arrivedViaDirectLink}
+              autoOpen={!yearbookOpen && !arrivedViaDirectLink && !signInOpen}
               tickets={data.tickets}
               run={data.ticketRun}
-              onRegister={data.isAdmin && !data.isTestAccount ? undefined : () => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth" })}
+              onRegister={data.isAdmin && !data.isTestAccount ? undefined : goSignIn}
             />
             <div id="entry-form" className="scroll-mt-20" />
-            {data.isAdmin && !data.isTestAccount ? (
+            {visitor ? null : data.isAdmin && !data.isTestAccount ? (
               <>
               <div className="mx-auto max-w-xl rounded-lg border border-dashed bg-muted/40 p-5 text-center" data-testid="notice-admin-no-entry">
                 <p className="font-semibold">You're signed in with an admin account</p>
@@ -616,6 +632,43 @@ export default function Home() {
             />
             )}
             {!(data.isAdmin && !data.isTestAccount) && <WhyJoin />}
+            {/* Visitors can still look, but only after reading down the page (owner, 2026-12-22). */}
+            {visitor && (
+              <section className="mt-8" data-testid="section-dashboard-peek">
+                <div className="text-center">
+                  <button type="button" aria-expanded={peek} aria-controls="dashboard-peek" onClick={() => setPeek((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-2" data-testid="link-dashboard-peek">
+                    {peek ? "Hide the Group Dashboard" : "Curious what the class is planning? See the Group Dashboard"}
+                    <ChevronDown className={cn("h-4 w-4 transition-transform", peek && "rotate-180")} aria-hidden="true" />
+                  </button>
+                </div>
+                {peek && (
+                  <div id="dashboard-peek" className="mt-6">
+                    <Dashboard
+                      people={data.people}
+                      activities={data.activities}
+                      clusterResources={data.clusterResources}
+                      clusterLeads={data.clusterLeads}
+                      eventPlans={data.eventPlans}
+                      isDemo={data.isDemo}
+                      sessionEmail={null}
+                      myPerson={null}
+                      myIdentity={null}
+                      showPills={false}
+                      unlocked={false}
+                      curtainOpen={false}
+                      onCurtainOpenChange={() => {}}
+                      thresholds={data.appSettings}
+                      onSuggestResource={data.suggestResource}
+                      onVolunteerLead={data.volunteerLead}
+                      onSaveEventPlan={data.saveEventPlan}
+                      onBackToAvailability={goSignIn}
+                      onSignIn={goSignIn}
+                    />
+                  </div>
+                )}
+              </section>
+            )}
           </>
         ) : (
           <Dashboard
@@ -669,7 +722,7 @@ export default function Home() {
         stub={STUB}
         accessToken={data.accessToken}
         canView={canSeePaidList}
-        onSignIn={() => { setOrlandoPayOpen(false); setTab("entry"); setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}
+        onSignIn={() => { setOrlandoPayOpen(false); goSignIn(); }}
       />
       <JulyPlannerDialog
         open={julyOpen}
