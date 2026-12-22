@@ -13,8 +13,8 @@ function norm(s: string) {
 
 /**
  * Step 1 for anyone not signed in: find your name on the class list, give an email, and we
- * send a one-time link. Clicking it signs you in and attaches the email to that name, so
- * nobody can claim someone else's name. Not on the list? Ask to be added (organizers check
+ * send a one-time link. If we already have that email for the name, it's linked at once;
+ * otherwise an organizer checks it first (2026-12-22), so nobody can claim someone else's name. Not on the list? Ask to be added (organizers check
  * new names against the yearbook).
  */
 export function RosterClaim({ roster, onSendSignInLink, linkError }: {
@@ -113,7 +113,7 @@ export function RosterClaim({ roster, onSendSignInLink, linkError }: {
           <div className="space-y-2 border-t pt-3">
             <Label htmlFor="claim-email">Your email</Label>
             <Input id="claim-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" data-testid="input-claim-email" />
-            <p className="text-xs text-muted-foreground">We'll email you a one-time sign-in link. Clicking it links this email to your name — no password needed.</p>
+            <p className="text-xs text-muted-foreground">We'll email you a one-time sign-in link. No password needed. If we already have this email for you, you're in right away; if not, an organizer confirms it's you.</p>
             <Button type="button" onClick={send} disabled={sending} data-testid="button-claim-send">
               <LogIn className="mr-1.5 h-4 w-4" /> {sending ? "Sending…" : "Email me my sign-in link"}
             </Button>

@@ -19,7 +19,7 @@ import type { OrgPrompt } from "@/lib/organizer-prompts";
 import { EVENT_KEYS, fetchEventDetails, setEventDetail, type EventDetails, type EventKey } from "@/lib/event-details";
 import {
   REUNIONS, describeChange, historyToChange,
-  type Attending, type AttendanceRow, type HistoryRow, type OrganizerApi, type OrganizerChange, type OrganizerSearchRow, type PendingName, type ReunionCode,
+  type Attending, type AttendanceRow, type HistoryRow, type NameClaim, type OrganizerApi, type OrganizerChange, type OrganizerSearchRow, type PendingName, type ReunionCode,
 } from "@/lib/organizer";
 
 const when = (iso: string) =>
@@ -31,7 +31,7 @@ function ChangeList({ items, testid }: { items: OrganizerChange[]; testid: strin
     <ul className="max-h-72 divide-y overflow-y-auto text-sm" data-testid={testid}>
       {items.map((c) => (
         <li key={c.id} className="py-1.5">
-          {(c.action === "event_lead" && c.new && !c.old) || (c.action === "new_name" && c.old === "self") ? (
+          {(c.action === "event_lead" && c.new && !c.old) || (c.action === "new_name" && c.old === "self") || (c.action === "name_claim" && !c.by) ? (
             <>{describeChange(c)}{c.by && c.by !== c.name ? <span className="text-muted-foreground"> (set by {c.by})</span> : null}</>
           ) : (
             <><span className="font-medium">{c.by ?? (c.action === "memorial" ? "The site owner" : "An organizer")}</span> {describeChange(c)}</>
@@ -235,12 +235,67 @@ function ClassmatesTab({ org }: { org: OrganizerApi }) {
   );
 }
 
+const claimMail = (c: NameClaim) =>
+  `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent("Your bhs87.com sign-up")}&body=${encodeURIComponent(`Hi ${c.name.split(" ")[0]},\n\nYour name is confirmed on bhs87.com. Please sign in again with this email to see everything.\n\nSee you at the reunion!`)}`;
+
+/** Sign-ups with an email we don't have on file for that name: an organizer checks it's really them (2026-12-22). */
+function NameClaims({ org, onCount }: { org: OrganizerApi; onCount: (n: number) => void }) {
+  const { toast } = useToast();
+  const [items, setItems] = useState<NameClaim[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<NameClaim | null>(null);
+  const load = () => org.pendingClaims().then((r) => { setItems(r ?? []); onCount((r ?? []).length); }).catch(() => onCount(0));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, []);
+  const review = async (c: NameClaim, approve: boolean) => {
+    if (!window.confirm(approve ? `Link ${c.email} to ${c.name}? They will see the class directory. Only approve if you know it's really them.` : `Turn down this sign-up for ${c.name}?`)) return;
+    setBusy(c.id);
+    try { await org.reviewClaim(c.id, approve); setDone(approve ? c : null); toast({ title: approve ? `${c.name} approved` : "Turned down" }); await load(); }
+    catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
+    finally { setBusy(null); }
+  };
+  return (
+    <>
+      {done && <p className="mb-2 rounded-md border bg-muted/40 p-2 text-xs">{done.name} is approved. <a className="font-medium text-primary underline underline-offset-2" href={claimMail(done)}>Email them the good news</a></p>}
+      {items.length > 0 && (
+        <div className="mb-3 space-y-1">
+          <p className="text-sm font-semibold">Is it really them?</p>
+          <p className="text-xs text-muted-foreground">They signed up with an email we don&rsquo;t have on file for that name. Check with the classmate before you approve: it opens the class directory.</p>
+          <ul className="divide-y" data-testid="list-organizer-claims">
+            {items.map((c) => (
+              <li key={c.id} className="space-y-1.5 py-3">
+                <p><span className="font-medium">{c.name}</span> <span className="text-xs text-muted-foreground">asked {when(c.created_at)} ET</span></p>
+                <p className="break-all text-sm">{c.email}</p>
+                {c.has_email_on_file && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">We have a different email for {c.name}. Look them up in the Directory and ask there first.</p>}
+                {c.organizer_name && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">This name has organizer rights, so only Ralph, John or Frank can approve it.</p>}
+                <div className="flex gap-2">
+                  <Button size="sm" className="h-7 text-xs" disabled={busy === c.id || !c.can_approve} onClick={() => void review(c, true)} data-testid="button-claim-approve">Yes, it&rsquo;s them</Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy === c.id} onClick={() => void review(c, false)} data-testid="button-claim-reject">Turn down</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 function NewNamesTab({ org }: { org: OrganizerApi }) {
+  const [claims, setClaims] = useState(0);
+  return <div className="max-h-[60vh] overflow-y-auto pr-1"><NameClaims org={org} onCount={setClaims} /><AddedNames org={org} quiet={claims > 0} /></div>;
+}
+
+function AddedNames({ org, quiet }: { org: OrganizerApi; quiet: boolean }) {
   const { toast } = useToast();
   const [items, setItems] = useState<PendingName[] | null>(null);
   const [pick, setPick] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const load = () => org.pendingNames().then((r) => setItems(r ?? [])).catch(() => setItems([]));
+  const load = () => org.pendingNames().then((r) => {
+    setItems(r ?? []);
+    // Same name as a free yearbook portrait: already picked, the organizer can change it.
+    setPick((m) => Object.fromEntries((r ?? []).map((n) => [n.id, m[n.id] ?? n.suggestions.find((s) => !s.taken && s.name.toLowerCase() === n.display_name.toLowerCase())?.name ?? ""])));
+  }).catch(() => setItems([]));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, []);
   const review = async (n: PendingName, decision: "approve" | "reject") => {
@@ -255,9 +310,9 @@ function NewNamesTab({ org }: { org: OrganizerApi }) {
     } finally { setBusy(null); }
   };
   if (items === null) return <p className="text-xs text-muted-foreground">Loading…</p>;
-  if (items.length === 0) return <p className="py-4 text-center text-sm text-muted-foreground">No new names waiting.</p>;
+  if (items.length === 0) return quiet ? null : <p className="py-4 text-center text-sm text-muted-foreground">No new names waiting.</p>;
   return (
-    <ul className="max-h-[55vh] divide-y overflow-y-auto" data-testid="list-organizer-new-names">
+    <ul className="divide-y" data-testid="list-organizer-new-names">
       {items.map((n) => (
         <li key={n.id} className="space-y-2 py-3">
           <p><span className="font-medium">{n.display_name}</span> <span className="text-xs text-muted-foreground">asked {when(n.created_at)} ET</span></p>

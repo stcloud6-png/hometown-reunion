@@ -2,7 +2,8 @@
  * Organizer tools (2026-11-29): a small group of classmates chosen by the owner can mark who is / isn't
  * attending each reunion, RIP, Honorary '87, and approve new names. Every check is done by the database
  * (organizer-only functions tied to the signed-in, claimed roster name); the browser only shows screens.
- * No contact details are ever returned to these screens.
+ * No contact details are returned to these screens, except the sign-in email of someone asking for a name (2026-12-22),
+ * which organizers need to check it's really them.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseRpc } from "@/lib/reunion";
@@ -84,6 +85,19 @@ export interface PendingName {
   suggestions: { name: string; score: number; taken: boolean }[];
 }
 
+/** Someone asking to be linked to a name on the class list, with an email we don't have on file for it. */
+export interface NameClaim {
+  id: string;
+  name: string;
+  email: string;
+  created_at: string;
+  /** We have a different email for this classmate. */
+  has_email_on_file: boolean;
+  /** The name carries organizer rights: only the top level can approve. */
+  organizer_name: boolean;
+  can_approve: boolean;
+}
+
 export interface HistoryRow {
   id: number;
   at: string;
@@ -114,6 +128,11 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.old === "self") return `${who} signed up; the name matches the yearbook, so it was accepted automatically`;
       if (c.new?.startsWith("approved: ")) return `approved the new name ${who} (yearbook: ${c.new.slice(10)})`;
       return `approved the new name ${who}`;
+    case "name_claim":
+      // Claiming a name (2026-12-22). old = "self" (picked on the class list) or "new" (typed); new = what happened.
+      if (c.new === "email on file") return `${who} signed up with the email we have on file`;
+      if (c.new === "waiting") return c.old === "new" ? `Someone asked to be added as ${who}. Please check it under Organizers → New names` : `Someone asked to be linked to ${who}. Please check it's really them under Organizers → New names`;
+      return c.new === "approved" ? `approved the sign-up for ${who}` : `turned down a sign-up for ${who}`;
     case "poll": {
       const t = c.name ? `the poll "${c.name}"` : "a poll";
       if (c.new === "pending") return `sent ${t} for approval`;
@@ -208,6 +227,10 @@ const stub = {
   ] as StubPerson[],
   yearbookOnly: [{ name: "Demo Yearbook Only", page: 19, rip: false }],
   pending: [{ id: "p-1", display_name: "Demo New Name", created_at: "2026-11-28T15:00:00Z", suggestions: [{ name: "Demo Classmate C", score: 0.41, taken: true }, { name: "Demo Yearbook Only", score: 0.33, taken: false }] }] as PendingName[],
+  claims: [
+    { id: "nc-1", name: "Demo Classmate C", email: "demo.c@example.com", created_at: "2026-12-22T15:00:00Z", has_email_on_file: true, organizer_name: false, can_approve: true },
+    { id: "nc-2", name: "Demo Organizer Two", email: "someone@example.com", created_at: "2026-12-22T16:00:00Z", has_email_on_file: false, organizer_name: true, can_approve: false },
+  ] as NameClaim[],
 };
 const STUB_ME = "Demo Organizer";
 let stubReminderSeen = false;
@@ -277,6 +300,13 @@ async function stubRpc(fn: string, args: Record<string, any>): Promise<any> {
       return null;
     }
     case "org_pending_names": return stub.pending;
+    case "org_pending_claims": return stub.claims;
+    case "org_review_claim": {
+      const n = stub.claims.find((x) => x.id === args.p_id);
+      stub.claims = stub.claims.filter((x) => x.id !== args.p_id);
+      stubLog("name_claim", n?.name ?? "Demo", null, "waiting", args.p_approve ? "approved" : "rejected");
+      return null;
+    }
     case "org_review_name": {
       const n = stub.pending.find((x) => x.id === args.p_id);
       if (!n) throw new Error("not a pending name");
@@ -340,6 +370,8 @@ export function useOrganizer(opts: { stub: boolean; accessToken: string | null; 
       rpc("org_set_rip", { p_roster_id: row.roster_id, p_yearbook_name: row.roster_id ? null : row.yearbook_name, p_on: on }),
     setHonorary: (rosterId: string, on: boolean) => rpc("org_set_honorary", { p_roster_id: rosterId, p_on: on }),
     pendingNames: () => rpc<PendingName[]>("org_pending_names"),
+    pendingClaims: () => rpc<NameClaim[]>("org_pending_claims"),
+    reviewClaim: (id: string, approve: boolean) => rpc("org_review_claim", { p_id: id, p_approve: approve }),
     reviewName: (id: string, decision: "approve" | "reject", yearbookName: string | null) =>
       rpc("org_review_name", { p_id: id, p_decision: decision, p_yearbook_name: yearbookName }),
     history: (limit = 50) => rpc<HistoryRow[]>("org_history", { p_limit: limit }),
