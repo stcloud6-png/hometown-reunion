@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { Activity } from "@/lib/reunion";
 import {
-  activityLabel, fetchMyLeadEvents, groupDescription, groupName, inviteMessage, markLeadStep, needsAttention, popularDays,
+  activityLabel, fetchMyLeadEvents, GROUP_LINK_HELP, groupDescription, groupLinkFrom, groupName, inviteMessage, markLeadStep, needsAttention, popularDays,
   saveLeadPlan, setLeadChatLink, stepDown, stepsDone, welcomeMessage, type LeadEvent,
 } from "@/lib/leads";
 
@@ -105,7 +105,10 @@ function GroupStep({ ev, opts, label, onSaved }: { ev: LeadEvent; opts: Opts; la
   const { toast } = useToast();
   const [link, setLink] = useState(ev.chat_link ?? "");
   const [busy, setBusy] = useState(false);
-  const save = async (v: string | null) => {
+  const save = async (raw: string | null) => {
+    const v = raw === null ? null : groupLinkFrom(raw);
+    if (raw !== null && !v) { toast({ title: "Please check the link", description: GROUP_LINK_HELP, variant: "destructive" }); return; }
+    if (v) setLink(v);
     setBusy(true);
     try { await setLeadChatLink(opts, ev.activity_id, v); toast({ title: v ? "Link saved. Classmates now see “Join the group chat”." : "Link removed." }); onSaved(); }
     catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
@@ -196,7 +199,9 @@ function KeepStep({ ev, opts, label, onSaved, onClose }: { ev: LeadEvent; opts: 
 }
 
 /** Event-lead dashboard: for any classmate leading an event. Walks them through plan → WhatsApp group → invites. */
-export function LeadDashboard({ open, onOpenChange, opts, activities, focus, onChanged }: {
+export function LeadDashboard({ open, onOpenChange, opts, activities, focus, onChanged, startStep = null }: {
+  /** Open on this step (0 to 3) instead of the first one that isn't done. */
+  startStep?: number | null;
   open: boolean; onOpenChange: (v: boolean) => void; opts: Opts; activities?: Activity[]; focus?: string | null; onChanged?: () => void;
 }) {
   const [events, setEvents] = useState<LeadEvent[] | null>(null);
@@ -210,7 +215,7 @@ export function LeadDashboard({ open, onOpenChange, opts, activities, focus, onC
   useEffect(() => {
     if (!ev) return;
     const planned = !!(ev.plan?.event_date || ev.plan?.venue);
-    setStep(!planned ? 0 : !(ev.steps.group || ev.chat_link) ? 1 : !ev.steps.invited ? 2 : 3);
+    setStep(startStep !== null ? startStep : !planned ? 0 : !(ev.steps.group || ev.chat_link) ? 1 : !ev.steps.invited ? 2 : 3);
     if (!ev.steps.intro) void markLeadStep(opts, ev.activity_id, "intro").catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, events === null]);
@@ -269,37 +274,81 @@ export function LeadDashboard({ open, onOpenChange, opts, activities, focus, onC
 
 const SNOOZE_KEY = "lead-nudge-snooze";
 /**
- * At sign-in: if the classmate leads an event that still needs setting up, a short card offers the Lead dashboard.
+ * At sign-in, for a classmate whose event still needs setting up. No group link on the site yet (owner, 2026-12-22): ask if they
+ * already have a WhatsApp group. Yes → paste the link here and it's posted; not yet → the Lead dashboard opens on the WhatsApp step.
  * "Later" hides it for a day on this device; it stops once the three steps are done.
  */
-export function LeadSignInNudge({ opts, enabled, activities, onOpen }: { opts: Opts; enabled: boolean; activities?: Activity[]; onOpen: (activityId: string) => void }) {
+export function LeadSignInNudge({ opts, enabled, activities, onOpen, onSaved }: { opts: Opts; enabled: boolean; activities?: Activity[]; onOpen: (activityId: string, step?: number) => void; onSaved?: () => void }) {
+  const { toast } = useToast();
   const [ev, setEv] = useState<LeadEvent | null>(null);
   const [closed, setClosed] = useState(false);
+  const [mode, setMode] = useState<"ask" | "paste" | "saved">("ask");
+  const [link, setLink] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || mode !== "ask") return;
     try { const t = Number(localStorage.getItem(SNOOZE_KEY) ?? 0); if (Date.now() - t < 24 * 3600 * 1000) return; } catch { /* ignore */ }
-    fetchMyLeadEvents(opts).then((r) => setEv(r.find(needsAttention) ?? null)).catch(() => setEv(null));
+    // Events with no group link come first.
+    fetchMyLeadEvents(opts).then((r) => { const due = r.filter(needsAttention); setEv(due.find((e) => !e.chat_link) ?? due[0] ?? null); }).catch(() => setEv(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, opts.accessToken]);
   if (!ev || closed || !enabled) return null;
   const label = activityLabel(ev.activity_id, activities);
   const later = () => { setClosed(true); try { localStorage.setItem(SNOOZE_KEY, String(Date.now())); } catch { /* ignore */ } };
-  const first = !ev.steps.intro;
+  const open = (step?: number) => { setClosed(true); onOpen(ev.activity_id, step); };
+  const save = async () => {
+    const v = groupLinkFrom(link);
+    if (!v) { setError(GROUP_LINK_HELP); return; }
+    setBusy(true); setError(null);
+    try { await setLeadChatLink(opts, ev.activity_id, v); setMode("saved"); onSaved?.(); }
+    catch (e) { toast({ title: "That didn't save", description: e instanceof Error ? e.message : String(e), variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+  const asking = !ev.chat_link;
+  const picked = `${ev.people.length} classmate${ev.people.length === 1 ? " has" : "s have"} picked ${label} so far.`;
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) later(); }}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-md" data-testid="dialog-lead-nudge">
+    <Dialog open onOpenChange={(v) => { if (!v && !busy) { if (mode === "saved") setClosed(true); else later(); } }}>
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] max-w-md overflow-y-auto" data-testid="dialog-lead-nudge">
         <DialogHeader>
-          <DialogTitle>{first ? `You're leading ${label}! 🎉` : `${label}: ${stepsDone(ev)} of 3 steps done`}</DialogTitle>
+          <DialogTitle>{mode === "saved" ? "Your group is posted! 🎉" : !ev.steps.intro ? `You're leading ${label}! 🎉` : asking ? `${label}: your WhatsApp group` : `${label}: ${stepsDone(ev)} of 3 steps done`}</DialogTitle>
           <DialogDescription>
-            {first ? <>Thanks for volunteering. Your Lead dashboard walks you through it: pick a day and place, start the WhatsApp group (with ready-made
-              name, description and messages to copy), and invite classmates. About 10 minutes.</>
+            {mode === "saved" ? <>Classmates now see the join button for {label}. Next, let them know the day and place, even a rough one.</>
+              : mode === "paste" ? <>Paste the group&rsquo;s invite link and we&rsquo;ll post it here so classmates can join.</>
+              : asking ? <>Thanks for leading! Do you already have a WhatsApp group for it?</>
               : <>Pick up where you left off in your Lead dashboard.</>}
           </DialogDescription>
         </DialogHeader>
-        <p className="text-xs text-muted-foreground">{ev.people.length} classmate{ev.people.length === 1 ? " has" : "s have"} picked {label} so far.</p>
+        {mode === "paste" && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">To find it: open the group in WhatsApp, tap its name, then <span className="font-medium">Invite via link</span>, then <span className="font-medium">Copy link</span>.</p>
+            <label className="block text-xs font-medium text-muted-foreground" htmlFor="nudge-link">WhatsApp invite link</label>
+            <Input id="nudge-link" value={link} onChange={(e) => { setLink(e.target.value); setError(null); }} placeholder="https://chat.whatsapp.com/…" className="text-sm" data-testid="lead-nudge-link" />
+            {error && <p className="text-sm text-destructive" data-testid="lead-nudge-error">{error}</p>}
+          </div>
+        )}
+        {mode === "ask" && asking && (
+          <div className="space-y-2">
+            <button type="button" onClick={() => setMode("paste")} className="w-full rounded-md border p-3 text-left text-sm hover:bg-muted/60" data-testid="lead-nudge-have">
+              <span className="block font-medium">Yes, I have a group</span><span className="block text-xs text-muted-foreground">Paste its link so classmates can find it and join.</span>
+            </button>
+            <button type="button" onClick={() => open(1)} className="w-full rounded-md border p-3 text-left text-sm hover:bg-muted/60" data-testid="lead-nudge-help">
+              <span className="block font-medium">Not yet, help me start one</span><span className="block text-xs text-muted-foreground">About two minutes, step by step, with the name and description ready to copy.</span>
+            </button>
+          </div>
+        )}
+        {mode === "ask" && <p className="text-xs text-muted-foreground">{picked}</p>}
         <DialogFooter className="gap-2">
-          <Button variant="ghost" onClick={later} data-testid="lead-nudge-later">Later</Button>
-          <Button onClick={() => { setClosed(true); onOpen(ev.activity_id); }} data-testid="lead-nudge-open">Open my Lead dashboard</Button>
+          {mode === "paste" ? (<>
+            <Button variant="ghost" disabled={busy} onClick={() => { setMode("ask"); setError(null); }}>Back</Button>
+            <Button disabled={busy || !link.trim()} onClick={() => void save()} data-testid="lead-nudge-save">{busy ? "Saving…" : "Post my group"}</Button>
+          </>) : mode === "saved" ? (<>
+            <Button variant="ghost" onClick={() => setClosed(true)}>Done for now</Button>
+            <Button onClick={() => open()} data-testid="lead-nudge-open">Open my Lead dashboard</Button>
+          </>) : (<>
+            <Button variant="ghost" onClick={later} data-testid="lead-nudge-later">Later</Button>
+            {!asking && <Button onClick={() => open()} data-testid="lead-nudge-open">Open my Lead dashboard</Button>}
+          </>)}
         </DialogFooter>
       </DialogContent>
     </Dialog>
