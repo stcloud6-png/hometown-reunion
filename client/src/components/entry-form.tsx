@@ -584,6 +584,10 @@ export default function EntryForm({ photoAnswer, onPhotoAnswer, initial, activit
       setNewActivityLabel("");
       return;
     }
+    if (!isDemo && myRoster?.status !== "claimed") {
+      toast({ title: sessionEmail ? "Almost there" : "Please sign in first", description: sessionEmail ? "You can suggest activities as soon as an organizer confirms it's you." : "Suggesting an activity needs your class sign-in. You can browse everything without it." });
+      return;
+    }
     await onSuggestActivity(id, label, name.trim() || "someone");
     setInterests((prev) => [...prev, id]);
     setOpenPill(id);
@@ -593,6 +597,10 @@ export default function EntryForm({ photoAnswer, onPhotoAnswer, initial, activit
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setValidationError(null);
+    if (!isDemo && !sessionEmail) {
+      setValidationError("Please sign in first: find your name at the top of this page and we'll email you a link.");
+      return;
+    }
     if (!name.trim()) {
       setValidationError("Please enter your name.");
       return;
@@ -846,7 +854,7 @@ export default function EntryForm({ photoAnswer, onPhotoAnswer, initial, activit
       )}
       {myRoster?.status === "pending_review" && (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" data-testid="text-claim-waiting">
-          Thanks! To protect classmates&rsquo; details, an organizer will check it&rsquo;s really you before the directory and class details open. You can fill in your plans now. If you know an organizer, a quick message to them speeds it up.
+          Thanks! To protect classmates&rsquo; details, an organizer will check it&rsquo;s really you before the directory and class details open. You can fill in your plans now; they&rsquo;ll show to others once you&rsquo;re confirmed. If you know an organizer, a quick message to them speeds it up.
         </p>
       )}
       {myRoster && onConfirmYearbook && <YearbookConfirm mine={myRoster} onAnswer={onConfirmYearbook} />}

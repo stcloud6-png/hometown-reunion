@@ -90,7 +90,10 @@ export interface ClusterLead {
   activity_id: string;
   lead_name?: string | null;
   lead_email?: string | null;
+  /** Only filled for classmates with a confirmed name. */
   chat_link?: string | null;
+  /** The event has a WhatsApp group (everyone sees this). */
+  has_group?: boolean;
   created_at?: string;
 }
 
@@ -1429,6 +1432,7 @@ async function freshAccessToken(token: string): Promise<string | null> {
 /** Turns raw database/permission errors into plain-language messages. */
 export function friendlyError(error: unknown, fallback = "Something went wrong. Please try again."): string {
   const raw = error instanceof Error ? error.message : String(error ?? "");
+  if (/sign in with your class name/i.test(raw)) return "Please sign in with your class name to lead an event.";
   if (/already has an Event Organizer/i.test(raw)) return "This event already has an Event Organizer.";
   if (/test account cannot/i.test(raw)) return "The test account can't volunteer as a public Event Organizer.";
   if (/Admin sign-in required/i.test(raw)) return "Admin sign-in required. Use the admin sign-in link first.";

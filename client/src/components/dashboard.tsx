@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { GroupBadge } from "@/components/group-badge";
+import { GROUP_LINK_HELP, groupLinkFrom } from "@/lib/leads";
 import { ClusterPerson } from "@/components/cluster-person";
 import type { PhoneMap } from "@/lib/cluster-phones";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -89,6 +91,8 @@ interface DashboardProps {
   onFetchMemberDirectory?: () => Promise<MemberDirectoryRow[]>;
   /** Organizers / admins only: phone numbers for the interest clusters, by entry id. Null for everyone else. */
   phones?: PhoneMap | null;
+  /** Signed in with a confirmed class name: can lead, suggest and open group links. */
+  isClassmate?: boolean;
   /** Temporary code box above the clusters (Maintenance on, not signed in as admin or organizer). */
   phoneCodeBox?: React.ReactNode;
   /** Opens the sign-in form; used by the "sign in to see" notes on signed-in-only sections. */
@@ -179,6 +183,7 @@ export default function Dashboard({
   onOpenEvent,
   onFetchMemberDirectory,
   phones = null,
+  isClassmate = false,
   phoneCodeBox = null,
   onSignIn,
 }: DashboardProps) {
@@ -421,6 +426,7 @@ export default function Dashboard({
                         activityId={cluster.activity.id}
                         lead={lead}
                         canEdit={canEditEvent(cluster.activity.id)}
+                        waiting={signedIn && !isClassmate}
                         onSave={onSaveChatLink}
                       />
                       {onOpenEvent && (
@@ -433,7 +439,8 @@ export default function Dashboard({
                     <div className="space-y-1">
                       <VolunteerLeadForm
                         activityId={cluster.activity.id}
-                        myIdentity={myIdentity}
+                        myIdentity={isClassmate ? myIdentity ?? { name: myPerson?.name ?? "", email: sessionEmail ?? "" } : null}
+                        waiting={signedIn && !isClassmate}
                         onVolunteer={onVolunteerLead}
                       />
                       <ChatLinkEditor
@@ -473,7 +480,7 @@ export default function Dashboard({
                   )}
                 </div>
 
-                <SuggestResourceForm activityId={cluster.activity.id} onSuggest={onSuggestResource} />
+                {isClassmate && <SuggestResourceForm activityId={cluster.activity.id} onSuggest={onSuggestResource} />}
               </div>
             );
           })}
@@ -821,9 +828,11 @@ function AvailabilityHeatmap({
 function VolunteerLeadForm({
   activityId,
   myIdentity,
+  waiting,
   onVolunteer,
 }: {
   activityId: string;
+  waiting: boolean;
   myIdentity: MyIdentity | null;
   onVolunteer: (lead: ClusterLead) => Promise<void>;
 }) {
@@ -848,7 +857,7 @@ function VolunteerLeadForm({
   if (!myIdentity) {
     return (
       <p className="text-sm text-muted-foreground" data-testid={`text-volunteer-signin-${activityId}`}>
-        Fill out your name and email in My Availability to see more.
+        {waiting ? "Want to lead this? You can as soon as an organizer confirms it's you." : "Want to lead this? Sign in with your class name under My Availability."}
       </p>
     );
   }
@@ -881,10 +890,13 @@ function ChatLinkEditor({
   lead,
   canEdit,
   onSave,
+  waiting = false,
 }: {
   activityId: string;
   lead: ClusterLead;
   canEdit: boolean;
+  /** Signed in, but an organizer hasn't confirmed them yet. */
+  waiting?: boolean;
   onSave: (activityId: string, chatLink: string | null) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
@@ -898,7 +910,8 @@ function ChatLinkEditor({
 
   async function submit() {
     const trimmed = value.trim();
-    const normalized = trimmed && !/^https?:\/\//i.test(trimmed) ? `https://${trimmed}` : trimmed;
+    const normalized = trimmed ? groupLinkFrom(trimmed) : "";
+    if (normalized === null) { setChatError(GROUP_LINK_HELP); return; }
     setSaving(true);
     setChatError(null);
     try {
@@ -930,6 +943,7 @@ function ChatLinkEditor({
   ) : null;
 
   if (!canEdit) {
+    if (!linkNode && lead.has_group) return <GroupBadge activityId={activityId} waiting={waiting} />;
     return linkNode ? <p className="mt-1">{linkNode}</p> : null;
   }
 
@@ -982,10 +996,14 @@ function SuggestResourceForm({ activityId, onSuggest }: { activityId: string; on
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function submit() {
     if (!label.trim() || !url.trim()) return;
-    await onSuggest({ activity_id: activityId, label: label.trim(), url: url.trim() });
+    const link = /^https?:\/\//i.test(url.trim()) ? url.trim().replace(/^http:/i, "https:") : `https://${url.trim()}`;
+    setError(null);
+    try { await onSuggest({ activity_id: activityId, label: label.trim(), url: link }); }
+    catch (e) { setError(friendlyError(e, "Couldn't add that. Please check the link and try again.")); return; }
     setLabel("");
     setUrl("");
     setOpen(false);
@@ -1004,6 +1022,7 @@ function SuggestResourceForm({ activityId, onSuggest }: { activityId: string; on
         <Button size="sm" onClick={submit} data-testid={`button-submit-resource-${activityId}`}>
           Add
         </Button>
+        {error && <p className="text-xs text-destructive">{error}</p>}
       </PopoverContent>
     </Popover>
   );

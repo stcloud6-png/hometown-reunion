@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { Palmtree } from "lucide-react";
-import { MAINTENANCE_PIN, supabaseRpc } from "@/lib/reunion";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { savedStatusCode, saveStatusCode } from "@/lib/cluster-phones";
+import { supabaseRpc } from "@/lib/reunion";
 
-/** Maintenance-only July 2027 (Orlando) snapshot (owner, 2026-12-10). Data: maint_jul_status(p_pin), names only. */
+/** Maintenance-only July 2027 (Orlando) snapshot (owner, 2026-12-10). Data: maint_jul_status, names only.
+ * Opens for a signed-in admin or with the private temporary code; the Maintenance PIN alone doesn't open it (2026-12-22). */
 export interface JulStatus {
   attendance: { yes: number; maybe: number; no: number; paid: number; yes_names: string[] };
   planner: {
@@ -38,13 +42,35 @@ export const STUB_JUL_STATUS: JulStatus = {
   activity: [],
 };
 
-export function MaintJulyStatus({ isDemo }: { isDemo: boolean }) {
+export function MaintJulyStatus({ isDemo, accessToken = null }: { isDemo: boolean; accessToken?: string | null }) {
   const [s, setS] = useState<JulStatus | null>(isDemo ? STUB_JUL_STATUS : null);
   const [err, setErr] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [code, setCode] = useState("");
+  const [wrong, setWrong] = useState(false);
   useEffect(() => {
     if (isDemo) return;
-    supabaseRpc<JulStatus>("maint_jul_status", { p_pin: MAINTENANCE_PIN }).then(setS).catch(() => setErr(true));
-  }, [isDemo]);
+    void open(savedStatusCode());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemo, accessToken]);
+  const open = async (c: string | null, typed = false) => {
+    setErr(false); setWrong(false);
+    try { setS(await supabaseRpc<JulStatus>("maint_jul_status", { p_pin: c ?? "" }, accessToken)); setAsk(false); if (typed) saveStatusCode(c); }
+    catch (e) {
+      if (/invalid pin/i.test(e instanceof Error ? e.message : String(e))) { if (!typed) saveStatusCode(null); setAsk(true); setWrong(typed); }
+      else setErr(true);
+    }
+  };
+  if (ask && !s) return (
+    <form className="mt-3 space-y-1.5 border-t border-dashed pt-2.5 text-xs text-muted-foreground" onSubmit={(e) => { e.preventDefault(); if (code.trim()) void open(code.trim(), true); }} data-testid="july-code-box">
+      <label htmlFor="july-code">July 2027 status: enter the temporary code, or use Admin sign-in in Maintenance settings.</label>
+      <div className="flex gap-2">
+        <Input id="july-code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} className="h-8 max-w-xs font-mono text-sm" />
+        <Button type="submit" size="sm" className="h-8" disabled={!code.trim()}>Show status</Button>
+      </div>
+      {wrong && <p className="text-destructive">That code isn&rsquo;t valid, or it has ended.</p>}
+    </form>
+  );
   if (err) return <p className="mt-2 text-[11px] text-muted-foreground">July 2027 status couldn't load.</p>;
   if (!s) return <p className="mt-2 text-[11px] text-muted-foreground">Loading July 2027 status…</p>;
   const p = s.planner;

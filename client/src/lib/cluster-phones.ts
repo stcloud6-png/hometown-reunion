@@ -46,3 +46,10 @@ export async function fetchPhonesByCode(o: Opts, code: string, demoIds: string[]
   const r = await supabaseRpc<{ until: string; phones: ClusterPhone[] }>("cluster_phones_by_code", { p_code: code }, o.accessToken);
   return { until: r.until, phones: new Map(r.phones.map((x) => [x.person_id, x])) };
 }
+
+// The same private code opens the July status for 6 months (owner, 2026-12-22), longer than the phone numbers: kept on its own.
+const STATUS_KEY = "bhs87-status-code";
+export function savedStatusCode(): string | null { try { return window.localStorage.getItem(STATUS_KEY) ?? savedPhoneCode(); } catch { return null; } }
+export function saveStatusCode(code: string | null): void {
+  try { if (code) window.localStorage.setItem(STATUS_KEY, code); else window.localStorage.removeItem(STATUS_KEY); } catch { /* storage blocked */ }
+}
