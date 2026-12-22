@@ -6,7 +6,7 @@ import Dashboard from "@/components/dashboard";
 import RollCallBar from "@/components/roll-call-bar";
 import SettingsPopover from "@/components/settings-popover";
 import YearbookViewer from "@/components/yearbook-viewer";
-import { AdminMissingPhotos } from "@/components/missing-photos";
+import { AdminMissingPhotos, MissingPhotosDialog } from "@/components/missing-photos";
 import { TicketWatchCard, TicketWatchMobile } from "@/components/ticket-watch";
 import { WeatherCorner } from "@/components/weather-corner";
 import WhyJoin from "@/components/why-join";
@@ -35,6 +35,7 @@ import { PhotoTagReviewDialog, PhotoTagReviewNotice } from "@/components/photo-t
 import { VenueDialog } from "@/components/venue-dialog";
 import { PhotoShootDialog, PhotoShootNotice, PhotoShootProvider } from "@/components/photo-shoot";
 import { PhotoShootAsk, PhotoShootOrgNotice, type TodoItem } from "@/components/photo-shoot-ask";
+import { canAddMissingPhoto, needsMissingPhoto, readSnoozed, saveSnooze } from "@/lib/missing-photo-prompt";
 import { fetchPhotoMine, savePhotoAnswer, type PhotoMine } from "@/lib/photo-shoot";
 import { EventJoinPrompt, EventPageDialog, LeadNudgeNotice } from "@/components/event-page";
 import { PassingOutcomeNotice, PassingReportNotice, PassingReviewDialog, ReportPassingDialog } from "@/components/passing-report";
@@ -207,7 +208,24 @@ export default function Home() {
   }, [canSeePaidList, data.accessToken]);
   const [tagReviewOpen, setTagReviewOpen] = useState(false);
   const photoCtx = useMemo(() => ({ details: photoMine?.details ?? null, open: openPhoto }), [photoMine?.details, openPhoto]);
-  const photoFirst = photoLoading || photoAsk || photoOpen || !!(photoMine?.due && photoMine.details);
+  // No senior portrait and no photo sent yet (owner, 2026-12-22): sign-in takes them to the Missing Photos page to add one.
+  // Comes right after the class photo question, before the to-do list and the directory and survey pop-ups.
+  const [missingAsk, setMissingAsk] = useState(false);
+  const [missingThenTodos, setMissingThenTodos] = useState(false);
+  const [askTodosOnly, setAskTodosOnly] = useState(false);
+  const [missingLater, setMissingLater] = useState(false);
+  const myRosterId = data.myRoster?.id ?? null;
+  useEffect(() => { setMissingLater(!!myRosterId && readSnoozed(myRosterId)); }, [myRosterId]);
+  const needsPhoto = canSeePaidList && needsMissingPhoto(data.myRoster, data.myMissingPhoto);
+  const missingDue = needsPhoto && !missingLater && !(!!myRosterId && readSnoozed(myRosterId));
+  const myMissingBox = canSeePaidList && canAddMissingPhoto(data.myRoster, data.myMissingPhoto) ? data.myMissingPhoto : null;
+  const closeMissingAsk = () => {
+    if (myRosterId && needsPhoto) saveSnooze(myRosterId);
+    setMissingLater(true); setMissingAsk(false);
+    if (missingThenTodos) { setMissingThenTodos(false); setAskTodosOnly(true); setPhotoAsk(true); }
+  };
+  const photoQuestionFirst = photoLoading || photoAsk || photoOpen || !!(photoMine?.due && photoMine.details);
+  const photoFirst = photoQuestionFirst || missingDue || missingAsk;
   const otherPopupOpen = leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
     || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
   useEffect(() => {
@@ -226,10 +244,15 @@ export default function Home() {
     return () => window.clearTimeout(t);
   }, [dirPromptDue, photoFirst, otherPopupOpen, myInfoOpen]);
   useEffect(() => {
-    if (!photoMine?.due || !photoMine.details || photoAsk || photoOpen || otherPopupOpen || myInfoOpen || venueOpen || reportOpen || eventId) return;
+    if (!photoMine?.due || !photoMine.details || photoAsk || missingAsk || photoOpen || otherPopupOpen || myInfoOpen || venueOpen || reportOpen || eventId) return;
     const t = window.setTimeout(() => setPhotoAsk(true), 800);
     return () => window.clearTimeout(t);
-  }, [photoMine, photoAsk, photoOpen, otherPopupOpen, myInfoOpen, venueOpen, reportOpen, eventId]);
+  }, [photoMine, photoAsk, missingAsk, photoOpen, otherPopupOpen, myInfoOpen, venueOpen, reportOpen, eventId]);
+  useEffect(() => {
+    if (!missingDue || missingAsk || photoQuestionFirst || otherPopupOpen || myInfoOpen || venueOpen || reportOpen || mediaOpen || eventId) return;
+    const t = window.setTimeout(() => setMissingAsk(true), 800);
+    return () => window.clearTimeout(t);
+  }, [missingDue, missingAsk, photoQuestionFirst, otherPopupOpen, myInfoOpen, venueOpen, reportOpen, mediaOpen, eventId]);
   useEffect(() => {
     if (!yearbookOpen || !canSeePaidList) return;
     Promise.all([fetchDirYearbook(dirOpts), fetchDirectory(dirOpts)]).then(([links, list]) => {
@@ -244,6 +267,8 @@ export default function Home() {
   // What's left for this classmate to do, listed after the class photo question. Only things the site already knows about.
   const myEntry = data.myPerson(data.sessionEmail);
   const signInTodos: TodoItem[] = canSeePaidList ? [
+    // Not right after they said "Not now" on the page itself.
+    ...(needsPhoto && !askTodosOnly ? [{ key: "missing-photo", label: "Add your photo to the Missing Photos page", detail: "You don't have a portrait in the yearbook.", onGo: () => setMissingAsk(true) }] : []),
     ...(data.myEntryReady && !(data.isAdmin && !data.isTestAccount) && !myEntry ? [{ key: "planner", label: "Fill in your week in Panama", detail: "Your dates, the events you want, and when you're free. About two minutes.", onGo: goSignIn }] : []),
     ...(myEntry && effectiveYacht(myEntry) === "planning" ? [{ key: "dinner", label: "Pay for the January Dinner/Dance", detail: "Already paid? Mark it in your plan.", onGo: goSignIn }] : []),
     ...(myEntry && !effectiveYacht(myEntry) ? [{ key: "dinner", label: "Tell us if you're coming to the January Dinner/Dance", onGo: goSignIn }] : []),
@@ -652,9 +677,13 @@ export default function Home() {
         onReview={() => { setOrganizerTab("leads"); setOrganizerOpen(true); }} />
       <PhotoShootAsk open={photoAsk} opts={dirOpts} onDetails={() => { setPhotoAsk(false); setPhotoOpen(true); }}
         todos={signInTodos}
+        startAtTodos={askTodosOnly}
+        beforeTodos={missingDue ? () => { setPhotoAsk(false); setMissingThenTodos(true); setMissingAsk(true); } : undefined}
         onAnswered={(answer) => setPhotoMine((m) => m && ({ ...m, answer: answer ?? m.answer, due: false }))}
         // They've just seen the to-do list: don't follow it with the directory and survey pop-ups for the same things.
-        onClose={(sawTodos) => { setPhotoAsk(false); if (sawTodos) { setDirPromptDue(false); setDuePoll(null); setJulyNagHidden(true); } }} />
+        onClose={(sawTodos) => { setPhotoAsk(false); setAskTodosOnly(false); if (sawTodos) { setDirPromptDue(false); setDuePoll(null); setJulyNagHidden(true); } }} />
+      <MissingPhotosDialog open={missingAsk} onOpenChange={(v) => { if (!v) closeMissingAsk(); }} fetchPhotos={data.fetchMissingPhotos} showWatermarks={false}
+        mine={myMissingBox} onUploadMine={data.uploadMyMissingPhoto} atSignIn />
       <PhotoShootOrgNotice opts={dirOpts} enabled={!STUB && !!org.status.top_level && !otherPopupOpen && !myInfoOpen && !photoFirst && !dirPromptDue && !duePollShow}
         onReview={() => { setOrganizerTab("leads"); setOrganizerOpen(true); }} />
       <PhotoShootDialog open={photoOpen} onOpenChange={setPhotoOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
@@ -688,7 +717,7 @@ export default function Home() {
         onReview={() => { const first = tshirts.reunions.find((r) => shirtRequests[r.code]); if (first) { setOrganizerTab(`tshirts-${first.code}`); setOrganizerOpen(true); } }} />
       <OrganizerPanel shirtRequests={shirtRequests} onShirtRequestDecided={() => void loadShirtRequests()} org={org} tshirts={tshirts} accessToken={data.accessToken} stub={STUB} activities={data.activities} initialTab={organizerTab} open={organizerOpen}
         pollStart={pollStart} onPollStartUsed={() => setPollStart(null)} onPromptAction={promptAction} onOpenChange={(v) => { setOrganizerOpen(v); if (!v) setYearbookReload((n) => n + 1); }} />
-      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchReunionPeople={data.fetchReunionPeople} initialReunionPage={reunionsLink} fetchMissingPhotos={data.fetchMissingPhotos} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
+      <YearbookViewer open={yearbookOpen} onOpenChange={setYearbookOpen} fetchOverlays={data.fetchYearbookOverlays} fetchReunionPeople={data.fetchReunionPeople} initialReunionPage={reunionsLink} fetchMissingPhotos={data.fetchMissingPhotos} myMissingPhoto={myMissingBox} onUploadMissingPhoto={data.uploadMyMissingPhoto} searchYearbook={data.searchYearbook} initialMissingOpen={missingPhotosLink} reloadKey={yearbookReload}
         memorialOpts={dirOpts} initialMemorialOpen={memorialLink} initialMemorialKey={memorialLink ? memorialPersonFromUrl() : null}
         contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />
     </div>

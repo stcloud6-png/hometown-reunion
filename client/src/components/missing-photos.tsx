@@ -38,7 +38,7 @@ function WatermarkText({ value }: { value: string | null }) {
  * Yearbook pop-up: classmates who missed the senior photo shoot (or graduation), with the photo
  * they gave us. Public, approved photos only.
  */
-export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true, onRipChange, orgOpts, reunionLists }: {
+export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWatermarks, showTitles = true, showRip = true, onRipChange, orgOpts, reunionLists, mine, onUploadMine, atSignIn = false }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   fetchPhotos?: () => Promise<MissingPhoto[]>;
@@ -52,6 +52,11 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
   orgOpts?: { stub: boolean; accessToken: string | null };
   /** Past reunions: classmates with no portrait get the reunion's stamp, and its photo if they have none here. */
   reunionLists?: { stamp: string; color: string; people: ReunionPerson[] }[];
+  /** Signed-in classmate with no senior portrait: their own upload box goes on top of the page. */
+  mine?: MyMissingPhoto | null;
+  onUploadMine?: (file: File) => Promise<void>;
+  /** Opened for them at sign-in: adds a "Not now" / "Continue" button under the box. */
+  atSignIn?: boolean;
 }) {
   // Show / hide switches (owner, 2026-12-11): both off by default, so the page's permanent cards are the
   // classmates who graduated with the class but missed picture day. RIP and Honorary '87 cards appear when switched on.
@@ -112,6 +117,18 @@ export function MissingPhotosDialog({ open, onOpenChange, fetchPhotos, showWater
         <DialogDescription>
           Classmates who missed the senior portrait shoot or graduation, in the photos they shared with us.
         </DialogDescription>
+        {mine && onUploadMine && (
+          <div className="space-y-2" data-testid="missing-photos-mine">
+            <MissingPhotoUpload mine={mine} onUpload={onUploadMine} />
+            {atSignIn && (
+              <div className="flex justify-end">
+                <Button type="button" size="sm" variant={mine.status ? "default" : "outline"} onClick={() => onOpenChange(false)} data-testid="button-missing-photos-continue">
+                  {mine.status ? "Continue" : "Not now"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
         {(hasHonorary || hasRip) && (
           <div className="flex flex-wrap items-center justify-end gap-1.5" data-testid="missing-photo-switches">
             <span className="mr-auto text-[11px] text-muted-foreground">Also show:</span>
