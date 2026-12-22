@@ -89,6 +89,8 @@ interface DashboardProps {
   onFetchMemberDirectory?: () => Promise<MemberDirectoryRow[]>;
   /** Organizers / admins only: phone numbers for the interest clusters, by entry id. Null for everyone else. */
   phones?: PhoneMap | null;
+  /** Temporary code box above the clusters (Maintenance on, not signed in as admin or organizer). */
+  phoneCodeBox?: React.ReactNode;
   /** Opens the sign-in form; used by the "sign in to see" notes on signed-in-only sections. */
   onSignIn?: () => void;
 }
@@ -177,6 +179,7 @@ export default function Dashboard({
   onOpenEvent,
   onFetchMemberDirectory,
   phones = null,
+  phoneCodeBox = null,
   onSignIn,
 }: DashboardProps) {
   const signedIn = Boolean(sessionEmail);
@@ -322,6 +325,7 @@ export default function Dashboard({
         defaultOpen
         testId="section-interest-clusters"
       >
+        {phoneCodeBox}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {visibleClusters.map((cluster) => {
             const plan = eventPlans.find((p) => p.activity_id === cluster.activity.id);
@@ -357,9 +361,7 @@ export default function Dashboard({
                   </div>
                 )}
                 {phones ? (
-                  <p className="mt-1.5 text-[11px] text-muted-foreground" data-testid={`phones-hint-${cluster.activity.id}`}>Hover over or tap a name for their number (green outline = on WhatsApp). Only organizers and admins see this.</p>
-                ) : unlocked && !isAdmin ? (
-                  <p className="mt-1.5 text-[11px] text-muted-foreground" data-testid={`phones-signin-${cluster.activity.id}`}>To see WhatsApp numbers, use Admin sign-in in Maintenance settings. The PIN alone doesn&rsquo;t show them.</p>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground" data-testid={`phones-hint-${cluster.activity.id}`}>Hover over or tap a name for their number (green outline = on WhatsApp). Please keep numbers private.</p>
                 ) : null}
 
                 {cluster.activity.id === "napoli" ? (
