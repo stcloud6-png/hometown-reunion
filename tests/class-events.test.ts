@@ -6,6 +6,7 @@ import {
 } from "../client/src/lib/class-events";
 import { findRepeat, words, type DedupeTarget } from "../client/src/lib/pill-dedupe";
 import { storage, initSlots, labelForTag, BASE_ACTIVITIES, liveStatusFor, canonicalSlots, eventsForDate, groupPlannedEventsForDate, applyGroupPlanDefaults, plannedSlotIds, DASHBOARD_HIDDEN_IDS, HIDDEN_PILL_IDS } from "../client/src/lib/reunion";
+import { answerForTick, DEMO_PHOTO_DETAILS, photoPeriod, photoShootNote } from "../client/src/lib/photo-shoot";
 import type { TicketWatchRow } from "../client/src/lib/ticket-watch";
 
 // Live MiEvento snapshot as of 2026-11-19.
@@ -47,16 +48,16 @@ const tickets: TicketWatchRow[] = LIVE.map(([event_date, name, time_text, status
 // --- catalog --------------------------------------------------------------
 for (const t of tickets) assert.ok(calendarIdForTicket(t), `unmapped MiEvento listing: ${t.event_date} ${t.name}`);
 const cat = buildClassEvents(tickets);
-assert.equal(cat.length, 29, "28 MiEvento rows + Napoli");
-assert.equal(cat[cat.length - 1].key, NAPOLI_KEY, "Napoli is the last row");
+assert.equal(cat.length, 30, "28 MiEvento rows + Napoli + class photo");
+assert.deepEqual(cat.slice(-2).map((e) => e.key), [NAPOLI_KEY, "class-photo-20"], "Napoli, then the class photo, are the last rows");
 assert.ok(cat[cat.length - 1].planOnly);
-for (const e of cat) assert.notEqual(labelForTag(e.key, []), e.key, `calendar has no label for ${e.key}`);
+for (const e of cat.filter((e) => e.periods.length)) assert.notEqual(labelForTag(e.key, []), e.key, `calendar has no label for ${e.key}`);
 const byKey = (k: string) => cat.find((e) => e.key === k)!;
 assert.ok(byKey("summit-20").soldOut);
 assert.equal(byKey("move-ancon-18").lowStock, null, "free events capped at 1 are not 'only 1 left'");
 assert.equal(byKey("gatun-cruise-19").lowStock, 3);
 // Dates ascend, then time of day.
-for (let i = 1; i < cat.length - 1; i++) assert.ok(cat[i - 1].date <= cat[i].date);
+for (let i = 1; i < cat.length - 2; i++) assert.ok(cat[i - 1].date <= cat[i].date);
 assert.deepEqual(cat.filter((e) => e.date === "2027-01-19").map((e) => e.key).slice(0, 2), ["gatun-fishing-19", "gatun-cruise-19"]);
 
 // --- timeslot rules (plan section 4) -----------------------------------------
@@ -274,6 +275,29 @@ assert.ok(!DASHBOARD_HIDDEN_IDS.includes("cruise-87"));
   g.window.localStorage = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } } as unknown as Storage;
   storage.set("hr-email", "x");
   assert.equal(storage.get("hr-email"), "x");
+}
+
+// Class photo: warn about events that run into it, never block a slot. (Made-up time: the real one is never in the repo.)
+{
+  const row = (re: RegExp) => cat.find((e) => e.date === "2027-01-20" && re.test(e.name))!;
+  const tone = (re: RegExp) => photoShootNote(DEMO_PHOTO_DETAILS, row(re).date, row(re).timeLabel)?.tone ?? null; // demo: 2 PM
+  assert.equal(tone(/miraflores/i), "miss");
+  assert.equal(tone(/summit/i), "tight");
+  for (const re of [/prado/i, /chiva/i, /bay cruise/i, /napoli/i]) assert.equal(tone(re), null);
+  assert.equal(photoShootNote(DEMO_PHOTO_DETAILS, "2027-01-21", "11am–4pm"), null);
+  assert.equal(photoShootNote(null, "2027-01-20", "11am–4pm"), null, "nothing before sign-in");
+  assert.equal(photoPeriod(DEMO_PHOTO_DETAILS), "a");
+  // The row sits right below Napoli, needs no ticket, and never clashes or gets unticked by the calendar.
+  assert.deepEqual(cat.slice(-2).map((e) => e.key), [NAPOLI_KEY, "class-photo-20"]);
+  const photo = cat.at(-1)!;
+  const ctx = { answers: { "miraflores-20": "purchased" as const }, yacht: "paid" as const, catalog: cat, arrival: "2027-01-15", departure: "2027-01-25" };
+  assert.equal(checkChoice(photo, "planning", ctx).allowed, true);
+  assert.equal(checkChoice(photo, "purchased", ctx).allowed, false);
+  const both = { [NAPOLI_KEY]: "planning" as const, "class-photo-20": "planning" as const };
+  const s = applyAnswersToSlots(initSlots("2027-01-15", "2027-01-25"), both, cat, "2027-01-15", "2027-01-25");
+  assert.equal(s["2027-01-20"].a?.t, NAPOLI_KEY);
+  assert.deepEqual(answersAfterCalendarEdit(s, both, cat).dropped, []);
+  assert.deepEqual([answerForTick(true, null), answerForTick(true, "yes"), answerForTick(true, "difficult"), answerForTick(false, "yes"), answerForTick(false, "difficult")], ["yes", undefined, "yes", null, undefined]);
 }
 
 console.log("class-events + pill-dedupe tests passed");

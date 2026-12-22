@@ -535,7 +535,7 @@ export function publicDinner(text: string, _signedIn: boolean): string {
 
 const MILESTONE_LABELS: Record<string, string> = {
   "2027-01-17": "CZR Begins",
-  "2027-01-20": "BHS '87 Dinner (Club de Yates y Pesca)",
+  "2027-01-20": "BHS '87 class photo + Dinner (Club de Yates y Pesca)",
   "2027-01-24": "CZR Ends",
 };
 

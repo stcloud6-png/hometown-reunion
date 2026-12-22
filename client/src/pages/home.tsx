@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useMemo, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Filter, Moon, Sun } from "lucide-react";
 import EntryForm from "@/components/entry-form";
@@ -30,7 +30,11 @@ import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/d
 import { MediaDialog } from "@/components/media";
 import { reunionCodeFromHash } from "@/lib/yearbook-reunions";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
+import { effectiveYacht } from "@/lib/class-events";
 import { VenueDialog } from "@/components/venue-dialog";
+import { PhotoShootDialog, PhotoShootNotice, PhotoShootProvider } from "@/components/photo-shoot";
+import { PhotoShootAsk, PhotoShootOrgNotice, type TodoItem } from "@/components/photo-shoot-ask";
+import { fetchPhotoMine, savePhotoAnswer, type PhotoMine } from "@/lib/photo-shoot";
 import { EventJoinPrompt, EventPageDialog, LeadNudgeNotice } from "@/components/event-page";
 import { PassingOutcomeNotice, PassingReportNotice, PassingReviewDialog, ReportPassingDialog } from "@/components/passing-report";
 import type { ClassmatePick } from "@/lib/passing";
@@ -44,10 +48,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "event" | "media" | "reunions" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "photo" | "event" | "media" | "reunions" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "event" || value === "media" || value === "reunions" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "photo" || value === "event" || value === "media" || value === "reunions" ? value : null;
 }
 
 /** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
@@ -69,7 +73,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media" || tabParamFromUrl() === "reunions";
+const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media" || tabParamFromUrl() === "reunions" || tabParamFromUrl() === "photo";
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -163,6 +167,9 @@ export default function Home() {
   const [passingReviewOpen, setPassingReviewOpen] = useState(false);
   // Dinner/Dance venue + gate words (signed in): bhs87.com/#/?tab=venue (class-of-1987 FAQ), and the Dinner/Dance card.
   const [venueOpen, setVenueOpen] = useState(() => tabParamFromUrl() === "venue");
+  // Class photo (2026-12-21): bhs87.com/#/?tab=photo, and every class-photo notice. Time and place come from the database after sign-in.
+  const [photoOpen, setPhotoOpen] = useState(() => tabParamFromUrl() === "photo");
+  const openPhoto = useCallback(() => setPhotoOpen(true), []);
   // Event page (part 4, 2026-12-11): bhs87.com/#/?tab=event&a=<activity id>, the dashboard cards, the join reminder.
   const [eventId, setEventId] = useState<string | null>(() => (tabParamFromUrl() === "event" ? eventIdFromUrl() : null));
   const dirOpts = { stub: STUB, accessToken: data.accessToken };
@@ -186,6 +193,18 @@ export default function Home() {
     fetchDirMe(dirOpts).then((m) => setDirPromptDue(m.prompt_due)).catch(() => setDirPromptDue(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSeePaidList, data.accessToken]);
+  // Class photo question at sign-in (2026-12-21): asked before the directory and survey prompts.
+  const [photoMine, setPhotoMine] = useState<PhotoMine | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(true);
+  const [photoAsk, setPhotoAsk] = useState(false);
+  useEffect(() => {
+    if (!canSeePaidList) { setPhotoMine(null); setPhotoAsk(false); setPhotoLoading(false); return; }
+    setPhotoLoading(true);
+    fetchPhotoMine(dirOpts).then(setPhotoMine).catch(() => setPhotoMine(null)).finally(() => setPhotoLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSeePaidList, data.accessToken]);
+  const photoCtx = useMemo(() => ({ details: photoMine?.details ?? null, open: openPhoto }), [photoMine?.details, openPhoto]);
+  const photoFirst = photoLoading || photoAsk || photoOpen || !!(photoMine?.due && photoMine.details);
   const otherPopupOpen = leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
     || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
   useEffect(() => {
@@ -194,15 +213,20 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSeePaidList, data.accessToken]);
   useEffect(() => {
-    if (!duePoll || duePollShow || dirPromptDue || otherPopupOpen || myInfoOpen) return;
+    if (!duePoll || duePollShow || photoFirst || dirPromptDue || otherPopupOpen || myInfoOpen) return;
     const t = window.setTimeout(() => setDuePollShow(true), 1500);
     return () => window.clearTimeout(t);
-  }, [duePoll, duePollShow, dirPromptDue, otherPopupOpen, myInfoOpen]);
+  }, [duePoll, duePollShow, photoFirst, dirPromptDue, otherPopupOpen, myInfoOpen]);
   useEffect(() => {
-    if (!dirPromptDue || otherPopupOpen || myInfoOpen) return;
+    if (!dirPromptDue || photoFirst || otherPopupOpen || myInfoOpen) return;
     const t = window.setTimeout(() => { setMyInfoPrompt(true); setMyInfoOpen(true); setDirPromptDue(false); }, 1200);
     return () => window.clearTimeout(t);
-  }, [dirPromptDue, otherPopupOpen, myInfoOpen]);
+  }, [dirPromptDue, photoFirst, otherPopupOpen, myInfoOpen]);
+  useEffect(() => {
+    if (!photoMine?.due || !photoMine.details || photoAsk || photoOpen || otherPopupOpen || myInfoOpen || venueOpen || reportOpen || eventId) return;
+    const t = window.setTimeout(() => setPhotoAsk(true), 800);
+    return () => window.clearTimeout(t);
+  }, [photoMine, photoAsk, photoOpen, otherPopupOpen, myInfoOpen, venueOpen, reportOpen, eventId]);
   useEffect(() => {
     if (!yearbookOpen || !canSeePaidList) return;
     Promise.all([fetchDirYearbook(dirOpts), fetchDirectory(dirOpts)]).then(([links, list]) => {
@@ -214,6 +238,17 @@ export default function Home() {
   }, [yearbookOpen, canSeePaidList, data.accessToken]);
   const goSignIn = () => { setTab("entry"); setTimeout(() => document.getElementById("entry-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
 
+  // What's left for this classmate to do, listed after the class photo question. Only things the site already knows about.
+  const myEntry = data.myPerson(data.sessionEmail);
+  const signInTodos: TodoItem[] = canSeePaidList ? [
+    ...(data.myEntryReady && !(data.isAdmin && !data.isTestAccount) && !myEntry ? [{ key: "planner", label: "Fill in your week in Panama", detail: "Your dates, the events you want, and when you're free. About two minutes.", onGo: goSignIn }] : []),
+    ...(myEntry && effectiveYacht(myEntry) === "planning" ? [{ key: "dinner", label: "Pay for the January Dinner/Dance", detail: "Already paid? Mark it in your plan.", onGo: goSignIn }] : []),
+    ...(myEntry && !effectiveYacht(myEntry) ? [{ key: "dinner", label: "Tell us if you're coming to the January Dinner/Dance", onGo: goSignIn }] : []),
+    ...(dirPromptDue ? [{ key: "directory", label: "Check your Class Directory details", detail: "So classmates can reach you.", onGo: () => { setMyInfoPrompt(true); setMyInfoOpen(true); } }] : []),
+    ...polls.filter((p) => p.status === "live" && !p.answered).map((p) => ({ key: `poll-${p.code}`, label: `Answer: ${p.title}`, onGo: () => { setPollCode(p.code); setPollsOpen(true); } })),
+    ...(needsPayReminder(julyPlan) ? [{ key: "july", label: "Pay for July's Class Special Night in Orlando", detail: "Separate from January's payment. Already paid? Mark it in your July plan.", onGo: () => setJulyOpen(true) }] : []),
+  ] : [];
+
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
   // indicator only) — never during stubbed/local QA runs.
   useEffect(() => {
@@ -221,6 +256,7 @@ export default function Home() {
   }, []);
 
   return (
+    <PhotoShootProvider value={photoCtx}>
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
@@ -418,6 +454,7 @@ export default function Home() {
                   </p>
                 </>
               )}
+              <PhotoShootNotice full className="mt-3 max-w-xl" testId="photo-notice-home" />
               <a
                 href="/orlando-2027"
                 className="mt-3 flex items-center gap-3 rounded-xl border bg-card px-3 py-2 text-left shadow-sm transition-colors hover:bg-muted/60"
@@ -483,6 +520,11 @@ export default function Home() {
             ) : (
             <EntryForm
               onVenue={() => setVenueOpen(true)}
+              photoAnswer={photoMine?.answer ?? null}
+              onPhotoAnswer={data.accessToken && canSeePaidList ? async (answer) => {
+                await savePhotoAnswer(dirOpts, answer);
+                setPhotoMine((m) => m && ({ ...m, answer, due: false }));
+              } : undefined}
               // Remount when the signed-in person or their entry changes, so the form starts from their saved answers.
               key={`${data.sessionEmail ?? "guest"}:${data.myPerson(data.sessionEmail)?.id ?? "new"}`}
               initial={data.myPerson(data.sessionEmail)}
@@ -577,7 +619,7 @@ export default function Home() {
         onHowToPay={() => setOrlandoPayOpen(true)}
         onSaved={setJulyPlan}
       />
-      {needsPayReminder(julyPlan) && !julyNagHidden && !julyOpen && (
+      {needsPayReminder(julyPlan) && !julyNagHidden && !julyOpen && !photoFirst && (
         <div className="fixed inset-x-3 bottom-20 z-40 mx-auto max-w-md rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950 shadow-lg dark:bg-amber-950/80 dark:text-amber-50" data-testid="july-pay-reminder">
           <p className="font-semibold">Orlando Class Special Night &middot; Fri, Jul 16</p>
           <p>Don&rsquo;t forget: ${julyPlan ? dinnerTotal(julyPlan.guests) : 40} to {treasurerName(julyPlan)} ($40 per classmate, $30 per guest; separate from January&rsquo;s payment, memo &ldquo;July&rdquo;). Already sent it? Tap &ldquo;I&rsquo;ve paid&rdquo;.</p>
@@ -599,9 +641,17 @@ export default function Home() {
       <EventPageDialog open={!!eventId} onOpenChange={(v) => { if (!v) setEventId(null); }} opts={dirOpts} activityId={eventId} activities={data.activities}
         onOpenLead={() => { setLeadFocus(eventId); setLeadOpen(true); }} />
       <EventJoinPrompt opts={dirOpts} activities={data.activities} onOpen={(id) => setEventId(id)}
-        enabled={!STUB && !!data.accessToken && !otherPopupOpen && !myInfoOpen && !reportOpen && !eventId && !venueOpen} />
+        enabled={!STUB && !!data.accessToken && !otherPopupOpen && !myInfoOpen && !reportOpen && !eventId && !venueOpen && !photoFirst} />
       <LeadNudgeNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !eventId}
         onReview={() => { setOrganizerTab("leads"); setOrganizerOpen(true); }} />
+      <PhotoShootAsk open={photoAsk} opts={dirOpts} onDetails={() => { setPhotoAsk(false); setPhotoOpen(true); }}
+        todos={signInTodos}
+        onAnswered={(answer) => setPhotoMine((m) => m && ({ ...m, answer: answer ?? m.answer, due: false }))}
+        // They've just seen the to-do list: don't follow it with the directory and survey pop-ups for the same things.
+        onClose={(sawTodos) => { setPhotoAsk(false); if (sawTodos) { setDirPromptDue(false); setDuePoll(null); setJulyNagHidden(true); } }} />
+      <PhotoShootOrgNotice opts={dirOpts} enabled={!STUB && !!org.status.top_level && !otherPopupOpen && !myInfoOpen && !photoFirst && !dirPromptDue && !duePollShow}
+        onReview={() => { setOrganizerTab("leads"); setOrganizerOpen(true); }} />
+      <PhotoShootDialog open={photoOpen} onOpenChange={setPhotoOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
       <VenueDialog open={venueOpen} onOpenChange={setVenueOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
       <PassingReviewDialog open={passingReviewOpen} onOpenChange={setPassingReviewOpen} opts={dirOpts} onChanged={() => setYearbookReload((n) => n + 1)} />
       <PassingReportNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !reportOpen && !passingReviewOpen}
@@ -634,5 +684,6 @@ export default function Home() {
         memorialOpts={dirOpts} initialMemorialOpen={memorialLink} initialMemorialKey={memorialLink ? memorialPersonFromUrl() : null}
         contacts={canSeePaidList ? dirLinks : undefined} onContact={canSeePaidList ? (id) => setContactEntry(dirEntries.get(id) ?? null) : undefined} />
     </div>
+    </PhotoShootProvider>
   );
 }

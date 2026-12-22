@@ -4,8 +4,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { PhotoShootEventNote, PhotoShootNotice, PhotoShootWhen } from "@/components/photo-shoot";
 import {
-  checkChoice, toggleChoice, NAPOLI_KEY,
+  checkChoice, toggleChoice, yachtEvent, CLASS_PHOTO_KEY, NAPOLI_KEY,
   type ClassEvent, type EventAnswer, type EventAnswers, type WhoGoing, type YachtStatus,
 } from "@/lib/class-events";
 import { MIEVENTO_TICKETS_URL, formatTicketDay } from "@/lib/ticket-watch";
@@ -86,6 +87,7 @@ export function YachtGate({ value, onChange, disabled, who, zellePhone, signedIn
           The class event everyone should be at. Let us know where you stand — you can change this later.
           {onVenue && <>{" "}<button type="button" className="font-medium text-primary underline underline-offset-2" onClick={onVenue} data-testid="button-venue">Getting there{signedIn ? " (and what to tell the gate guard)" : ""}</button></>}
         </p>
+        <PhotoShootNotice testId="photo-notice-dinner" />
         <p className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm" data-testid="text-yacht-how-to-pay">
           <span className="font-semibold">How to pay:</span> Dinner ticket $50 ($40 for a plus-one); T-shirts $30.{" "}
           {zellePhone
@@ -151,6 +153,7 @@ export function ClassEventsGrid({ catalog, answers, yacht, arrival, departure, o
   }
 
   let lastDate = "";
+  const photoRowKey = catalog.find((e) => e.date === yachtEvent().date)?.key;
   const picked = Object.keys(answers).length;
 
   return (
@@ -196,16 +199,21 @@ export function ClassEventsGrid({ catalog, answers, yacht, arrival, departure, o
                         </td>
                       </tr>
                     )}
+                    {event.key === photoRowKey && (
+                      <tr className="border-b"><td colSpan={3} className="p-2"><PhotoShootNotice testId="photo-notice-events" /></td></tr>
+                    )}
                     <tr key={event.key} className={cn("border-b align-top last:border-0", out && "opacity-50")} data-testid={`row-event-${event.key}`}>
                       <td className="px-3 py-2">
                         <WhoPopover who={who?.[event.key]} ticketLabel={event.planOnly ? "Going" : "Have tickets"} testId={`who-${event.key}`}>
                         <p className={cn("font-medium leading-snug", event.soldOut && "text-muted-foreground")}>{event.name}</p>
                         <p className="text-xs text-muted-foreground">
+                          {event.key === CLASS_PHOTO_KEY && <PhotoShootWhen />}
                           {[event.timeLabel, event.price != null ? (event.price === 0 ? "Free" : `$${event.price}`) : null].filter(Boolean).join(" · ")}
                           {event.soldOut && <span className="ml-1.5 rounded-full border border-red-200 bg-red-100 px-1.5 text-[10px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">Sold out</span>}
                           {event.lowStock != null && <span className="ml-1.5 rounded-full border border-amber-200 bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">Only {event.lowStock} left</span>}
                         </p>
                         </WhoPopover>
+                        {event.kind === "mievento" && <PhotoShootEventNote date={event.date} timeLabel={event.timeLabel} testId={`photo-note-${event.key}`} />}
                         {rowNote && (
                           <p
                             role="status"
