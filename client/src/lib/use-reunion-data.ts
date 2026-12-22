@@ -213,7 +213,7 @@ export function useReunionData(options: { stub?: boolean } = {}) {
     setError(null);
     try {
       if (stub) {
-        setPeople(withDemoAnswers(DEMO_PEOPLE).map(withCanonicalSlots));
+        setPeople(withDemoAnswers(DEMO_PEOPLE).map(withCanonicalSlots).map((p, i) => ({ ...p, id: p.id ?? `demo-${i}` })));
         setActivities(mergeActivities(stubActivities.current));
         setClusterResources([]);
         setClusterLeads([{ activity_id: "napoli", lead_name: "Demo Organizer" }]);
