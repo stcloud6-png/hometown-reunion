@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useReunionData } from "@/lib/use-reunion-data";
 import { useDarkMode } from "@/hooks/use-dark-mode";
 import { readMyIdentity, logVisit, ZELLE_PHONE, type MyIdentity } from "@/lib/reunion";
+import { canSeePhones, fetchClusterPhones, type PhoneMap } from "@/lib/cluster-phones";
 import { useOrganizer } from "@/lib/organizer";
 import { useTshirts } from "@/lib/tshirts";
 import { PaidListDialog } from "@/components/paid-list-dialog";
@@ -112,6 +113,17 @@ export default function Home() {
   // In Memory page: bhs87.com/#/?tab=in-memory, or the organizers' sign-in prompt button.
   const [memorialLink, setMemorialLink] = useState(() => tabParamFromUrl() === "in-memory");
   const org = useOrganizer({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
+  // Interest clusters: numbers for organizers and signed-in admins (Maintenance on). The database checks again.
+  const [phones, setPhones] = useState<PhoneMap | null>(null);
+  const phonesOk = tab === "dashboard" && canSeePhones({ isOrganizer: org.status.is_organizer, isAdmin: data.isAdmin, unlocked });
+  useEffect(() => {
+    if (!phonesOk) { setPhones(null); return; }
+    let cancelled = false;
+    fetchClusterPhones({ stub: STUB, accessToken: data.accessToken }, data.people.flatMap((p) => (p.id ? [p.id] : [])))
+      .then((m) => { if (!cancelled) setPhones(m); }).catch(() => { if (!cancelled) setPhones(null); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phonesOk, data.accessToken, data.people.length]);
   const tshirts = useTshirts({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
   const [organizerOpen, setOrganizerOpen] = useState(false);
   const [organizerTab, setOrganizerTab] = useState<string | undefined>(undefined);
@@ -585,6 +597,7 @@ export default function Home() {
             onSaveChatLink={data.saveChatLink}
             onOpenEvent={(STUB ? !!data.sessionEmail : !!data.accessToken) ? (id) => setEventId(id) : undefined}
             onFetchMemberDirectory={data.fetchMemberDirectory}
+            phones={phones}
             onSuggestResource={data.suggestResource}
             onVolunteerLead={data.volunteerLead}
             onSaveEventPlan={data.saveEventPlan}

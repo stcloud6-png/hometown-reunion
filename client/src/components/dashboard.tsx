@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ClusterPerson } from "@/components/cluster-person";
+import type { PhoneMap } from "@/lib/cluster-phones";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -85,6 +87,8 @@ interface DashboardProps {
   /** Event page (2026-12-11): RSVP, who's going, WhatsApp group. Only passed for signed-in classmates. */
   onOpenEvent?: (activityId: string) => void;
   onFetchMemberDirectory?: () => Promise<MemberDirectoryRow[]>;
+  /** Organizers / admins only: phone numbers for the interest clusters, by entry id. Null for everyone else. */
+  phones?: PhoneMap | null;
   /** Opens the sign-in form; used by the "sign in to see" notes on signed-in-only sections. */
   onSignIn?: () => void;
 }
@@ -172,6 +176,7 @@ export default function Dashboard({
   onSaveChatLink = async () => {},
   onOpenEvent,
   onFetchMemberDirectory,
+  phones = null,
   onSignIn,
 }: DashboardProps) {
   const signedIn = Boolean(sessionEmail);
@@ -346,11 +351,16 @@ export default function Dashboard({
 
                 {cluster.interestedNames.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {cluster.interestedNames.map((n) => (
-                      <span key={n} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{n}</span>
+                    {cluster.interested.map((p, i) => (
+                      <ClusterPerson key={p.id ?? `${p.name}-${i}`} name={p.name} showPhone={!!phones} phone={p.id ? phones?.get(p.id) : undefined} />
                     ))}
                   </div>
                 )}
+                {phones ? (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground" data-testid={`phones-hint-${cluster.activity.id}`}>Hover over or tap a name for their number (green outline = on WhatsApp). Only organizers and admins see this.</p>
+                ) : unlocked && !isAdmin ? (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground" data-testid={`phones-signin-${cluster.activity.id}`}>To see WhatsApp numbers, use Admin sign-in in Maintenance settings. The PIN alone doesn&rsquo;t show them.</p>
+                ) : null}
 
                 {cluster.activity.id === "napoli" ? (
                   <>

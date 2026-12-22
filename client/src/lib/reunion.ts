@@ -1025,6 +1025,8 @@ export interface ClusterSummary {
   activity: Activity;
   interestedCount: number;
   interestedNames: string[];
+  /** Same people, with their entry id (names can repeat). */
+  interested: { id?: string; name: string }[];
   tier: "none" | "public" | "candidate" | "spinoff";
 }
 
@@ -1061,13 +1063,14 @@ export function bestWindowsForActivity(people: Person[], activityId: string, lim
 /** Buckets each activity's interest level against CLUSTER_THRESHOLDS. */
 export function clusterSummaries(people: Person[], activities: Activity[]): ClusterSummary[] {
   return mergeActivities(activities).map((activity) => {
-    const interestedNames = people.filter((p) => isInterestedIn(p, activity.id)).map((p) => p.name);
+    const interested = people.filter((p) => isInterestedIn(p, activity.id)).map((p) => ({ id: p.id, name: p.name }));
+    const interestedNames = interested.map((p) => p.name);
     const count = interestedNames.length;
     let tier: ClusterSummary["tier"] = "none";
     if (count >= CLUSTER_THRESHOLDS.spinoffAt) tier = "spinoff";
     else if (count >= CLUSTER_THRESHOLDS.candidateAt) tier = "candidate";
     else if (count >= CLUSTER_THRESHOLDS.publicMinInterest) tier = "public";
-    return { activity, interestedCount: count, interestedNames, tier };
+    return { activity, interestedCount: count, interestedNames, interested, tier };
   }).sort((a, b) => b.interestedCount - a.interestedCount);
 }
 
