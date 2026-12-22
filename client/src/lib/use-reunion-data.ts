@@ -116,7 +116,7 @@ export function writePendingClaim(c: PendingClaim | null) {
   try { if (c) localStorage.setItem(PENDING_CLAIM_KEY, JSON.stringify(c)); else localStorage.removeItem(PENDING_CLAIM_KEY); } catch { /* storage blocked */ }
 }
 
-const LEAD_COLUMNS = "id,activity_id,lead_name,chat_link,created_at";
+const LEAD_COLUMNS = "id,activity_id,lead_name,created_at";
 
 /** Try a request again once after a short pause: rides out one-off hiccups (e.g. a just-issued sign-in token refused once). */
 export function retryOnce<T>(f: () => Promise<T>, delayMs = 800): Promise<T> {
@@ -216,7 +216,8 @@ export function useReunionData(options: { stub?: boolean } = {}) {
         setPeople(withDemoAnswers(DEMO_PEOPLE).map(withCanonicalSlots).map((p, i) => ({ ...p, id: p.id ?? `demo-${i}` })));
         setActivities(mergeActivities(stubActivities.current));
         setClusterResources([]);
-        setClusterLeads([{ activity_id: "napoli", lead_name: "Demo Organizer" }]);
+        setClusterLeads([{ activity_id: "napoli", lead_name: "Demo Organizer" },
+          { activity_id: "karaoke", lead_name: "Demo Lead", has_group: true, chat_link: session ? "https://chat.whatsapp.com/DemoInviteCode" : null }]);
         setEventPlans([
           { activity_id: "napoli", status: "open", event_date: "2027-01-20", start_time: "11:30am", venue: "Napoli", max_size: 50 },
           // Demo: an organizer has set Karaoke for Fri 22 evening.
@@ -279,7 +280,14 @@ export function useReunionData(options: { stub?: boolean } = {}) {
         ),
         optional(() => supabaseRest<Activity[]>("/activities?select=*&order=id.asc", { accessToken: token })),
         optional(() => supabaseRest<ClusterResource[]>("/cluster_resources?select=*&order=created_at.asc", { accessToken: token })),
-        optional(() => supabaseRest<ClusterLead[]>(`/cluster_leads?select=${LEAD_COLUMNS}`, { accessToken: token })),
+        Promise.all([
+          optional(() => supabaseRest<ClusterLead[]>(`/cluster_leads?select=${LEAD_COLUMNS}`, { accessToken: token })),
+          // Which events have a WhatsApp group; the link itself comes only for confirmed classmates.
+          optional(() => supabaseRpc<{ activity_id: string; chat_link: string | null }[]>("event_groups", {}, token)),
+        ]).then(([leads, groups]) => leads && leads.map((l) => {
+          const g = groups?.find((x) => x.activity_id === l.activity_id);
+          return { ...l, chat_link: g?.chat_link ?? null, has_group: !!g };
+        })),
         optional(() => supabaseRest<EventPlan[]>("/event_plans?select=*", { accessToken: token })),
         optional(() => supabaseRest<AppSettingsRow[]>("/app_settings?select=*&id=eq.default", { accessToken: token })),
         mine,

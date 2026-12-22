@@ -19,6 +19,7 @@ interface RollCallBarProps {
   people: Person[];
   isDemo: boolean;
   sessionEmail: string | null;
+  accessToken?: string | null;
   myPerson: Person | null;
   onSendSignInLink: (email: string) => Promise<void>;
   onConfirmYachtPaid: (paid: boolean) => Promise<void>;
@@ -104,6 +105,7 @@ export default function RollCallBar({
   people,
   isDemo,
   sessionEmail,
+  accessToken = null,
   myPerson,
   onSendSignInLink,
   onConfirmYachtPaid,
@@ -157,7 +159,7 @@ export default function RollCallBar({
             </span>
           </div>
           {showVolunteerNames && <VolunteerNames people={people} activities={activities} clusterLeads={clusterLeads} />}
-        {showVolunteerNames && <MaintJulyStatus isDemo={isDemo} />}
+        {showVolunteerNames && <MaintJulyStatus isDemo={isDemo} accessToken={accessToken} />}
         </div>
       </div>
     );
@@ -228,7 +230,7 @@ export default function RollCallBar({
           )}
         </div>
         {showVolunteerNames && <VolunteerNames people={people} activities={activities} clusterLeads={clusterLeads} />}
-        {showVolunteerNames && <MaintJulyStatus isDemo={isDemo} />}
+        {showVolunteerNames && <MaintJulyStatus isDemo={isDemo} accessToken={accessToken} />}
       </div>
     </div>
   );

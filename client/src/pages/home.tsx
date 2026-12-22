@@ -16,7 +16,7 @@ import { useReunionData } from "@/lib/use-reunion-data";
 import { useDarkMode } from "@/hooks/use-dark-mode";
 import { readMyIdentity, logVisit, ZELLE_PHONE, type MyIdentity } from "@/lib/reunion";
 import { PhoneCodeBox } from "@/components/phone-code-box";
-import { canSeePhones, codeBoxOpen, codeRefused, fetchClusterPhones, fetchPhonesByCode, savedPhoneCode, savePhoneCode, type PhoneMap } from "@/lib/cluster-phones";
+import { canSeePhones, codeBoxOpen, codeRefused, fetchClusterPhones, fetchPhonesByCode, savedPhoneCode, savePhoneCode, saveStatusCode, type PhoneMap } from "@/lib/cluster-phones";
 import { useOrganizer } from "@/lib/organizer";
 import { useTshirts } from "@/lib/tshirts";
 import { PaidListDialog } from "@/components/paid-list-dialog";
@@ -131,7 +131,7 @@ export default function Home() {
   const codeOk = tab === "dashboard" && unlocked && !phonesOk && codeBoxOpen(Date.now());
   const loadByCode = async (code: string) => {
     const r = await fetchPhonesByCode({ stub: STUB, accessToken: data.accessToken }, code, data.people.flatMap((p) => (p.id ? [p.id] : [])));
-    savePhoneCode(code); setCodePhones(r);
+    savePhoneCode(code); saveStatusCode(code); setCodePhones(r);
   };
   useEffect(() => {
     const saved = codeOk ? savedPhoneCode() : null;
@@ -461,6 +461,7 @@ export default function Home() {
 
       {tab === "dashboard" && (
         <RollCallBar
+          accessToken={data.accessToken}
           people={data.people}
           isDemo={data.isDemo}
           sessionEmail={data.sessionEmail}
@@ -638,6 +639,7 @@ export default function Home() {
             onOpenEvent={(STUB ? !!data.sessionEmail : !!data.accessToken) ? (id) => setEventId(id) : undefined}
             onFetchMemberDirectory={data.fetchMemberDirectory}
             phones={phones ?? (codeOk ? codePhones?.phones : null) ?? null}
+            isClassmate={canSeePaidList}
             phoneCodeBox={codeOk ? <PhoneCodeBox until={codePhones?.until ?? null} onSubmit={loadByCode} onForget={() => { savePhoneCode(null); setCodePhones(null); }} /> : unlocked && !data.isAdmin && !org.status.is_organizer
               ? <p className="mb-3 text-xs text-muted-foreground">To see WhatsApp numbers, use Admin sign-in in Maintenance settings.</p> : null}
             onSuggestResource={data.suggestResource}
