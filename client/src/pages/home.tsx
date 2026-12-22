@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Filter, Moon, Sun } from "lucide-react";
+import { ChevronDown, Filter, Moon, Sun } from "lucide-react";
 import EntryForm from "@/components/entry-form";
 import Dashboard from "@/components/dashboard";
 import RollCallBar from "@/components/roll-call-bar";
@@ -111,6 +111,7 @@ export default function Home() {
   const visitor = !data.sessionEmail && !unlocked;
   const tab = visitor ? "entry" : chosenTab;
   // Opens by itself for a dashboard link, or when an emailed link didn't work.
+  const [peek, setPeek] = useState(false); // the Group dashboard, opened from the link near the end of the front page
   const [signInOpen, setSignInOpen] = useState(() => visitor && chosenTab === "dashboard");
   useEffect(() => { if (data.linkError) setSignInOpen(true); }, [data.linkError]);
   useEffect(() => { if (!visitor) setSignInOpen(false); }, [visitor]);
@@ -631,6 +632,43 @@ export default function Home() {
             />
             )}
             {!(data.isAdmin && !data.isTestAccount) && <WhyJoin />}
+            {/* Visitors can still look, but only after reading down the page (owner, 2026-12-22). */}
+            {visitor && (
+              <section className="mt-8" data-testid="section-dashboard-peek">
+                <div className="text-center">
+                  <button type="button" aria-expanded={peek} aria-controls="dashboard-peek" onClick={() => setPeek((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-2" data-testid="link-dashboard-peek">
+                    {peek ? "Hide the Group Dashboard" : "Curious what the class is planning? See the Group Dashboard"}
+                    <ChevronDown className={cn("h-4 w-4 transition-transform", peek && "rotate-180")} aria-hidden="true" />
+                  </button>
+                </div>
+                {peek && (
+                  <div id="dashboard-peek" className="mt-6">
+                    <Dashboard
+                      people={data.people}
+                      activities={data.activities}
+                      clusterResources={data.clusterResources}
+                      clusterLeads={data.clusterLeads}
+                      eventPlans={data.eventPlans}
+                      isDemo={data.isDemo}
+                      sessionEmail={null}
+                      myPerson={null}
+                      myIdentity={null}
+                      showPills={false}
+                      unlocked={false}
+                      curtainOpen={false}
+                      onCurtainOpenChange={() => {}}
+                      thresholds={data.appSettings}
+                      onSuggestResource={data.suggestResource}
+                      onVolunteerLead={data.volunteerLead}
+                      onSaveEventPlan={data.saveEventPlan}
+                      onBackToAvailability={goSignIn}
+                      onSignIn={goSignIn}
+                    />
+                  </div>
+                )}
+              </section>
+            )}
           </>
         ) : (
           <Dashboard

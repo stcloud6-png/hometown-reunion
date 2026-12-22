@@ -121,8 +121,8 @@ export function OrganizerNotices({ org, onReviewAttendance }: { org: OrganizerAp
       <Dialog open={showChanges} onOpenChange={(v) => { if (!v) void org.markSeen(lastId); }}>
         <DialogContent className="max-w-md" data-testid="dialog-organizer-changes">
           <DialogHeader>
-            <DialogTitle>Since your last visit</DialogTitle>
-            <DialogDescription>Changes made by other organizers.</DialogDescription>
+            <DialogTitle>What&rsquo;s new since your last visit</DialogTitle>
+            <DialogDescription>New sign-ups, and changes made by other organizers.</DialogDescription>
           </DialogHeader>
           <ChangeList items={unseen} testid="list-organizer-unseen" />
           <DialogFooter>
