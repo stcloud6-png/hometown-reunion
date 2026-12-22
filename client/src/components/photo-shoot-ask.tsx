@@ -63,13 +63,13 @@ export function PhotoShootAsk({ open, opts, todos, onAnswered, onClose, onDetail
           <div className="space-y-3" data-testid="signin-todo">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> While you&rsquo;re here</DialogTitle>
-              <DialogDescription>{todos.length === 1 ? "One quick thing for you." : `${todos.length} quick things for you.`} Do one now, or come back any time.</DialogDescription>
+              <DialogDescription>A few things for you. Start with any one, or come back any time.</DialogDescription>
             </DialogHeader>
             <ul className="space-y-2">
               {todos.map((t) => (
                 <li key={t.key}>
                   <button type="button" onClick={() => { onClose(true); t.onGo(); }} data-testid={`todo-${t.key}`}
-                    className="flex w-full items-center gap-2 rounded-md border p-3 text-left text-sm hover:bg-muted/60">
+                    className={cn("flex w-full items-center gap-2 rounded-md border p-3 text-left text-sm hover:bg-muted/60", t.key === "memorial" && "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100")}>
                     <span className="flex-1"><span className="block font-medium">{t.label}</span>{t.detail && <span className="block text-xs text-muted-foreground">{t.detail}</span>}</span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   </button>

@@ -497,7 +497,8 @@ export default function YearbookViewer({ open, onOpenChange, fetchOverlays, fetc
   const [reunionError, setReunionError] = useState(false);
   const [pageCode, setPageCode] = useState(initialReunionPage ?? DEFAULT_REUNION_PAGE);
   const [pageOpen, setPageOpen] = useState(false);
-  useEffect(() => { if (open && initialReunionPage) setPageOpen(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // On a direct link, and when the sign-in list opens a class photo.
+  useEffect(() => { if (open && initialReunionPage) { setPageCode(initialReunionPage); setPageOpen(true); } }, [initialReunionPage]); // eslint-disable-line react-hooks/exhaustive-deps
   const reunion = reunionByCode(reunionCode);
   // Only the lists load here; the photos themselves load page by page, once a reunion is picked.
   useEffect(() => {

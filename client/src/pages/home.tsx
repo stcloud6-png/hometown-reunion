@@ -31,6 +31,7 @@ import { MediaDialog } from "@/components/media";
 import { reunionCodeFromHash } from "@/lib/yearbook-reunions";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
 import { effectiveYacht } from "@/lib/class-events";
+import { PhotoTagReviewDialog, PhotoTagReviewNotice } from "@/components/photo-tag-review";
 import { VenueDialog } from "@/components/venue-dialog";
 import { PhotoShootDialog, PhotoShootNotice, PhotoShootProvider } from "@/components/photo-shoot";
 import { PhotoShootAsk, PhotoShootOrgNotice, type TodoItem } from "@/components/photo-shoot-ask";
@@ -107,7 +108,7 @@ export default function Home() {
   const [yearbookOpen, setYearbookOpen] = useState(initialYearbookOpenFromUrl);
   const [missingPhotosLink] = useState(missingPhotosLinkFromUrl);
   // Reunion pages (2026-12-18): bhs87.com/#/?tab=reunions&r=2012
-  const [reunionsLink] = useState(() => (tabParamFromUrl() === "reunions" ? reunionCodeFromHash(window.location.hash) : null));
+  const [reunionsLink, setReunionsLink] = useState<string | null>(() => (tabParamFromUrl() === "reunions" ? reunionCodeFromHash(window.location.hash) : null));
   // In Memory page: bhs87.com/#/?tab=in-memory, or the organizers' sign-in prompt button.
   const [memorialLink, setMemorialLink] = useState(() => tabParamFromUrl() === "in-memory");
   const org = useOrganizer({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
@@ -181,6 +182,7 @@ export default function Home() {
   // Sign-in prompts and "My prompts" buttons: open the right place (reopening the Organizers window on the right tab).
   const promptAction = (kind: string) => {
     if (kind === "missing-photos") { window.location.href = "/missing-photos"; return; }
+    if (kind === "class-photos") { setReunionsLink(null); window.setTimeout(() => { setReunionsLink("r2007"); setYearbookOpen(true); }, 60); return; } // the 20th has the most faces without a name
     if (kind === "memorial") { setOrganizerOpen(false); setMemorialLink(false); window.setTimeout(() => { setMemorialLink(true); setYearbookOpen(true); }, 60); return; }
     if (kind === "poll-paste" || kind === "poll-new") { setPollStart(kind === "poll-paste" ? "paste" : "new"); setOrganizerTab("polls"); }
     else if (kind === "classmates") setOrganizerTab("classmates");
@@ -203,6 +205,7 @@ export default function Home() {
     fetchPhotoMine(dirOpts).then(setPhotoMine).catch(() => setPhotoMine(null)).finally(() => setPhotoLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canSeePaidList, data.accessToken]);
+  const [tagReviewOpen, setTagReviewOpen] = useState(false);
   const photoCtx = useMemo(() => ({ details: photoMine?.details ?? null, open: openPhoto }), [photoMine?.details, openPhoto]);
   const photoFirst = photoLoading || photoAsk || photoOpen || !!(photoMine?.due && photoMine.details);
   const otherPopupOpen = leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
@@ -247,6 +250,9 @@ export default function Home() {
     ...(dirPromptDue ? [{ key: "directory", label: "Check your Class Directory details", detail: "So classmates can reach you.", onGo: () => { setMyInfoPrompt(true); setMyInfoOpen(true); } }] : []),
     ...polls.filter((p) => p.status === "live" && !p.answered).map((p) => ({ key: `poll-${p.code}`, label: `Answer: ${p.title}`, onGo: () => { setPollCode(p.code); setPollsOpen(true); } })),
     ...(needsPayReminder(julyPlan) ? [{ key: "july", label: "Pay for July's Class Special Night in Orlando", detail: "Separate from January's payment. Already paid? Mark it in your July plan.", onGo: () => setJulyOpen(true) }] : []),
+    { key: "class-photos", label: "Help us name the faces in our past class photos", detail: "Start with the 20th Reunion, then try the other years.", onGo: () => promptAction("class-photos") },
+    // Last and most important (owner, 2026-12-21).
+    { key: "memorial", label: "Share a few words for the classmates we've lost", detail: "Visit their In Memory pages. A sentence or two means a lot.", onGo: () => promptAction("memorial") },
   ] : [];
 
   // Log one anonymous page-visit per browser per day (Maintenance-mode traffic
@@ -653,6 +659,8 @@ export default function Home() {
         onReview={() => { setOrganizerTab("leads"); setOrganizerOpen(true); }} />
       <PhotoShootDialog open={photoOpen} onOpenChange={setPhotoOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
       <VenueDialog open={venueOpen} onOpenChange={setVenueOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
+      <PhotoTagReviewDialog open={tagReviewOpen} onOpenChange={setTagReviewOpen} opts={dirOpts} />
+      <PhotoTagReviewNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !photoFirst && !dirPromptDue && !duePollShow && !tagReviewOpen} onReview={() => setTagReviewOpen(true)} />
       <PassingReviewDialog open={passingReviewOpen} onOpenChange={setPassingReviewOpen} opts={dirOpts} onChanged={() => setYearbookReload((n) => n + 1)} />
       <PassingReportNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !reportOpen && !passingReviewOpen}
         onReview={() => setPassingReviewOpen(true)} />
