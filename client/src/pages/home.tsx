@@ -15,7 +15,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useReunionData } from "@/lib/use-reunion-data";
 import { useDarkMode } from "@/hooks/use-dark-mode";
 import { readMyIdentity, logVisit, ZELLE_PHONE, type MyIdentity } from "@/lib/reunion";
-import { canSeePhones, fetchClusterPhones, type PhoneMap } from "@/lib/cluster-phones";
+import { PhoneCodeBox } from "@/components/phone-code-box";
+import { canSeePhones, codeBoxOpen, codeRefused, fetchClusterPhones, fetchPhonesByCode, savedPhoneCode, savePhoneCode, type PhoneMap } from "@/lib/cluster-phones";
 import { useOrganizer } from "@/lib/organizer";
 import { useTshirts } from "@/lib/tshirts";
 import { PaidListDialog } from "@/components/paid-list-dialog";
@@ -125,6 +126,19 @@ export default function Home() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phonesOk, data.accessToken, data.people.length]);
+  // Kickoff exception: Maintenance on + the private temporary code, no sign-in.
+  const [codePhones, setCodePhones] = useState<{ until: string; phones: PhoneMap } | null>(null);
+  const codeOk = tab === "dashboard" && unlocked && !phonesOk && codeBoxOpen(Date.now());
+  const loadByCode = async (code: string) => {
+    const r = await fetchPhonesByCode({ stub: STUB, accessToken: data.accessToken }, code, data.people.flatMap((p) => (p.id ? [p.id] : [])));
+    savePhoneCode(code); setCodePhones(r);
+  };
+  useEffect(() => {
+    const saved = codeOk ? savedPhoneCode() : null;
+    if (!saved) { if (!codeOk) setCodePhones(null); return; }
+    loadByCode(saved).catch((e) => { setCodePhones(null); if (codeRefused(e)) savePhoneCode(null); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codeOk, data.people.length]);
   const tshirts = useTshirts({ stub: STUB, accessToken: data.accessToken, sessionEmail: data.sessionEmail });
   const [organizerOpen, setOrganizerOpen] = useState(false);
   const [organizerTab, setOrganizerTab] = useState<string | undefined>(undefined);
@@ -623,7 +637,9 @@ export default function Home() {
             onSaveChatLink={data.saveChatLink}
             onOpenEvent={(STUB ? !!data.sessionEmail : !!data.accessToken) ? (id) => setEventId(id) : undefined}
             onFetchMemberDirectory={data.fetchMemberDirectory}
-            phones={phones}
+            phones={phones ?? (codeOk ? codePhones?.phones : null) ?? null}
+            phoneCodeBox={codeOk ? <PhoneCodeBox until={codePhones?.until ?? null} onSubmit={loadByCode} onForget={() => { savePhoneCode(null); setCodePhones(null); }} /> : unlocked && !data.isAdmin && !org.status.is_organizer
+              ? <p className="mb-3 text-xs text-muted-foreground">To see WhatsApp numbers, use Admin sign-in in Maintenance settings.</p> : null}
             onSuggestResource={data.suggestResource}
             onVolunteerLead={data.volunteerLead}
             onSaveEventPlan={data.saveEventPlan}
