@@ -167,6 +167,8 @@ export function describeChange(c: { action: string; name: string | null; reunion
       if (c.new === "removed") return `removed ${who} as an organizer`;
       if (c.new?.startsWith("added")) return `added ${who} as an organizer${c.new.includes("top level") ? " (top level)" : ""}${c.new.includes(": ") ? `, ${c.new.split(": ").slice(1).join(": ")}` : ""}`;
       return `set ${who}'s role to ${c.new ?? "organizer"}`;
+    case "demo_code":
+      return c.new === "turned off" ? `turned off the demo code for ${c.name ?? "a guest"}` : `created a demo code for ${c.name ?? "a guest"}`;
     case "message":
       return c.new ?? "sent a message";
     case "event_detail":

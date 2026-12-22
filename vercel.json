@@ -4,7 +4,19 @@
   "buildCommand": "npx vite build",
   "outputDirectory": "dist/public",
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "demo.bhs87.com" }],
+      "destination": "/demo",
+      "permanent": false
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/demo",
+      "destination": "/api/demo"
+    },
     {
       "source": "/in-memory",
       "destination": "/api/in-memory"
@@ -94,6 +106,9 @@
     "api/memorial-image.ts": {
       "memory": 1024,
       "maxDuration": 15
+    },
+    "api/demo.ts": {
+      "maxDuration": 10
     },
     "api/in-memory.ts": {
       "maxDuration": 10

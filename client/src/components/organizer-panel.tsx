@@ -12,6 +12,7 @@ import { OrgDirectoryTab } from "@/components/directory";
 import { OrgPollsTab } from "@/components/polls";
 import { FeedbackForm, MyPromptsTab } from "@/components/organizer-prompts";
 import { OrgLeadsTab } from "@/components/org-leads";
+import { DemoCodesTab } from "@/components/demo-codes";
 import type { Activity } from "@/lib/reunion";
 import { PollWalkthrough, walkthroughKeys } from "@/components/poll-walkthrough";
 import type { OrgPrompt } from "@/lib/organizer-prompts";
@@ -404,6 +405,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
               {isOrg && <TabsTrigger value="leads" data-testid="tab-organizer-leads">Leads &amp; roles</TabsTrigger>}
               {isOrg && <TabsTrigger value="polls" data-testid="tab-organizer-polls">Polls</TabsTrigger>}
               {isOrg && <TabsTrigger value="prompts" data-testid="tab-organizer-prompts">My prompts</TabsTrigger>}
+              {isOrg && org.status.top_level && <TabsTrigger value="demo" data-testid="tab-organizer-demo">Demo codes</TabsTrigger>}
               {isOrg && <TabsTrigger value="history" data-testid="tab-organizer-history">History</TabsTrigger>}
               {shirtReunions.map((r) => (
                 <TabsTrigger key={r.code} value={`tshirts-${r.code}`} data-testid={`tab-tshirts-${r.code}`}>
@@ -419,6 +421,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
             {isOrg && <TabsContent value="leads" className="min-w-0"><OrgLeadsTab opts={popts} activities={activities} search={org.search} /></TabsContent>}
             {isOrg && <TabsContent value="polls"><OrgPollsTab opts={popts} start={pollStart} onStartUsed={onPollStartUsed} /></TabsContent>}
             {isOrg && <TabsContent value="prompts"><MyPromptsTab opts={popts} onAction={onPromptAction} /></TabsContent>}
+            {isOrg && org.status.top_level && <TabsContent value="demo" className="min-w-0"><DemoCodesTab opts={popts} /></TabsContent>}
             {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
             {tshirts && shirtReunions.map((r) => (
               <TabsContent key={r.code} value={`tshirts-${r.code}`} className="min-w-0"><TshirtOrders api={tshirts} reunion={r.code} label={r.label} opts={popts} onRequestDecided={onShirtRequestDecided} /></TabsContent>
