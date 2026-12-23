@@ -4,6 +4,7 @@ create table public.roster (id uuid primary key default gen_random_uuid(), displ
 create table public.directory (roster_id uuid, email text);
 create table public.people (id uuid default gen_random_uuid(), email text, interests jsonb, volunteer_support boolean, is_test boolean, hidden boolean);
 create table public.cluster_leads (activity_id text, lead_name text, lead_email text, chat_link text);
+create table private.organizers (roster_id uuid, top_level boolean); create table private.lead_steps (activity_id text primary key, group_made_at timestamptz, updated_at timestamptz);
 create table private.lead_nudges (activity_id text, kind text, by_roster uuid, step text); create table private.log (a uuid, act text, t text, d jsonb);
 create function public.app_current_email() returns text language sql stable as $$ select nullif(current_setting('t.me', true), '') $$;
 create function private.org_top() returns uuid language sql stable as $$ select id from public.roster where claimed_email = public.app_current_email() and display_name like 'Top%' $$;
@@ -17,6 +18,8 @@ insert into public.roster (display_name,status,claimed_email) values ('Top "One"
 insert into public.directory select id,'dee@x.invalid' from public.roster where display_name='Dee Dir';
 insert into public.people (email,interests,volunteer_support,hidden) values ('lead@x.invalid','["beach"]',true,false),('help@x.invalid','["beach","hike"]',true,false),('top@x.invalid','["beach"]',false,false),('z@x.invalid','["beach"]',true,true);
 insert into public.cluster_leads values ('beach','Lena Lead','lead@x.invalid',null);
+insert into public.roster (display_name,status,claimed_email) values ('Top Two','claimed','two@x.invalid');
+insert into private.organizers select id, true from public.roster where display_name like 'Top%';
 \i supabase/migrations/20261223_organizer_send.sql
 create function pg_temp.r(n text) returns uuid language sql as $$ select id from public.roster where display_name=n $$;
 create function pg_temp.bad(n text, subj text default 'Hello there', b text default 'A long enough message') returns text language plpgsql as $$ begin perform public.org_send_email(pg_temp.r(n), subj, b); return 'ALLOWED'; exception when others then return sqlerrm; end $$;
@@ -24,7 +27,7 @@ do $$ declare o jsonb; x bigint; s jsonb; begin
   perform set_config('t.me','help@x.invalid',false); assert pg_temp.bad('Lena Lead') like 'Only%'; begin perform public.org_send_overview(); raise 'LEAK'; exception when insufficient_privilege then null; end;
   perform set_config('t.me','top@x.invalid',false); o := public.org_send_overview();
   assert not (o->>'ready')::boolean and pg_temp.bad('Lena Lead') like '%set up yet%'; assert o::text not like '%@%', 'no addresses';
-  assert o->'events'->'beach' = '{"picked":3,"has_lead":true,"i_picked":true}', o::text; assert jsonb_array_length(o->'people')=3, o::text;
+  assert o->'events'->'beach' = '{"asked":null,"picked":3,"has_lead":true,"i_picked":true,"has_group":false,"who":["Hal Helper","Lena Lead"]}', o::text; assert jsonb_array_length(o->'people')=4 and jsonb_array_length(o->'copied')=2, o::text;
   assert (select p->'needs_group' from jsonb_array_elements(o->'people') p where p->>'name'='Lena Lead')='["beach"]' and (select p->'could_lead' from jsonb_array_elements(o->'people') p where p->>'name'='Hal Helper')='["hike"]';
   insert into vault.decrypted_secrets values ('resend_api_key','k');
   assert pg_temp.bad('No Mail') like '%no email%' and pg_temp.bad('Gone') like '%no email%' and pg_temp.bad('Top "One" (Boss)') like '%no email%' and pg_temp.bad('Lena Lead','x') like '%subject%' and pg_temp.bad('Lena Lead','Hello','hi') like '%message%';
@@ -33,8 +36,18 @@ do $$ declare o jsonb; x bigint; s jsonb; begin
   assert public.org_send_result(x)='waiting'; insert into net._http_response values (1,200); assert public.org_send_result(x)='sent'; update net._http_response set status_code=403; assert public.org_send_result(x)='failed';
   assert pg_temp.bad('Lena Lead') like '%10 minutes%'; assert (select count(*) from private.lead_nudges)=1 and (select t from private.log)='emailed Lena Lead from the site';
   assert pg_temp.bad('Dee Dir')='ALLOWED'; assert (select body->'to'->>0 from net.sent order by id desc limit 1)='dee@x.invalid';
+  x := public.org_send_group('beach','Beach: who leads?','Hi everyone, who would lead?'); select body into s from net.sent order by id desc limit 1;
+  assert s->'to'='["top@x.invalid"]' and s->'cc'='["two@x.invalid"]' and s->'reply_to'='["top@x.invalid","two@x.invalid"]' and s->'bcc' @> '["lead@x.invalid","help@x.invalid"]' and jsonb_array_length(s->'bcc')=2, s::text;
+  assert public.org_send_result(x)='waiting' and (select count(*) from private.organizer_emails where topic='group:beach' and request_id is not null)=2;
+  begin perform public.org_send_group('beach','Beach again','Hi everyone, once more'); raise 'LEAK'; exception when raise_exception then assert sqlerrm like '%already emailed%', sqlerrm; end;
+  begin perform public.org_send_group('nothing','Hello','Hi everyone, hello there'); raise 'LEAK'; exception when raise_exception then assert sqlerrm like 'No one%', sqlerrm; end;
+  begin perform public.org_set_group_link('beach','https://wa.me/5550100'); raise 'LEAK'; exception when raise_exception then assert sqlerrm like '%invite link%', sqlerrm; end;
+  begin perform public.org_set_group_link('hike','https://chat.whatsapp.com/ABCDEFGHIJKLMNOP'); raise 'LEAK'; exception when raise_exception then assert sqlerrm like '%lead first%', sqlerrm; end;
+  perform public.org_set_group_link('beach',' https://chat.whatsapp.com/ABCDEFGHIJKLMNOP '); assert (select chat_link from public.cluster_leads)='https://chat.whatsapp.com/ABCDEFGHIJKLMNOP' and (select count(*) from private.lead_steps)=1;
   insert into private.organizer_emails (by_roster,to_roster) select pg_temp.r('Dee Dir'),pg_temp.r('Dee Dir') from generate_series(1,25); assert pg_temp.bad('Hal Helper') like '%25 emails%';
   perform set_config('t.me','help@x.invalid',false); assert public.org_send_result(x) is null;
+  begin perform public.org_set_group_link('beach','https://chat.whatsapp.com/ZZZZZZZZZZZZZZZZ'); raise 'LEAK'; exception when insufficient_privilege then null; end;
+  begin perform public.org_send_group('beach','Hello','Hi everyone, hello there'); raise 'LEAK'; exception when insufficient_privilege then null; end;
 end $$;
 set role anon; do $$ begin perform public.org_send_overview(); raise 'LEAK'; exception when insufficient_privilege then null; end $$; reset role;
 set role authenticated; do $$ begin perform private.org_send_address(null); raise 'LEAK'; exception when insufficient_privilege then null; end $$; reset role;

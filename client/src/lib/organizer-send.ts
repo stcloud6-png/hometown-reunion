@@ -6,10 +6,10 @@ import { DASHBOARD_HIDDEN_IDS, HIDDEN_PILL_IDS, supabaseRpc } from "@/lib/reunio
 import { firstName } from "@/lib/messaging";
 
 type Opts = { stub: boolean; accessToken: string | null };
-export interface SendEvent { picked: number; has_lead: boolean; i_picked: boolean }
+export interface SendEvent { picked: number; has_lead: boolean; i_picked: boolean; has_group: boolean; who: string[]; asked: string | null }
 export interface SendPerson { roster_id: string; name: string; needs_group: string[]; could_lead: string[]; last_emailed: string | null }
-export interface SendOverview { ready: boolean; left_today: number; events: Record<string, SendEvent>; people: SendPerson[] }
-export type SendTopic = "group" | "lead" | "own";
+export interface SendOverview { ready: boolean; left_today: number; copied: string[]; events: Record<string, SendEvent>; people: SendPerson[] }
+export type SendTopic = "group" | "lead" | "own" | "everyone";
 export interface Draft { topic: SendTopic; subject: string; body: string; activityId: string | null }
 
 const WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
@@ -19,10 +19,27 @@ const PHRASE: Record<string, string> = { "rooftop-dinner-casco": "the rooftop di
 const phrase = (id: string, label: (id: string) => string) => PHRASE[id] ?? label(id);
 const list = (xs: string[]) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
+const HIDDEN = new Set<string>([...DASHBOARD_HIDDEN_IDS, ...HIDDEN_PILL_IDS]);
+/** Events with no lead that at least 3 classmates want: worth asking everyone who picked them. */
+export function needLead(o: SendOverview): string[] {
+  return Object.keys(o.events).filter((id) => !HIDDEN.has(id) && !o.events[id].has_lead && o.events[id].picked >= 3 && o.events[id].who.length > 0)
+    .sort((a, b) => o.events[b].picked - o.events[a].picked || a.localeCompare(b));
+}
+/** One message to everyone who picked an event: who would like to lead it? The top-level organizers are copied. */
+export function everyoneDraft(id: string, o: SendOverview, label: (id: string) => string): Draft {
+  const ev = label(id), chiva = id === "cruise-87", n = o.events[id].who.length;
+  return { topic: "everyone", activityId: id, subject: `${ev}: who'd like to lead it?`, body: [
+    "Hi everyone,",
+    `${word(n)} of you picked ${chiva ? "Chiva 87, our Chiva bus experience," : phrase(id, label)} for reunion week, but it doesn't have a lead yet. Would one of you like to take it on?`,
+    `It mostly means starting a WhatsApp group${chiva ? ", picking an evening and asking about hiring a bus. There's a link to a private Chiva company under Chiva 87 on the Group dashboard to get you started" : " and picking a day"}. If two of you want to do it together, even better.`,
+    `If you're up for it, just reply to this email. Or sign in at bhs87.com, open the Group dashboard, and volunteer under ${ev}.`,
+    `${list(o.copied.map(firstName))} are copied here and happy to help you get it going.`,
+    "Thanks!"].join("\n\n") };
+}
+
 /** Events with no lead that enough classmates want, most wanted first. */
 export function leadable(p: SendPerson, o: SendOverview): string[] {
-  const hidden = new Set<string>([...DASHBOARD_HIDDEN_IDS, ...HIDDEN_PILL_IDS]);
-  return p.could_lead.filter((id) => !hidden.has(id) && (o.events[id]?.picked ?? 0) >= 3).sort((a, b) => o.events[b].picked - o.events[a].picked || a.localeCompare(b));
+  return p.could_lead.filter((id) => !HIDDEN.has(id) && (o.events[id]?.picked ?? 0) >= 3).sort((a, b) => o.events[b].picked - o.events[a].picked || a.localeCompare(b));
 }
 
 /** To an event lead with no WhatsApp group link yet (owner's wording, 2026-12-22). */
@@ -68,8 +85,8 @@ export function sendError(e: unknown): string {
   try { return (JSON.parse(m.slice(m.indexOf("{"))) as { message?: string }).message || m; } catch { return m; }
 }
 
-const stubState: SendOverview = { ready: true, left_today: 25,
-  events: { coronado: { picked: 9, has_lead: true, i_picked: true }, "rooftop-dinner-casco": { picked: 5, has_lead: false, i_picked: false }, hiking: { picked: 4, has_lead: false, i_picked: false } },
+const stubState: SendOverview = { ready: true, left_today: 25, copied: ["Frank Demo", "John Demo", "Ralph Demo"],
+  events: { coronado: { picked: 9, has_lead: true, i_picked: true, has_group: false, who: ["Demo Lead"], asked: null }, "cruise-87": { picked: 5, has_lead: false, i_picked: false, has_group: false, who: ["Al A", "Bo B", "Cy C", "Di D", "Ed E"], asked: null }, "rooftop-dinner-casco": { picked: 5, has_lead: false, i_picked: false, has_group: false, who: ["Sample Helper"], asked: null }, hiking: { picked: 4, has_lead: false, i_picked: false, has_group: false, who: ["Sample Helper"], asked: null } },
   people: [
     { roster_id: "s1", name: "Demo Lead", needs_group: ["coronado"], could_lead: [], last_emailed: null },
     { roster_id: "s2", name: "Sample Helper", needs_group: [], could_lead: ["hiking", "rooftop-dinner-casco"], last_emailed: null },
@@ -80,6 +97,14 @@ export async function fetchSendOverview(o: Opts): Promise<SendOverview> {
 export async function sendEmail(o: Opts, p: SendPerson, d: Draft): Promise<number> {
   if (o.stub) { stubState.left_today--; stubState.people.find((x) => x.roster_id === p.roster_id)!.last_emailed = new Date().toISOString(); return 1; }
   return supabaseRpc<number>("org_send_email", { p_roster_id: p.roster_id, p_subject: d.subject, p_body: d.body, p_topic: d.topic, p_activity_id: d.activityId }, o.accessToken);
+}
+export async function sendEveryone(o: Opts, d: Draft): Promise<number> {
+  if (o.stub) { const e = stubState.events[d.activityId!]; e.asked = new Date().toISOString(); stubState.left_today -= e.who.length; return 1; }
+  return supabaseRpc<number>("org_send_group", { p_activity_id: d.activityId, p_subject: d.subject, p_body: d.body }, o.accessToken);
+}
+export async function postGroupLink(o: Opts, activityId: string, link: string): Promise<void> {
+  if (o.stub) { stubState.events[activityId].has_group = true; return; }
+  await supabaseRpc("org_set_group_link", { p_activity_id: activityId, p_link: link.trim() }, o.accessToken);
 }
 /** Waits up to about 15 seconds for the email service's answer. */
 export async function waitForResult(o: Opts, id: number): Promise<"sent" | "failed" | "waiting"> {

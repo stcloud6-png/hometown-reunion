@@ -190,6 +190,8 @@ export function describeChange(c: { action: string; name: string | null; reunion
       return c.new === "turned off" ? `turned off the demo code for ${c.name ?? "a guest"}` : `created a demo code for ${c.name ?? "a guest"}`;
     case "message":
       return c.new ?? "sent a message";
+    case "group_link":
+      return `posted the WhatsApp group link for ${activityLabel(c.name ?? "an event")}`;
     case "event_detail":
       return `set the ${c.name ?? "event"} location to ${c.new ?? ""}`;
     default:
