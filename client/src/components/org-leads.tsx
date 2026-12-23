@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { OrgSendPanel } from "@/components/org-send";
 import { LeadProgressPanel } from "@/components/event-page";
 import { PhotoShootOverviewPanel } from "@/components/photo-shoot-ask";
 import { cn } from "@/lib/utils";
@@ -180,6 +181,7 @@ export function OrgLeadsTab({ opts, activities, search }: { opts: Opts; activiti
           : <>Event leads and organizer roles. Ralph, John and Frank (top level) can make changes; tell one of them if something needs fixing.</>}
       </p>
       {data.can_manage && <PhotoShootOverviewPanel opts={opts} />}
+      {data.can_manage && <OrgSendPanel opts={opts} activities={activities} />}
       <LeadProgressPanel opts={opts} activities={activities} />
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Event leads</h3>

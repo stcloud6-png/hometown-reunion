@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { fetchSendOverview, sendError, suggestions } from "@/lib/organizer-send";
+const o = await fetchSendOverview({ stub: true, accessToken: null });
+const label = (id: string) => ({ coronado: "Coronado Beach", hiking: "Hiking", "rooftop-dinner-casco": "Rooftop dinner casco" })[id] ?? id;
+const [g, l, ...rest] = suggestions(o, label);
+assert.equal(rest.length, 0);
+assert.ok(g.draft.body.startsWith("Hi Demo,\n\nNine of us have picked Coronado Beach for reunion week, so your event is a popular one."));
+assert.equal(g.draft.activityId, "coronado");
+assert.ok(l.draft.body.includes("5 classmates have picked the rooftop dinner in Casco and 4 picked hiking, and neither has a lead yet. You offered to help, so would you like to lead one or both?"), l.draft.body);
+assert.equal(l.draft.subject, "Would you like to lead the rooftop dinner in Casco or hiking?");
+o.events.hiking.picked = 2;
+assert.ok(suggestions(o, label)[1].draft.body.includes("and it doesn't have a lead yet"));
+assert.equal(sendError(new Error('Supabase request failed (400): {"code":"P0001","message":"Try later."}')), "Try later.");
+console.log("organizer-send: ok");
