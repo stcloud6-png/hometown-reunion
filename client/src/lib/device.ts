@@ -24,10 +24,10 @@ function parse(raw: string | null): Answer | null {
   } catch { return null; }
 }
 function readAnswer(): Answer | null {
-  try {
-    // A shared answer belongs to this tab only and wins over an older "own" one.
-    return parse(window.sessionStorage.getItem(ANSWER_KEY)) ?? parse(window.localStorage.getItem(ANSWER_KEY)) ?? memoryAnswer;
-  } catch { return memoryAnswer; }
+  // Each store on its own: a browser may block one and allow the other.
+  const read = (which: "sessionStorage" | "localStorage") => { try { return parse(window[which].getItem(ANSWER_KEY)); } catch { return null; } };
+  // A shared answer belongs to this tab only and wins over an older "own" one.
+  return read("sessionStorage") ?? read("localStorage") ?? memoryAnswer;
 }
 
 /** The answer given by this person on this device; someone else signing in is asked again. */
