@@ -1,3 +1,4 @@
+import { writeDeviceAnswer } from "@/lib/device";
 import assert from "node:assert/strict";
 import {
   buildClassEvents, checkChoice, toggleChoice, applyAnswersToSlots, answersAfterCalendarEdit,
@@ -266,6 +267,7 @@ assert.ok(!DASHBOARD_HIDDEN_IDS.includes("cruise-87"));
   const mem: Record<string, string> = {};
   const g = globalThis as unknown as { window: { name: string; localStorage: Storage } };
   g.window = { name: "", localStorage: { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; } } as unknown as Storage };
+  writeDeviceAnswer("own", "demo@x.invalid"); // since 2026-12-24 only a person's own device is remembered (tests/device.test.ts has the rest)
   storage.set("hr-access-token", "tok-1");
   g.window.name = ""; // phone browser dropped window.name on refresh
   assert.equal(storage.get("hr-access-token"), "tok-1");

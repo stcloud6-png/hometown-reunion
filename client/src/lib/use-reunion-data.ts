@@ -13,6 +13,8 @@ import {
   mergeActivities,
   DEMO_PEOPLE,
   STORAGE_KEYS,
+  clearSignIn,
+  saveSignIn,
   storage,
   supabaseAuth,
   supabaseRest,
@@ -107,6 +109,7 @@ import { registerLiveTickets } from "./class-events";
 const PHOTO_BUCKET = "missing-photos";
 const newPhotoPath = () => `uploads/${crypto.randomUUID()}.jpg`;
 
+import { sharedAndIdle } from "@/lib/device";
 const PENDING_CLAIM_KEY = "czr-pending-claim";
 export interface PendingClaim { rosterId: string | null; name: string }
 export function readPendingClaim(): PendingClaim | null {
@@ -160,6 +163,8 @@ interface Session {
 }
 
 function loadStoredSession(): Session | null {
+  // Shared device, left open too long: don't sign them back in.
+  if (sharedAndIdle(storage.get<string>(STORAGE_KEYS.email))) { clearSignIn(); return null; }
   const accessToken = storage.get<string>(STORAGE_KEYS.accessToken);
   const refreshToken = storage.get<string>(STORAGE_KEYS.refreshToken);
   const email = storage.get<string>(STORAGE_KEYS.email);
@@ -390,13 +395,9 @@ export function useReunionData(options: { stub?: boolean } = {}) {
   const persistSession = useCallback((next: Session | null) => {
     setSession(next);
     if (next) {
-      storage.set(STORAGE_KEYS.accessToken, next.accessToken);
-      storage.set(STORAGE_KEYS.refreshToken, next.refreshToken);
-      storage.set(STORAGE_KEYS.email, next.email);
+      saveSignIn(next);
     } else {
-      storage.del(STORAGE_KEYS.accessToken);
-      storage.del(STORAGE_KEYS.refreshToken);
-      storage.del(STORAGE_KEYS.email);
+      clearSignIn();
     }
   }, []);
 
