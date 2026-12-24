@@ -38,6 +38,8 @@ import { PhotoTagReviewDialog, PhotoTagReviewNotice } from "@/components/photo-t
 import { VenueDialog } from "@/components/venue-dialog";
 import { PhotoShootDialog, PhotoShootNotice, PhotoShootProvider } from "@/components/photo-shoot";
 import { PhotoShootAsk, PhotoShootOrgNotice, type TodoItem } from "@/components/photo-shoot-ask";
+import { DeviceAsk, useSharedIdleSignOut } from "@/components/device-ask";
+import { deviceAnswerFor } from "@/lib/device";
 import { canAddMissingPhoto, needsMissingPhoto, readSnoozed, saveSnooze } from "@/lib/missing-photo-prompt";
 import { fetchPhotoMine, savePhotoAnswer, type PhotoMine } from "@/lib/photo-shoot";
 import { EventJoinPrompt, EventPageDialog, LeadNudgeNotice } from "@/components/event-page";
@@ -105,6 +107,11 @@ export default function Home() {
   const [chosenTab, setTab] = useState<"entry" | "dashboard">(initialTabFromUrl);
   const { dark, toggle } = useDarkMode();
   const data = useReunionData({ stub: STUB });
+  // "Is this your own device?" (owner, 2026-12-24): first thing after signing in on a device, before every other pop-up.
+  const [deviceDone, setDeviceDone] = useState<string | null>(null); // closed without an answer: asks again next visit
+  const deviceAsk = !!data.sessionEmail && deviceDone !== data.sessionEmail && !deviceAnswerFor(data.sessionEmail);
+  useEffect(() => { if (!data.sessionEmail) setDeviceDone(null); }, [data.sessionEmail]);
+  useSharedIdleSignOut(data.sessionEmail, data.signOut);
   const [showPills, setShowPills] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
   // Not signed in and no Maintenance PIN (owner, 2026-12-22): no "My availability" or "Group dashboard", just "Sign-in Here".
@@ -262,7 +269,7 @@ export default function Home() {
   };
   const photoQuestionFirst = photoLoading || photoAsk || photoOpen || !!(photoMine?.due && photoMine.details);
   const photoFirst = photoQuestionFirst || missingDue || missingAsk;
-  const otherPopupOpen = leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
+  const otherPopupOpen = deviceAsk || leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
     || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
   useEffect(() => {
     if (!canSeePaidList) { setDuePoll(null); return; }
@@ -784,14 +791,15 @@ export default function Home() {
         onActive={setOrgQuestionShowing}
         accessToken={data.accessToken}
         // wait until the welcome, "since your last visit" and attendance notices are closed
-        enabled={!STUB && org.status.is_organizer && !org.status.welcome_due && !(org.status.unseen?.length) && !org.reminder.due && !organizerOpen && !julyOpen && !yearbookOpen}
+        enabled={!STUB && !deviceAsk && org.status.is_organizer && !org.status.welcome_due && !(org.status.unseen?.length) && !org.reminder.due && !organizerOpen && !julyOpen && !yearbookOpen}
         onAction={promptAction}
       />
       <LeadSignInNudge opts={dirOpts} activities={data.activities}
         enabled={!STUB && isLead && !otherPopupOpen && !myInfoOpen && !photoFirst}
         onOpen={(id, step) => { setLeadFocus(id); setLeadStep(step ?? null); setLeadOpen(true); }} onSaved={() => void data.refresh()} />
       <LeadDashboard open={leadOpen} onOpenChange={(v) => { setLeadOpen(v); if (!v) setLeadStep(null); }} startStep={leadStep} opts={dirOpts} activities={data.activities} focus={leadFocus} onChanged={() => void data.refresh()} />
-      <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />
+      <DeviceAsk open={deviceAsk} email={data.sessionEmail} opts={dirOpts} onDone={() => setDeviceDone(data.sessionEmail)} />
+      {!deviceAsk && <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />}
       <PollsDialog open={pollsOpen} onOpenChange={setPollsOpen} opts={dirOpts} canView={canSeePaidList} focusCode={pollCode} onLoaded={setPolls}
         onSignIn={() => { setPollsOpen(false); goSignIn(); }} />
       <PollSigninPrompt due={duePollShow ? duePoll : null} opts={dirOpts} onClose={() => { setDuePollShow(false); setDuePoll(null); }}

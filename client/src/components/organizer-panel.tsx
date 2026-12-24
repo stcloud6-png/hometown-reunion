@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { TshirtOrders } from "@/components/tshirt-orders";
 import type { TshirtApi } from "@/lib/tshirts";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DeviceStatsPanel } from "@/components/device-ask";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -477,7 +478,7 @@ export function OrganizerPanel({ org, tshirts, open, onOpenChange, initialTab, a
             {isOrg && <TabsContent value="polls"><OrgPollsTab opts={popts} start={pollStart} onStartUsed={onPollStartUsed} /></TabsContent>}
             {isOrg && <TabsContent value="prompts"><MyPromptsTab opts={popts} onAction={onPromptAction} /></TabsContent>}
             {isOrg && org.status.top_level && <TabsContent value="demo" className="min-w-0"><DemoCodesTab opts={popts} /></TabsContent>}
-            {isOrg && <TabsContent value="history"><HistoryTab org={org} /></TabsContent>}
+            {isOrg && <TabsContent value="history" className="space-y-4"><DeviceStatsPanel opts={popts} /><HistoryTab org={org} /></TabsContent>}
             {tshirts && shirtReunions.map((r) => (
               <TabsContent key={r.code} value={`tshirts-${r.code}`} className="min-w-0"><TshirtOrders api={tshirts} reunion={r.code} label={r.label} opts={popts} onRequestDecided={onShirtRequestDecided} /></TabsContent>
             ))}

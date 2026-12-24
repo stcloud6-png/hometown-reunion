@@ -9,6 +9,7 @@ const outdir = "/tmp/reunion-unit";
 await mkdir(outdir, { recursive: true });
 tests.push("tests/cluster-phones.test.ts");
 tests.push("tests/name-claims.test.ts");
+tests.push("tests/device.test.ts");
 tests.push("tests/organizer-send.test.ts");
 let failed = 0;
 for (const entry of tests) {

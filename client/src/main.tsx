@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
-import { STORAGE_KEYS, parseAuthHashFragment, storage, supabaseAuth } from "@/lib/reunion";
+import { parseAuthHashFragment, saveSignIn, supabaseAuth } from "@/lib/reunion";
 
 // Supabase's magic-link redirect lands on this site as
 // `#access_token=...&refresh_token=...&...` (or, in this app's flow, as a
@@ -16,9 +16,7 @@ async function resolveAuthRedirect() {
   if (hash.includes("access_token=")) {
     const { accessToken, refreshToken, email } = parseAuthHashFragment(hash);
     if (accessToken && refreshToken) {
-      storage.set(STORAGE_KEYS.accessToken, accessToken);
-      storage.set(STORAGE_KEYS.refreshToken, refreshToken);
-      if (email) storage.set(STORAGE_KEYS.email, email);
+      saveSignIn({ accessToken, refreshToken, email });
     }
     window.location.hash = "#/";
     return;
@@ -31,9 +29,7 @@ async function resolveAuthRedirect() {
     try {
       const result = await supabaseAuth.verifyMagicLink(tokenHash);
       const user = await supabaseAuth.getUser(result.access_token);
-      storage.set(STORAGE_KEYS.accessToken, result.access_token);
-      storage.set(STORAGE_KEYS.refreshToken, result.refresh_token);
-      if (user.email) storage.set(STORAGE_KEYS.email, user.email);
+      saveSignIn({ accessToken: result.access_token, refreshToken: result.refresh_token, email: user.email });
     } catch {
       // Leave the error to be surfaced by the page itself (linkError state).
     }

@@ -1169,6 +1169,8 @@ export function exportAvailabilityCsv(people: Person[], activities: Activity[], 
   URL.revokeObjectURL(url);
 }
 
+import { clearDeviceAnswer, deviceAnswerFor, deviceIsOwn, SHARED_CLEANUP, touchActivity, writeDeviceAnswer, type DeviceOwner } from "@/lib/device";
+
 // ---------------------------------------------------------------------------
 // Storage — window.name-backed key/value store
 // ---------------------------------------------------------------------------
@@ -1218,19 +1220,46 @@ function readLocal(): Record<string, unknown> {
   }
 }
 
-function readStore(): Record<string, unknown> {
-  return { ...readWindowName(), ...readLocal() };
+// 2026-12-24: who is signed in is kept in localStorage only on a device its owner said is theirs (or that was already
+// remembered before the question existed). Otherwise it lives in sessionStorage: gone when the tab or browser closes.
+const PRIVATE_KEYS = ["hr-email", "hr-access-token", "hr-refresh-token", "hr-my-identity"];
+
+function readSession(): Record<string, unknown> {
+  try {
+    return parseStore(window.sessionStorage.getItem(LOCAL_KEY));
+  } catch {
+    return {};
+  }
 }
 
-function writeStore(store: Record<string, unknown>): void {
-  const json = JSON.stringify(store);
+function isRemembered(): boolean {
+  return deviceIsOwn() || "hr-refresh-token" in readLocal();
+}
+
+function readStore(): Record<string, unknown> {
+  return { ...readWindowName(), ...readSession(), ...readLocal() };
+}
+
+function writeStore(store: Record<string, unknown>, remember = isRemembered()): void {
+  let kept = store;
+  try {
+    if (remember) window.sessionStorage.removeItem(LOCAL_KEY);
+    else {
+      const entries = Object.entries(store);
+      window.sessionStorage.setItem(LOCAL_KEY, JSON.stringify(Object.fromEntries(entries.filter(([k]) => PRIVATE_KEYS.includes(k)))));
+      kept = Object.fromEntries(entries.filter(([k]) => !PRIVATE_KEYS.includes(k)));
+    }
+  } catch {
+    /* sessionStorage blocked: window.name below holds it for this tab */
+  }
+  const json = JSON.stringify(kept);
   try {
     window.name = STORE_PREFIX + json;
   } catch {
     /* ignore */
   }
   try {
-    window.localStorage.setItem(LOCAL_KEY, json);
+    window.localStorage.setItem(LOCAL_KEY, remember ? json : JSON.stringify(Object.fromEntries(Object.entries(kept).filter(([k]) => !PRIVATE_KEYS.includes(k)))));
   } catch {
     /* storage blocked (private mode, sandboxed preview): window.name still holds it */
   }
@@ -1275,6 +1304,40 @@ const STORAGE_KEYS = {
    * volunteer sign-up, independent of the Roll Call magic-link auth session. */
   myIdentity: "hr-my-identity",
 } as const;
+
+/** Saves a fresh sign-in. A different person than the one this device was remembered for is asked again. */
+export function saveSignIn(s: { accessToken: string; refreshToken: string; email?: string }): void {
+  const store = readStore();
+  for (const k of [STORAGE_KEYS.accessToken, STORAGE_KEYS.refreshToken, STORAGE_KEYS.email]) delete store[k];
+  store[STORAGE_KEYS.accessToken] = s.accessToken;
+  store[STORAGE_KEYS.refreshToken] = s.refreshToken;
+  if (s.email) store[STORAGE_KEYS.email] = s.email;
+  const own = deviceAnswerFor(s.email) === "own";
+  if (!own) clearDeviceAnswer();
+  touchActivity();
+  writeStore(store, own);
+}
+
+/** The answer to "Is this your own device?": moves the sign-in to where it belongs. */
+export function saveDeviceAnswer(kind: DeviceOwner, email: string): void {
+  const store = readStore();
+  writeDeviceAnswer(kind, email);
+  touchActivity();
+  writeStore(store, kind === "own");
+}
+
+/** Signs this browser out. On a shared device nothing about the person stays behind. */
+export function clearSignIn(): void {
+  const shared = deviceAnswerFor(storage.get<string>(STORAGE_KEYS.email)) === "shared";
+  const store = readStore();
+  for (const k of [STORAGE_KEYS.accessToken, STORAGE_KEYS.refreshToken, STORAGE_KEYS.email]) delete store[k];
+  if (shared) {
+    delete store[STORAGE_KEYS.myIdentity];
+    for (const k of SHARED_CLEANUP) { try { window.localStorage.removeItem(k); } catch { /* storage blocked */ } }
+  }
+  clearDeviceAnswer();
+  writeStore(store, false);
+}
 
 export interface MyIdentity {
   name: string;
