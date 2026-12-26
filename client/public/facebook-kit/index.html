@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Facebook group kit | BHS 87</title>
+  <meta name="description" content="Ready-made posts for the BHS '87 Facebook group's moderators." />
+  <link rel="canonical" href="https://bhs87.com/facebook-kit" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#2d5242" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BHS87 · Balboa High School Class of 1987" />
+  <meta property="og:url" content="https://bhs87.com/facebook-kit" />
+  <meta property="og:title" content="BHS '87 Facebook group kit" />
+  <meta property="og:description" content="Ready-made posts for the BHS '87 Facebook group's moderators." />
+  <meta property="og:image" content="https://bhs87.com/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Balboa High School, The Class of 1987, 40th Reunion logo" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/reunion-logo.jpg" />
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link href="https://api.fontshare.com/v2/css?f[]=boska@500,600&f[]=switzer@400,500,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: hsl(42 30% 96%); --fg: hsl(30 14% 13%); --card: hsl(43 40% 99%);
+      --border: hsl(40 13% 85%); --muted: hsl(30 8% 40%); --primary: hsl(156 30% 25%);
+      --primary-fg: hsl(42 38% 98%); --accent: hsl(38 34% 89%);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: hsl(30 10% 9%); --fg: hsl(40 20% 92%); --card: hsl(30 9% 12%);
+        --border: hsl(30 8% 22%); --muted: hsl(40 8% 66%); --primary: hsl(156 30% 52%);
+        --primary-fg: hsl(30 10% 9%); --accent: hsl(30 9% 17%);
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 "Switzer", system-ui, -apple-system, "Segoe UI", sans-serif; }
+    a { color: var(--primary); }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+    header.top { border-bottom: 1px solid var(--border); }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-weight: 600; font-size: 14px; }
+    .brand img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+    .btn { display: inline-block; background: var(--primary); color: var(--primary-fg); text-decoration: none; font-weight: 600; border-radius: 999px; padding: 12px 28px; }
+    .btn.small { padding: 7px 16px; font-size: 14px; }
+    .hero { text-align: center; padding: 48px 0 32px; }
+    .hero img { width: 112px; height: 112px; border-radius: 50%; box-shadow: 0 4px 16px rgb(0 0 0 / .15); }
+    .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: var(--muted); margin: 16px 0 4px; }
+    h1, h2, h3 { font-family: "Boska", Georgia, serif; line-height: 1.2; }
+    h1 { font-size: clamp(30px, 5vw, 44px); margin: 0 0 12px; }
+    .lede { font-size: 18px; color: var(--muted); max-width: 640px; margin: 0 auto 24px; }
+    .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+    section { padding: 28px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 28px; margin: 0 0 16px; }
+    .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .card h3 { font-size: 19px; margin: 0 0 6px; }
+    .card p { margin: 0; font-size: 15px; }
+    ol.steps { padding-left: 22px; } ol.steps li { margin-bottom: 8px; }
+    dl.dates { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+    dl.dates dt { font-weight: 600; } dl.dates dd { margin: 0; }
+    details { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
+    summary { cursor: pointer; font-weight: 600; }
+    details p { margin: 8px 0 0; }
+    .cta { text-align: center; background: var(--accent); border-radius: 16px; padding: 32px 20px; margin: 12px 0 36px; border: none; }
+    footer { border-top: 1px solid var(--border); padding: 22px 0; text-align: center; font-size: 13px; color: var(--muted); }
+  </style>
+  <style>
+    .hero { padding: 28px 0 18px; text-align: left; }
+    .hero .lede { margin: 0; }
+    .item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .item.done { opacity: .72; }
+    .item h3 { margin: 0 0 2px; font-size: 20px; }
+    .when { font-weight: 600; color: var(--primary); margin: 0 0 8px; }
+    textarea { width: 100%; font: inherit; font-size: 15px; line-height: 1.5; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; resize: vertical; }
+    input[type=url] { width: 100%; font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+    .b { font: inherit; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 12px 16px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; text-decoration: none; }
+    .b.go { background: #1b5fbf; border-color: #1b5fbf; color: #fff; }
+    .b:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+    .tick { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
+    .tick input { width: 22px; height: 22px; }
+    .status { font-size: 14px; margin: 8px 0 0; color: var(--muted); }
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; width: max-content; max-width: 90vw; text-align: center; }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/reunion-logo.jpg" alt="" width="36" height="36" />BHS87 · Class of 1987</a>
+      <a class="btn small" href="/">Find my name</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <h1>Facebook group kit</h1>
+      <p class="lede">For the group's moderators. The posts are written. Read each one, change what you like, and press the blue button: it copies the post and opens the group. Nothing is posted until you press Post or Schedule on Facebook.</p>
+      <p class="when" id="progress" role="status"></p>
+    </div>
+
+    <section aria-labelledby="s1">
+      <h2 id="s1">1. Link your group (once)</h2>
+      <label for="group">Open the group on Facebook, copy its web address and paste it here.</label>
+      <input type="url" id="group" inputmode="url" autocomplete="off" placeholder="https://www.facebook.com/groups/…" />
+      <p class="status" id="group-status" role="status"></p>
+    </section>
+
+    <section aria-labelledby="s2">
+      <h2 id="s2">2. Pin these three</h2>
+      <ol class="steps">
+        <li>Press <strong>Copy and open the group</strong>, tap <strong>Write something…</strong>, paste, and press <strong>Post</strong>.</li>
+        <li>On the new post, tap <strong>⋯</strong> and choose <strong>Pin to Featured</strong> (some versions say Pin post).</li>
+      </ol>
+      <div id="pins"></div>
+    </section>
+
+    <section aria-labelledby="s3">
+      <h2 id="s3">3. Schedule the rest</h2>
+      <p>Do these in one sitting and Facebook publishes them for you on the day.</p>
+      <ol class="steps">
+        <li>Press <strong>Copy and open the group</strong>, tap <strong>Write something…</strong> and paste.</li>
+        <li>Tap the <strong>calendar or clock</strong> next to <strong>Post</strong>, choose the date shown here, and press <strong>Schedule</strong>.</li>
+      </ol>
+      <p class="note">Morning works well, around 10 AM. If Facebook won't take a date that far ahead, leave it and use the calendar reminders. To change a scheduled post, look under Scheduled posts in the group's admin tools.</p>
+      <p><button type="button" class="b" id="ics">Add reminders to my calendar</button></p>
+      <div id="posts"></div>
+    </section>
+
+    <section>
+      <h2>Keep off Facebook</h2>
+      <p>Phone numbers, email addresses, WhatsApp group links, payment details, the class photo's time and place, and what to say at the marina gate. Classmates find those after they sign in.</p>
+      <p class="note">Your changes and ticks are saved on this device only. <button type="button" class="b" id="reset">Start over</button></p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      BHS87 · Balboa High School Class of 1987 ·
+      <a href="/">Planner</a> · <a href="/about">About &amp; FAQ</a> · <a href="/class-of-1987">Class of 1987</a>
+    </div>
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (function () {
+    var KEY = "bhs87-fb-kit", FEED = "https://www.facebook.com/groups/feed/";
+    var state = { group: "", done: {}, text: {} };
+    try { var s = JSON.parse(localStorage.getItem(KEY) || "{}"); state.group = groupUrl(s.group) || ""; state.done = s.done || {}; state.text = s.text || {}; } catch (e) {}
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+    function $(id) { return document.getElementById(id); }
+
+    // Only a Facebook group address is ever opened: /groups/<name or number> or a /share/g/<code> link.
+    function groupUrl(v) {
+      v = String(v || "").trim();
+      if (!v) return null;
+      if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+      try {
+        var u = new URL(v);
+        if (!/^((www|m|web)\.)?facebook\.com$/i.test(u.hostname)) return null;
+        var m = u.pathname.match(/^\/(groups|share\/g)\/([A-Za-z0-9._-]+)/);
+        return m && m[2] !== "feed" ? "https://www.facebook.com/" + m[1] + "/" + m[2] + "/" : null;
+      } catch (e) { return null; }
+    }
+    function toast(msg) {
+      var el = $("toast"); el.textContent = msg; el.classList.add("show");
+      clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove("show"); }, 4000);
+    }
+    // Copies at once, inside the tap, so it's done before Facebook opens.
+    function copy(area) {
+      var ok = false;
+      try { area.focus({ preventScroll: true }); area.select(); area.setSelectionRange(0, area.value.length); ok = document.execCommand("copy"); area.blur(); } catch (e) {}
+      if (ok) { toast("Copied. Now paste it into the group."); return; }
+      if (navigator.clipboard) navigator.clipboard.writeText(area.value).then(function () { toast("Copied. Now paste it into the group."); }, fail); else fail();
+      function fail() { toast("Couldn't copy. Select the text and copy it."); }
+    }
+    function today() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    function nice(iso) { var p = iso.split("-"); return new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }); }
+    function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt) n.textContent = txt; return n; }
+
+    var data, count;
+    function card(p) {
+      var key = p.id, box = el("article", "item");
+      box.appendChild(el("h3", "", p.title));
+      if (p.date) {
+        var w = p.date < today() ? "Was for " + nice(p.date) + ". Date passed: skip it." : p.date === today() ? "Post today" : "Schedule for " + nice(p.date);
+        box.appendChild(el("p", "when", w));
+      }
+      var area = el("textarea"); area.rows = p.text.split("\n").length + 3; area.value = state.text[key] || p.text;
+      area.setAttribute("aria-label", "Post: " + p.title);
+      area.addEventListener("input", function () { state.text[key] = area.value; save(); });
+      box.appendChild(area);
+      var row = el("div", "row");
+      var go = el("a", "b go", "Copy and open the group"); go.target = "_blank"; go.rel = "noopener"; go.href = state.group || FEED; go.setAttribute("data-go", "");
+      go.addEventListener("click", function () { copy(area); });
+      var only = el("button", "b", "Copy only"); only.type = "button"; only.addEventListener("click", function () { copy(area); });
+      var lab = el("label", "tick"), box2 = el("input"); box2.type = "checkbox"; box2.checked = !!state.done[key];
+      lab.appendChild(box2); lab.appendChild(document.createTextNode(p.date ? "Scheduled" : "Pinned"));
+      function mark() { box.classList.toggle("done", box2.checked); }
+      box2.addEventListener("change", function () { if (box2.checked) state.done[key] = 1; else delete state.done[key]; save(); mark(); progress(); });
+      mark(); row.appendChild(go); row.appendChild(only); row.appendChild(lab); box.appendChild(row);
+      return box;
+    }
+    function progress() {
+      var all = data.pins.concat(data.posts.filter(function (p) { return p.date >= today() || state.done[p.id]; }));
+      var n = all.filter(function (p) { return state.done[p.id]; }).length;
+      $("progress").textContent = n === all.length ? "All done. Facebook takes it from here. Thank you!" : n + " of " + all.length + " done";
+    }
+    function linkState() {
+      $("group-status").textContent = state.group ? "✓ Saved. The blue buttons open your group." : "No link yet: the blue buttons open your list of groups instead.";
+      document.querySelectorAll("[data-go]").forEach(function (a) { a.href = state.group || FEED; });
+    }
+    $("group").value = state.group;
+    $("group").addEventListener("input", function () {
+      var v = this.value, g = groupUrl(v);
+      state.group = g || ""; save(); linkState();
+      if (v.trim() && !g) $("group-status").textContent = "That isn't a Facebook group address. It should start with facebook.com/groups/";
+    });
+    $("reset").addEventListener("click", function () { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); });
+
+    // One calendar file with an all-day reminder for each post still to come.
+    $("ics").addEventListener("click", function () {
+      var left = data.posts.filter(function (p) { return p.date >= today() && !state.done[p.id]; });
+      if (!left.length) { toast("Nothing left to remind you about."); return; }
+      var stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
+      var out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//bhs87.com//Facebook kit//EN"];
+      left.forEach(function (p) {
+        out.push("BEGIN:VEVENT", "UID:fb-" + p.id + "@bhs87.com", "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + p.date.replace(/-/g, ""),
+          "SUMMARY:BHS87 Facebook post: " + p.title, "DESCRIPTION:Copy it from https://bhs87.com/facebook-kit", "URL:https://bhs87.com/facebook-kit",
+          "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:BHS87 Facebook post", "TRIGGER:PT10H", "END:VALARM", "END:VEVENT");
+      });
+      out.push("END:VCALENDAR", "");
+      var a = el("a"); a.href = URL.createObjectURL(new Blob([out.join("\r\n")], { type: "text/calendar" })); a.download = "bhs87-facebook-posts.ics";
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+
+    fetch("/facebook-kit/posts.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+      data = d;
+      d.pins.forEach(function (p) { $("pins").appendChild(card(p)); });
+      d.posts.forEach(function (p) { $("posts").appendChild(card(p)); });
+      document.querySelectorAll("textarea").forEach(function (t) { t.style.height = t.scrollHeight + 4 + "px"; });
+      progress(); linkState();
+    }).catch(function () { $("progress").textContent = "The posts didn't load. Refresh the page to try again."; });
+    linkState();
+  })();
+  </script>
+</body>
+</html>
