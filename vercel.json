@@ -62,6 +62,14 @@
       "destination": "/share/index.html"
     },
     {
+      "source": "/facebook",
+      "destination": "/facebook/index.html"
+    },
+    {
+      "source": "/facebook-kit",
+      "destination": "/facebook-kit/index.html"
+    },
+    {
       "source": "/orlando-2027",
       "destination": "/orlando-2027/index.html"
     },
