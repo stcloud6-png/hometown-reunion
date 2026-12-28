@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { ArchiveProject } from "@/components/archive-project";
 import {
   MEDIA_PHOTO_BATCH, addMediaPhotos, addMediaVideo, editMedia, fetchMedia, reviewMedia, saveAlbum, videoEmbed, withdrawMedia,
   type MediaData, type MediaDetails, type MediaItem,
@@ -183,12 +184,13 @@ function Viewer({ items, index, setIndex, data, opts, onChanged }: {
   );
 }
 
-/** The Media page (signed-in classmates). bhs87.com/#/?tab=media */
+/** The Media page (signed-in classmates). bhs87.com/#/?tab=media. The AI project section: bhs87.com/#/?tab=media&s=ai */
 export function MediaDialog({ open, onOpenChange, opts, canView, onSignIn }: {
   open: boolean; onOpenChange: (v: boolean) => void; opts: Opts; canView: boolean; onSignIn: () => void;
 }) {
   const { toast } = useToast();
   const [data, setData] = useState<MediaData | null | undefined>(undefined);
+  const [section, setSection] = useState<"memories" | "ai">(() => (/[?&]s=ai\b/.test(window.location.hash) ? "ai" : "memories"));
   const [filter, setFilter] = useState<string>(ALL);
   const [adding, setAdding] = useState(false);
   const [viewIndex, setViewIndex] = useState<number | null>(null);
@@ -218,12 +220,24 @@ export function MediaDialog({ open, onOpenChange, opts, canView, onSignIn }: {
       <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] max-w-3xl overflow-y-auto p-4 sm:p-6 [&>*]:min-w-0" data-testid="dialog-media">
         <DialogHeader>
           <DialogTitle>Media</DialogTitle>
-          <DialogDescription>Photos and videos from our Balboa High days. For classmates only; please don&rsquo;t share them outside the class.</DialogDescription>
+          <DialogDescription>{section === "ai" ? "Help us collect yearbooks and school newspapers for the Class AI project." : <>Photos and videos from our Balboa High days. For classmates only; please don&rsquo;t share them outside the class.</>}</DialogDescription>
         </DialogHeader>
+        {canView && (
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-200/70 p-1" role="group" aria-label="Media sections">
+            {([["memories", "Class memories", "Our photos and videos"], ["ai", "Class AI project", "The fun part"]] as const).map(([id, label, sub]) => (
+              <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)} data-testid={`media-section-${id}`}
+                className={`rounded-md px-2 py-1.5 text-sm font-medium ${section === id ? (id === "ai" ? "bg-violet-800 text-white" : "bg-primary text-primary-foreground") : "text-zinc-800 hover:bg-white/70"}`}>
+                {label}<span className="block text-xs font-normal">{sub}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {!canView ? (
           <p className="text-sm" data-testid="media-signin">
             <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={onSignIn}>Sign in with your class name</button> to see Media.
           </p>
+        ) : section === "ai" ? (
+          <ArchiveProject opts={opts} />
         ) : data === undefined ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : data === null ? (

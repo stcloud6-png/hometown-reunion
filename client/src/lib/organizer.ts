@@ -168,6 +168,13 @@ export function describeChange(c: { action: string; name: string | null; reunion
       const kind = v.includes("video") ? "a video link" : "a photo";
       return v.endsWith("waiting for approval") ? `sent ${kind} to Media (waiting for approval)` : `added ${kind} to Media`;
     }
+    case "archive":
+      // Class AI project (2026-12-26). name = the item's title.
+      if (c.new === "archive accepted") return `accepted "${c.name}" for the Class AI project`;
+      if (c.new === "archive removed") return `removed "${c.name}" from the Class AI project`;
+      if (c.new === "archive need saved") return `updated the Class AI project list: "${c.name}"`;
+      if (c.new === "archive need removed") return "removed an item from the Class AI project list";
+      return `${c.new === "archive promise sent" ? "offered" : "sent"} "${c.name}" for the Class AI project`;
     case "lead_nudge":
       // Organizer nudged an event lead (part 4, 2026-12-11); new = the step they were on.
       return `nudged ${who} about the next step (${c.new === "plan" ? "set the plan" : c.new === "group" ? "create the WhatsApp group" : "invite classmates"})`;

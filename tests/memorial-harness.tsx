@@ -5,6 +5,7 @@ import { MemorialDialog } from "@/components/memorial";
 import { setStubRole } from "@/lib/memorial";
 import { MediaDialog } from "@/components/media";
 import { setStubMediaApprover } from "@/lib/media";
+import { setStubArchiveOrg } from "@/lib/archive-project";
 import { MissingPhotosDialog } from "@/components/missing-photos";
 import YearbookViewer from "@/components/yearbook-viewer";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,7 +16,7 @@ import { EventJoinPrompt, EventPageDialog, LeadProgressPanel } from "@/component
 const view = new URLSearchParams(window.location.search).get("view") ?? "memorial";
 const opts = { stub: true, accessToken: null };
 if (view === "memorial-classmate") setStubRole("classmate");
-if (view === "media-classmate") setStubMediaApprover(false);
+if (view === "media-classmate") { setStubMediaApprover(false); setStubArchiveOrg(false); }
 const missing = async () => [
   { id: "a", display_name: "Demo Missing A", url: null, watermark: "2026", titles: [] },
   { id: "b", display_name: "Demo Missing (RIP)", url: null, watermark: null, titles: [], rip: true },
