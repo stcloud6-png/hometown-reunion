@@ -10,7 +10,7 @@ export const IDLE_MINUTES = 30;
 const ANSWER_KEY = "bhs87-device";
 const ACTIVE_KEY = "bhs87-last-active";
 /** Other keys on this browser that say something about the person; removed when they sign out of a shared device. */
-export const SHARED_CLEANUP = ["czr-pending-claim", "bhs87-phone-code", "bhs87-status-code", "bhs87-missing-photo-later"];
+export const SHARED_CLEANUP = ["czr-pending-claim", "bhs87-phone-code", "bhs87-status-code", "bhs87-missing-photo-later", "bhs87-my-week"];
 
 interface Answer { kind: DeviceOwner; email: string }
 // Used only when the browser blocks storage: the answer then lasts until the page is reloaded.
