@@ -1169,6 +1169,7 @@ export function exportAvailabilityCsv(people: Person[], activities: Activity[], 
   URL.revokeObjectURL(url);
 }
 
+import { rememberReturn } from "@/lib/auth-return";
 import { clearDeviceAnswer, deviceAnswerFor, deviceIsOwn, SHARED_CLEANUP, touchActivity, writeDeviceAnswer, type DeviceOwner } from "@/lib/device";
 
 // ---------------------------------------------------------------------------
@@ -1385,7 +1386,9 @@ export const supabaseAuth = {
   /** Sends a magic-link sign-in email (creates the auth user on first use). */
   async sendMagicLink(email: string): Promise<void> {
     const { url, key } = requireEnv();
-    const res = await fetch(`${url}/auth/v1/otp`, {
+    // Signing in from a direct link (e.g. the survey): the emailed link leads back to that page.
+    const back = rememberReturn(window.location);
+    const res = await fetch(`${url}/auth/v1/otp${back ? `?redirect_to=${encodeURIComponent(back)}` : ""}`, {
       method: "POST",
       headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ email, create_user: true }),

@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import { parseAuthHashFragment, saveSignIn, supabaseAuth } from "@/lib/reunion";
+import { markSignInLinkFailed, takeReturn } from "@/lib/auth-return";
 
 // Supabase's magic-link redirect lands on this site as
 // `#access_token=...&refresh_token=...&...` (or, in this app's flow, as a
@@ -9,8 +10,21 @@ import { parseAuthHashFragment, saveSignIn, supabaseAuth } from "@/lib/reunion";
 // must be resolved into a stored session BEFORE wouter's hash router reads
 // `location.hash` as a path — otherwise it 404s on what looks like a bogus
 // route instead of signing the visitor in.
+// Opens the page they signed in from (e.g. the survey), or the front page; also drops ?next= from the address.
+function goAfterSignIn() {
+  const next = takeReturn(window.location.search);
+  window.history.replaceState(null, "", next ? `/#/?${next}` : "/#/");
+}
+
 async function resolveAuthRedirect() {
   const hash = window.location.hash;
+
+  // A link that is too old or already used comes back as #error=…; it used to end on "404 Page Not Found".
+  if (/^#(error|error_code)=/.test(hash)) {
+    markSignInLinkFailed();
+    goAfterSignIn();
+    return;
+  }
 
   // Form 1: raw access_token/refresh_token straight in the fragment.
   if (hash.includes("access_token=")) {
@@ -18,7 +32,7 @@ async function resolveAuthRedirect() {
     if (accessToken && refreshToken) {
       saveSignIn({ accessToken, refreshToken, email });
     }
-    window.location.hash = "#/";
+    goAfterSignIn();
     return;
   }
 
@@ -31,9 +45,9 @@ async function resolveAuthRedirect() {
       const user = await supabaseAuth.getUser(result.access_token);
       saveSignIn({ accessToken: result.access_token, refreshToken: result.refresh_token, email: user.email });
     } catch {
-      // Leave the error to be surfaced by the page itself (linkError state).
+      markSignInLinkFailed(); // shown in the sign-in box (linkError state)
     }
-    window.location.hash = "#/";
+    goAfterSignIn();
   }
 }
 
@@ -42,7 +56,7 @@ async function resolveAuthRedirect() {
 const SHORT_TABS: Record<string, string> = { "missing-photos": "missing-photos", yearbook: "yearbook", dashboard: "dashboard", availability: "entry", entry: "entry", poll: "poll", polls: "poll" };
 function normalizeDirectLink() {
   const { pathname, search, hash } = window.location;
-  if (hash.includes("access_token=") || hash.includes("token_hash=")) return; // auth redirects handled separately
+  if (hash.includes("access_token=") || hash.includes("token_hash=") || /^#(error|error_code)=/.test(hash)) return; // auth redirects handled separately
   // bhs87.com/weather is its own page (#/weather), not a tab.
   if (/^\/weather\/?$/i.test(pathname)) {
     window.history.replaceState(null, "", "/#/weather");

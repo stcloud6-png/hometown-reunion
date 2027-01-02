@@ -1,3 +1,4 @@
+import { LINK_FAILED_TEXT, signInLinkFailed } from "@/lib/auth-return";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { WeatherRow } from "@/components/weather-corner";
 import { DEMO_TICKETS, latestTickets, type TicketWatchRow, type TicketWatchRun } from "@/lib/ticket-watch";
@@ -197,7 +198,7 @@ export function useReunionData(options: { stub?: boolean } = {}) {
   const [isDemo, setIsDemo] = useState(false);
   const [appSettings, setAppSettings] = useState<ClusterThresholds>(CLUSTER_THRESHOLDS);
   const [session, setSession] = useState<Session | null>(() => (stub ? null : loadStoredSession()));
-  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(() => (signInLinkFailed() ? LINK_FAILED_TEXT : null));
   const [myEntry, setMyEntry] = useState<Person | null>(null);
   /** True when the signed-in member's own entry could not be fetched (network or server hiccup). */
   const [myEntryFailed, setMyEntryFailed] = useState(false);

@@ -12,6 +12,7 @@ tests.push("tests/name-claims.test.ts");
 tests.push("tests/device.test.ts");
 tests.push("tests/organizer-send.test.ts");
 tests.push("tests/archive-project.test.ts");
+tests.push("tests/auth-return.test.ts");
 let failed = 0;
 for (const entry of tests) {
   const outfile = `${outdir}/${entry.split("/").pop().replace(/\.ts$/, ".mjs")}`;

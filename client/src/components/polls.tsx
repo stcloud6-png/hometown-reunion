@@ -193,8 +193,8 @@ function ClassmatePoll({ poll, opts, onChange }: { poll: Poll; opts: Opts; onCha
 }
 
 /** Classmates' Polls window (header button, home card, bhs87.com/poll?p=CODE). */
-export function PollsDialog({ open, onOpenChange, opts, canView, focusCode, onSignIn, onLoaded }: {
-  open: boolean; onOpenChange: (v: boolean) => void; opts: Opts; canView: boolean; focusCode?: string | null; onSignIn: () => void; onLoaded?: (p: Poll[]) => void;
+export function PollsDialog({ open, onOpenChange, opts, canView, signedIn, loading, focusCode, onSignIn, onLoaded }: {
+  open: boolean; onOpenChange: (v: boolean) => void; opts: Opts; canView: boolean; signedIn?: boolean; loading?: boolean; focusCode?: string | null; onSignIn: () => void; onLoaded?: (p: Poll[]) => void;
 }) {
   const [polls, setPolls] = useState<Poll[] | null>(null);
   const [pub, setPub] = useState<PublicPoll | null>(null);
@@ -212,11 +212,13 @@ export function PollsDialog({ open, onOpenChange, opts, canView, focusCode, onSi
           <DialogTitle>Class polls</DialogTitle>
           <DialogDescription>Answer once per poll; you can change your answers until it closes. Most polls show the totals to everyone signed in; surveys marked &ldquo;organizers only&rdquo; don&rsquo;t.</DialogDescription>
         </DialogHeader>
-        {!canView ? (
+        {!canView && signedIn ? (
+          <p className="text-sm text-muted-foreground" data-testid="polls-not-yet">{loading ? "Loading…" : "You're signed in, but your name isn't confirmed yet. Pick your name on the front page; if an organizer has to check it, this opens once they have."}</p>
+        ) : !canView ? (
           <div className="space-y-3 text-sm" data-testid="polls-signed-out">
             {pub && <div className="rounded-lg border p-3"><p className="font-semibold">{pub.title}</p>{pub.intro && <p className="text-muted-foreground">{pub.intro}</p>}</div>}
-            <p>Polls are for BHS &rsquo;87 classmates. Sign in with your email and find your name to vote.</p>
-            <Button onClick={onSignIn} data-testid="button-polls-sign-in">Sign in to vote</Button>
+            <p>This is for BHS &rsquo;87 classmates. Find your name, type your email, and tap the link we send you. It brings you right back here.</p>
+            <Button onClick={onSignIn} data-testid="button-polls-sign-in">Sign in to answer</Button>
           </div>
         ) : polls === null ? <p className="text-sm text-muted-foreground">Loading…</p>
           : polls.length === 0 ? <p className="text-sm text-muted-foreground">No class polls right now. Check back soon!</p>
