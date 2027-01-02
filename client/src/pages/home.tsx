@@ -34,9 +34,10 @@ import { MediaDialog } from "@/components/media";
 import { signInLinkFailed } from "@/lib/auth-return";
 import { reunionCodeFromHash } from "@/lib/yearbook-reunions";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
-import { effectiveYacht } from "@/lib/class-events";
+import { buildClassEvents, effectiveYacht } from "@/lib/class-events";
 import { PhotoTagReviewDialog, PhotoTagReviewNotice } from "@/components/photo-tag-review";
 import { VenueDialog } from "@/components/venue-dialog";
+import { MyWeekDialog } from "@/components/my-week";
 import { PhotoShootDialog, PhotoShootNotice, PhotoShootProvider } from "@/components/photo-shoot";
 import { PhotoShootAsk, PhotoShootOrgNotice, type TodoItem } from "@/components/photo-shoot-ask";
 import { DeviceAsk, useSharedIdleSignOut } from "@/components/device-ask";
@@ -56,10 +57,10 @@ const STUB = import.meta.env.VITE_STUB_DATA === "true";
 // #/?tab=yearbook) so a direct link can land members straight on the Group
 // dashboard, or straight into the flipbook yearbook viewer, without them
 // needing to click a nav button first.
-function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "photo" | "event" | "media" | "reunions" | null {
+function tabParamFromUrl(): "entry" | "dashboard" | "yearbook" | "missing-photos" | "paid-list" | "orlando-pay" | "july" | "directory" | "poll" | "lead" | "in-memory" | "report-passing" | "venue" | "photo" | "event" | "media" | "reunions" | "week" | null {
   const query = window.location.hash.split("?")[1] ?? "";
   const value = new URLSearchParams(query).get("tab");
-  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "photo" || value === "event" || value === "media" || value === "reunions" ? value : null;
+  return value === "dashboard" || value === "yearbook" || value === "entry" || value === "missing-photos" || value === "paid-list" || value === "orlando-pay" || value === "july" || value === "directory" || value === "poll" || value === "lead" || value === "in-memory" || value === "report-passing" || value === "venue" || value === "photo" || value === "event" || value === "media" || value === "reunions" || value === "week" ? value : null;
 }
 
 /** Memorial page link: #/?tab=in-memory&person=<key> (2026-12-11). */
@@ -83,7 +84,7 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 // ticket popup on top of what they came for.
 // Read at render time: after an emailed sign-in link the page to open is only known once the app starts.
 function directLinkFromUrl(): boolean {
-  return tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media" || tabParamFromUrl() === "reunions" || tabParamFromUrl() === "photo";
+  return tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media" || tabParamFromUrl() === "reunions" || tabParamFromUrl() === "photo" || tabParamFromUrl() === "week";
 }
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
@@ -217,6 +218,8 @@ export default function Home() {
   const [passingReviewOpen, setPassingReviewOpen] = useState(false);
   // Dinner/Dance venue + gate words (signed in): bhs87.com/#/?tab=venue (class-of-1987 FAQ), and the Dinner/Dance card.
   const [venueOpen, setVenueOpen] = useState(() => tabParamFromUrl() === "venue");
+  // Their own schedule: bhs87.com/#/?tab=week
+  const [weekOpen, setWeekOpen] = useState(() => tabParamFromUrl() === "week" && !signInLinkFailed());
   // Class photo (2026-12-21): bhs87.com/#/?tab=photo, and every class-photo notice. Time and place come from the database after sign-in.
   const [photoOpen, setPhotoOpen] = useState(() => tabParamFromUrl() === "photo");
   const openPhoto = useCallback(() => setPhotoOpen(true), []);
@@ -274,7 +277,7 @@ export default function Home() {
   };
   const photoQuestionFirst = photoLoading || photoAsk || photoOpen || !!(photoMine?.due && photoMine.details);
   const photoFirst = photoQuestionFirst || missingDue || missingAsk;
-  const otherPopupOpen = deviceAsk || leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
+  const otherPopupOpen = deviceAsk || weekOpen || leadOpen || organizerOpen || julyOpen || yearbookOpen || paidListOpen || orlandoPayOpen || directoryOpen || pollsOpen || orgQuestionShowing
     || (org.status.is_organizer && (org.status.welcome_due || !!org.status.unseen?.length || org.reminder.due));
   useEffect(() => {
     if (!canSeePaidList) { setDuePoll(null); return; }
@@ -315,6 +318,7 @@ export default function Home() {
 
   // What's left for this classmate to do, listed after the class photo question. Only things the site already knows about.
   const myEntry = data.myPerson(data.sessionEmail);
+  const weekCatalog = useMemo(() => buildClassEvents(data.tickets), [data.tickets]);
   const signInTodos: TodoItem[] = canSeePaidList ? [
     // Not right after they said "Not now" on the page itself.
     ...(needsPhoto && !askTodosOnly ? [{ key: "missing-photo", label: "Add your photo to the Missing Photos page", detail: "You don't have a portrait in the yearbook.", onGo: () => setMissingAsk(true) }] : []),
@@ -402,6 +406,9 @@ export default function Home() {
             <Button variant="outline" size="sm" className="gap-1.5 border-amber-400" onClick={() => setJulyOpen(true)} data-testid="nav-july">
               Plan July
             </Button>
+            {myEntry && (
+              <Button variant="outline" size="sm" className="gap-1.5 border-primary" onClick={() => setWeekOpen(true)} data-testid="nav-week">My week</Button>
+            )}
             {canSeePaidList && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setDirectoryOpen(true)} data-testid="nav-directory">Directory</Button>
             )}
@@ -784,6 +791,8 @@ export default function Home() {
       <PhotoShootOrgNotice opts={dirOpts} enabled={!STUB && !!org.status.top_level && !otherPopupOpen && !myInfoOpen && !photoFirst && !dirPromptDue && !duePollShow}
         onReview={() => { setOrganizerTab("leads"); setOrganizerOpen(true); }} />
       <PhotoShootDialog open={photoOpen} onOpenChange={setPhotoOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
+      <MyWeekDialog open={weekOpen && !deviceAsk} onOpenChange={setWeekOpen} person={myEntry} catalog={weekCatalog} activities={data.activities} eventPlans={data.eventPlans}
+        photo={photoMine?.details ?? null} signedIn={STUB ? true : !!data.sessionEmail} loading={!data.myEntryReady} onSignIn={() => { setWeekOpen(false); goSignIn(); }} onPlan={() => { setWeekOpen(false); goSignIn(); }} />
       <VenueDialog open={venueOpen} onOpenChange={setVenueOpen} opts={dirOpts} signedIn={STUB ? !!data.sessionEmail : !!data.accessToken} onSignIn={goSignIn} />
       <PhotoTagReviewDialog open={tagReviewOpen} onOpenChange={setTagReviewOpen} opts={dirOpts} />
       <PhotoTagReviewNotice opts={dirOpts} enabled={!STUB && org.status.is_organizer && !otherPopupOpen && !myInfoOpen && !photoFirst && !dirPromptDue && !duePollShow && !tagReviewOpen} onReview={() => setTagReviewOpen(true)} />
