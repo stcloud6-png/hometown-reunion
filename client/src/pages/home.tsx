@@ -31,6 +31,7 @@ import { OrlandoPayDialog } from "@/components/orlando-pay-dialog";
 import { JulyPlannerDialog } from "@/components/july-planner-dialog";
 import { ContactCardDialog, DirectoryDialog, MyInfoDialog } from "@/components/directory";
 import { MediaDialog } from "@/components/media";
+import { signInLinkFailed } from "@/lib/auth-return";
 import { reunionCodeFromHash } from "@/lib/yearbook-reunions";
 import { fetchDirMe, fetchDirYearbook, fetchDirectory, type DirEntry, type YearbookLink } from "@/lib/directory";
 import { effectiveYacht } from "@/lib/class-events";
@@ -80,7 +81,10 @@ function initialTabFromUrl(): "entry" | "dashboard" {
 
 // Visitors who arrive on a direct link (yearbook / dashboard) shouldn't get the
 // ticket popup on top of what they came for.
-const arrivedViaDirectLink = tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media" || tabParamFromUrl() === "reunions" || tabParamFromUrl() === "photo";
+// Read at render time: after an emailed sign-in link the page to open is only known once the app starts.
+function directLinkFromUrl(): boolean {
+  return tabParamFromUrl() === "yearbook" || tabParamFromUrl() === "dashboard" || tabParamFromUrl() === "missing-photos" || tabParamFromUrl() === "paid-list" || tabParamFromUrl() === "orlando-pay" || tabParamFromUrl() === "july" || tabParamFromUrl() === "directory" || tabParamFromUrl() === "poll" || tabParamFromUrl() === "media" || tabParamFromUrl() === "reunions" || tabParamFromUrl() === "photo";
+}
 // bhs87.com/missing-photos opens the yearbook with the Missing photos pop-up on top.
 // Read at render time: the path form (/missing-photos) is turned into the hash route after this module loads.
 function missingPhotosLinkFromUrl(): boolean {
@@ -119,7 +123,8 @@ export default function Home() {
   const tab = visitor ? "entry" : chosenTab;
   // Opens by itself for a dashboard link, or when an emailed link didn't work.
   const [peek, setPeek] = useState(false); // the Group dashboard, opened from the link near the end of the front page
-  const [signInOpen, setSignInOpen] = useState(() => visitor && chosenTab === "dashboard");
+  const [signInOpen, setSignInOpen] = useState(() => visitor && (chosenTab === "dashboard" || signInLinkFailed()));
+  const [arrivedViaDirectLink] = useState(directLinkFromUrl);
   useEffect(() => { if (data.linkError) setSignInOpen(true); }, [data.linkError]);
   useEffect(() => { if (!visitor) setSignInOpen(false); }, [visitor]);
   const [curtainOpen, setCurtainOpen] = useState(false);
@@ -195,7 +200,7 @@ export default function Home() {
   const [leadStep, setLeadStep] = useState<number | null>(null);
   const isLead = (data.ledActivityIds?.length ?? 0) > 0;
   // Class polls (2026-12-08): header button + home card for signed-in classmates; organizers draft, approvers (database list) post.
-  const [pollsOpen, setPollsOpen] = useState(() => tabParamFromUrl() === "poll");
+  const [pollsOpen, setPollsOpen] = useState(() => tabParamFromUrl() === "poll" && !signInLinkFailed());
   const [pollCode, setPollCode] = useState<string | null>(pollCodeFromUrl);
   const [polls, setPolls] = useState<Poll[]>([]);
   const [pollStart, setPollStart] = useState<"paste" | "new" | null>(null);
@@ -800,7 +805,7 @@ export default function Home() {
       <LeadDashboard open={leadOpen} onOpenChange={(v) => { setLeadOpen(v); if (!v) setLeadStep(null); }} startStep={leadStep} opts={dirOpts} activities={data.activities} focus={leadFocus} onChanged={() => void data.refresh()} />
       <DeviceAsk open={deviceAsk} email={data.sessionEmail} opts={dirOpts} onDone={() => setDeviceDone(data.sessionEmail)} />
       {!deviceAsk && <OrganizerNotices org={org} onReviewAttendance={() => { setOrganizerTab("attendance"); setOrganizerOpen(true); }} />}
-      <PollsDialog open={pollsOpen} onOpenChange={setPollsOpen} opts={dirOpts} canView={canSeePaidList} focusCode={pollCode} onLoaded={setPolls}
+      <PollsDialog open={pollsOpen && !deviceAsk} signedIn={!!data.sessionEmail} loading={data.loading} onOpenChange={setPollsOpen} opts={dirOpts} canView={canSeePaidList} focusCode={pollCode} onLoaded={setPolls}
         onSignIn={() => { setPollsOpen(false); goSignIn(); }} />
       <PollSigninPrompt due={duePollShow ? duePoll : null} opts={dirOpts} onClose={() => { setDuePollShow(false); setDuePoll(null); }}
         onTake={(c) => { setPollCode(c); setPollsOpen(true); }} />
