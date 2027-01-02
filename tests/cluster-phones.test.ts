@@ -9,8 +9,8 @@ assert.equal(w(false, false, true), false); // the PIN alone never shows numbers
 assert.equal(w(false, false, false), false);
 assert.match(phoneNote(undefined), /No phone/);
 assert.match(phoneNote({ person_id: "a", phone: "+1 (555) 555-0100", whatsapp: false, shared: true }), /Not marked/);
-assert.equal(codeBoxOpen(Date.parse("2027-01-27T04:00:00Z")), true);
-assert.equal(codeBoxOpen(Date.parse("2027-01-27T12:00:00Z")), false);
+assert.equal(codeBoxOpen(Date.parse("2027-02-26T04:00:00Z")), true);
+assert.equal(codeBoxOpen(Date.parse("2027-02-26T12:00:00Z")), false);
 assert.equal(codeRefused(new Error("code not valid")), true);
 assert.equal(codeRefused(new Error("Failed to fetch")), false);
 void (async () => {

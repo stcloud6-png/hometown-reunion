@@ -3,7 +3,7 @@
  * number on hover (tap on a phone), to help an event lead set up the WhatsApp group.
  * The database decides who may see numbers, from the verified sign-in. The Maintenance PIN alone never shows any: it is in the
  * public site code. Numbers are kept in memory only.
- * Kickoff exception (owner, 2026-12-22; extended through Jan 26, 2027): with Maintenance on, a private temporary code also shows them. The code is checked
+ * Kickoff exception (owner, 2026-12-22; extended through Feb 25, 2027): with Maintenance on, a private temporary code also shows them. The code is checked
  * by the database, ends by itself, and is not in this repo.
  */
 import { supabaseRpc } from "@/lib/reunion";
@@ -27,7 +27,7 @@ export async function fetchClusterPhones(o: Opts, demoIds: string[] = []): Promi
 }
 
 /** The code box is gone from the page after this day (the database ends the code itself, to the minute). */
-const CODE_BOX_UNTIL = Date.parse("2027-01-27T05:00:00Z");
+const CODE_BOX_UNTIL = Date.parse("2027-02-26T05:00:00Z");
 export const codeBoxOpen = (now: number) => now < CODE_BOX_UNTIL;
 
 const CODE_KEY = "bhs87-phone-code";
@@ -41,7 +41,7 @@ export const codeRefused = (e: unknown) => /code not valid/i.test(e instanceof E
 export async function fetchPhonesByCode(o: Opts, code: string, demoIds: string[] = []): Promise<{ until: string; phones: PhoneMap }> {
   if (o.stub) {
     if (code.replace(/[^a-z0-9]/gi, "").toUpperCase() !== "DEMOCODE") throw new Error("code not valid");
-    return { until: "2027-01-26T12:00:00Z", phones: await fetchClusterPhones(o, demoIds) };
+    return { until: "2027-02-25T12:00:00Z", phones: await fetchClusterPhones(o, demoIds) };
   }
   const r = await supabaseRpc<{ until: string; phones: ClusterPhone[] }>("cluster_phones_by_code", { p_code: code }, o.accessToken);
   return { until: r.until, phones: new Map(r.phones.map((x) => [x.person_id, x])) };
